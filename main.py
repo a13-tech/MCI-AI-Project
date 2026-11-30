@@ -17678,8 +17678,11 @@ def _cakra_sisip_rujukan(teks, gm):
 @app.route("/cakra")
 def cakra_halaman():
     r = role()
-    if not r or not is_admin(r):   # tahap uji: hanya CEO
-        return redirect("/login")
+    if not r or not is_admin(r):   # tahap uji: app hanya CEO; selain itu lihat halaman rilis publik
+        raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra-rilis.html"), "rb").read()
+        resp = Response(raw, mimetype="text/html")
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
     raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra.html"), "rb").read()
     resp = Response(raw, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-cache"

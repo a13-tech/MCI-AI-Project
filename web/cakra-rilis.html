@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCI Cakra · Segera dibuka</title>
+<meta name="description" content="MCI Cakra, asisten riset AI buatan Indonesia dari Mahardika Cakrawala Indonesia. Jawaban bersumber, Adu Model, dan panduan Rakit. Segera dibuka untuk umum.">
+<meta property="og:title" content="MCI Cakra · Segera dibuka">
+<meta property="og:description" content="Asisten riset AI buatan Indonesia. Jawaban bersumber, Adu Model, dan panduan Rakit.">
+<meta property="og:type" content="video.other">
+<meta property="og:url" content="https://mci-ai.my.id/cakra">
+<meta property="og:image" content="https://mci-ai.my.id/aset/cakra-rilis-poster.webp">
+<meta property="og:video" content="https://mci-ai.my.id/aset/cakra-rilis-169.mp4">
+<meta property="og:video:type" content="video/mp4">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#081428">
+<link rel="icon" href="/aset/logo-mci-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:"MCI Serif";src:url(/aset/mci-serif-roman.woff) format("woff");font-display:swap}
+@font-face{font-family:"MCI Serif";font-style:italic;src:url(/aset/mci-serif-italic.woff) format("woff");font-display:swap}
+:root{--bg:#081428;--panel:#0F1F3B;--ink:#F1E8D6;--mute:#9AA6BA;--soft:#C5CCD8;--line:#294167;--accent:#38D6FF;--ok:#7FE0A8}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;background:var(--bg) radial-gradient(circle at 80% 0%,rgba(56,214,255,.10),transparent 50%) no-repeat;color:var(--ink);font:400 17px/1.6 "DM Sans",system-ui,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.serif{font-family:"MCI Serif",Georgia,serif}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding:28px 0}
+.merek{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink);font-family:"MCI Serif",serif;font-size:22px;font-weight:600}
+.merek img{width:36px;height:36px}
+.masuk{color:var(--mute);font-size:15px;text-decoration:none}
+.masuk:hover{color:var(--ink)}
+.hero{padding:40px 0 36px;display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:end}
+h1{font-family:"MCI Serif",serif;font-weight:600;font-size:clamp(76px,13vw,168px);line-height:.88;margin:0;letter-spacing:-.01em}
+.lede{margin:0;font-size:21px;line-height:1.5;color:var(--soft);max-width:30em}
+.status{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:8px 16px;border:1px solid var(--line);border-radius:999px;font-size:15px;color:var(--ink)}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px rgba(56,214,255,.18)}
+.layar{margin:8px 0 0;position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--line);background:#040C1C;aspect-ratio:16/9}
+.layar video{display:block;width:100%;height:100%;object-fit:cover}
+.layar.tegak{aspect-ratio:9/16;max-width:420px;margin-left:auto;margin-right:auto}
+.unduh{display:flex;flex-wrap:wrap;gap:10px 22px;margin:16px 0 0;font-size:15px;color:var(--mute)}
+.fitur{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin:72px 0 0;border-top:1px solid var(--line)}
+.fitur div{padding:28px 28px 8px 0}
+.fitur div+div{padding-left:28px;border-left:1px solid var(--line)}
+.fitur h2{font-family:"MCI Serif",serif;font-weight:400;font-size:30px;line-height:1.15;margin:0 0 10px}
+.fitur p{margin:0;color:var(--soft);font-size:16px;max-width:28em}
+.mesin{margin:64px 0 0;padding:28px 32px;border:1px solid var(--line);border-radius:18px;background:var(--panel);display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 28px}
+.mesin p{margin:0;color:var(--soft);flex:1 1 280px}
+.mesin ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 20px;font-family:"MCI Serif",serif;font-size:22px}
+footer{margin:72px 0 0;padding:28px 0 40px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+@media (max-width:760px){
+  body{font-size:16px}
+  .hero{grid-template-columns:1fr;gap:20px;padding-top:16px}
+  .lede{font-size:18px}
+  .fitur{grid-template-columns:1fr;margin-top:48px}
+  .fitur div,.fitur div+div{padding:22px 0;border-left:0}
+  .fitur div+div{border-top:1px solid var(--line)}
+  .mesin{padding:22px}
+  .ph{display:none}
+}
+@media (prefers-reduced-motion:reduce){.status i{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="merek" href="/cakra"><img src="/aset/logo-mci-64.webp" alt="">MCI Cakra</a>
+    <a class="masuk" href="/login"><span class="ph">Sudah punya akses? </span>Masuk</a>
+  </header>
+
+  <section class="hero">
+    <h1>Cakra</h1>
+    <div>
+      <p class="lede">Asisten riset AI buatan Indonesia. Tanya apa saja, dapat jawaban yang sumbernya bisa kamu periksa sendiri.</p>
+      <span class="status"><i></i>Segera dibuka untuk umum</span>
+    </div>
+  </section>
+
+  <figure class="layar" id="layar">
+    <video id="vid" controls playsinline muted preload="metadata" poster="/aset/cakra-rilis-poster.webp" src="/aset/cakra-rilis-169.mp4">
+      Browsermu belum bisa memutar video. <a href="/aset/cakra-rilis-169.mp4">Unduh videonya</a>.
+    </video>
+  </figure>
+  <div class="unduh">
+    <span>Bagikan ke temanmu:</span>
+    <a href="/aset/cakra-rilis-916.mp4" download="MCI-Cakra-rilis-vertikal.mp4">Unduh versi vertikal (Reels, TikTok, Status)</a>
+    <a href="/aset/cakra-rilis-169.mp4" download="MCI-Cakra-rilis.mp4">Unduh versi lebar (YouTube)</a>
+  </div>
+
+  <section class="fitur">
+    <div><h2>Jawaban bersumber</h2><p>Setiap klaim diberi nomor rujukan. Kamu bisa membuka sumbernya dan melihat langkah Cakra sebelum menjawab.</p></div>
+    <div><h2>Adu Model</h2><p>Satu soal dijawab beberapa AI sekaligus, lalu kamu yang memilih jawaban terbaik. Bisa juga pakai kunci API atau AI di laptopmu.</p></div>
+    <div><h2>Rakit</h2><p>Panduan rakit elektronik untuk Arduino dan sejenisnya, diperiksa mesin MCI dulu sebelum sampai ke kamu.</p></div>
+  </section>
+
+  <section class="mesin">
+    <p>Ditenagai mesin-mesin AI MCI:</p>
+    <ul><li>Zahravi</li><li>Aether</li><li>Vortex</li><li>Kairo</li><li>Helix</li></ul>
+  </section>
+
+  <footer>
+    <span>© 2026 Mahardika Cakrawala Indonesia</span>
+    <a href="https://mci-ai.my.id">mci-ai.my.id</a>
+  </footer>
+</div>
+<script>
+(function(){
+  var tegak = window.matchMedia("(max-width:760px) and (orientation:portrait)").matches;
+  if (!tegak) return;
+  var v = document.getElementById("vid");
+  v.poster = "/aset/cakra-rilis-poster-916.webp";
+  v.src = "/aset/cakra-rilis-916.mp4";
+  document.getElementById("layar").classList.add("tegak");
+})();
+</script>
+</body>
+</html>
