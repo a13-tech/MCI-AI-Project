@@ -554,6 +554,11 @@ def db_init():
                 sql(c, f"ALTER TABLE produk ADD COLUMN {kol}")
         except Exception:
             pass   # sudah ada
+    try:   # surat: isian template kop MCI (jenis, perihal, isi, panel kanan, kolom bawah) disimpan sebagai JSON
+        with db() as c:
+            sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
+    except Exception:
+        pass   # sudah ada
     skills_reload()
     if not PG:
         log.warning("DATABASE_URL kosong: memakai SQLite sementara, data kas, skill, dan pemakaian HILANG saat restart Render.")
@@ -8425,23 +8430,49 @@ def _surat_need():
     return r
 
 
+SURAT_JENIS = {"penerimaan": "Penerimaan anggota", "undangan": "Undangan bergabung", "ptdh": "Pemberhentian tidak dengan hormat (PTDH)",
+               "pemberhentian": "Pemberhentian dengan hormat", "sp": "Surat peringatan", "pengangkatan": "Pengangkatan jabatan", "tugas": "Surat tugas",
+               "keterangan": "Surat keterangan anggota", "acara": "Undangan rapat / acara", "bebas": "Surat bebas"}
+SURAT_DATA_KUNCI = {"perihal": 160, "lampiran": 80, "tujuan": 120, "isi": 8000, "panel": 3000, "kolom_judul": 60, "kolom_opsi": 600, "kolom_ket": 120,
+                    "catatan": 600, "ttd_instansi": 80}
+
+
 def _surat_baris(x):
-    i, tk, no, fm, nm, jb, dv, mu, tg, ps, wa, tn, tj, kd, st, ol, dbt, dl = x
+    i, tk, no, fm, nm, jb, dv, mu, tg, ps, wa, tn, tj, kd, st, ol, dbt, dl, dt = x
+    try:
+        data = json.loads(dt) if dt else {}
+    except (ValueError, TypeError):
+        data = {}
+    jenis = data.get("jenis") if data.get("jenis") in SURAT_JENIS else "penerimaan"
     return {"id": int(i), "token": tk, "nomor": no, "format": fm, "format_label": SURAT_FORMAT.get(fm, fm), "nama": nm, "jabatan": jb or "", "divisi": dv or "",
             "mulai": mu or "", "tanggal": tg, "pesan": ps or "", "wa": wa or "", "ttd_nama": tn or "", "ttd_jabatan": tj or "", "kode": kd, "status": st, "oleh": ol or "",
-            "dibuat": dbt or "", "dilihat": int(dl or 0)}
+            "dibuat": dbt or "", "dilihat": int(dl or 0), "jenis": jenis, "jenis_label": SURAT_JENIS[jenis], "data": data,
+            "perihal": data.get("perihal") or ("Penerimaan Anggota" if jenis == "penerimaan" else SURAT_JENIS[jenis])}
 
 
-_SURAT_KOL = "id,token,nomor,format,nama,jabatan,divisi,mulai,tanggal,pesan,wa,ttd_nama,ttd_jabatan,kode,status,oleh,dibuat,dilihat"
+_SURAT_KOL = "id,token,nomor,format,nama,jabatan,divisi,mulai,tanggal,pesan,wa,ttd_nama,ttd_jabatan,kode,status,oleh,dibuat,dilihat,data"
 
 
 def surat_payload():
     with db() as c:
         rows = sql(c, f"SELECT {_SURAT_KOL} FROM surat ORDER BY id DESC LIMIT 200").fetchall()
     out = [_surat_baris(x) for x in rows]
-    ttd = next(({"nama": x["ttd_nama"], "jabatan": x["ttd_jabatan"]} for x in out if x["ttd_nama"]), {"nama": "", "jabatan": "CEO MCI"})   # isian terakhir jadi bawaan
+    ttd = _surat_ttd_bawaan(out)
     divisi = sorted({str(m.get("divisi") or "").strip() for m in MEMBERS.values() if str(m.get("divisi") or "").strip()})
-    return {"surat": out, "format": SURAT_FORMAT, "ttd": ttd, "divisi": divisi}
+    anggota = sorted({str(m.get("nama") or "").strip() for m in MEMBERS.values() if str(m.get("nama") or "").strip()}, key=str.lower)
+    return {"surat": out, "format": SURAT_FORMAT, "jenis": SURAT_JENIS, "ttd": ttd, "divisi": divisi, "anggota": anggota}
+
+
+def _surat_ttd_bawaan(out=None):
+    """Penanda tangan bawaan = isian surat terakhir; kalau belum ada: Alvaro, Owner."""
+    if out is None:
+        with db() as c:
+            rows = sql(c, f"SELECT {_SURAT_KOL} FROM surat ORDER BY id DESC LIMIT 20").fetchall()
+        out = [_surat_baris(x) for x in rows]
+    for x in out:
+        if x["ttd_nama"]:
+            return {"nama": x["ttd_nama"], "jabatan": x["ttd_jabatan"] or "Owner", "instansi": x["data"].get("ttd_instansi") or SURAT_INSTANSI}
+    return {"nama": "Alvaro", "jabatan": "Owner", "instansi": SURAT_INSTANSI}
 
 
 def _wa_bersih(v):
@@ -8461,7 +8492,19 @@ def api_surat():
     d = request.get_json(silent=True) or {}
     bersih = lambda k, n: re.sub(r"\s+", " ", str(d.get(k) or "")).strip()[:n]
     nama, jab, div = bersih("nama", 80), bersih("jabatan", 60) or "Anggota", bersih("divisi", 60)
-    tn, tj, fm = bersih("ttd_nama", 60), bersih("ttd_jabatan", 60) or "CEO MCI", str(d.get("format") or "a")
+    tn, tj, fm = bersih("ttd_nama", 60), bersih("ttd_jabatan", 60) or "Owner", str(d.get("format") or "a")
+    jenis = str(d.get("jenis") or "penerimaan")
+    if jenis not in SURAT_JENIS:
+        return jsonify({"error": "Pilih jenis surat"}), 400
+    if jenis != "penerimaan":
+        fm = "a"   # piagam & kartu sambutan hanya untuk penerimaan
+    data = _surat_data_bersih(d, jenis)
+    if jenis != "penerimaan" and len(data.get("isi", "")) < 5:
+        return jsonify({"error": "Isi surat wajib diisi"}), 400
+    kode_no = re.sub(r"[^A-Z0-9-]", "", str(d.get("kode_nomor") or "HRD").upper())[:12] or "HRD"
+    no_manual = re.sub(r"\s+", " ", str(d.get("nomor_manual") or "")).strip()[:40]
+    if no_manual and not re.fullmatch(r"[\w./ -]+", no_manual):
+        return jsonify({"error": "Nomor surat hanya boleh huruf, angka, titik, garis miring, dan tanda hubung"}), 400
     pesan = str(d.get("pesan") or "").strip()[:600]
     mulai, tgl = str(d.get("mulai") or "").strip()[:10], str(d.get("tanggal") or today()).strip()[:10]
     wa_raw = str(d.get("wa") or "").strip()
@@ -8470,8 +8513,7 @@ def api_surat():
         return jsonify({"error": "Pilih format surat"}), 400
     if len(nama) < 2:
         return jsonify({"error": "Tulis nama orang yang diterima"}), 400
-    if not tn:
-        return jsonify({"error": "Tulis nama yang menandatangani surat"}), 400
+    tn = tn or _surat_ttd_bawaan()["nama"]
     if wa_raw and not wa:
         return jsonify({"error": "Nomor WhatsApp tidak valid. Contoh: 0812xxxxxxx"}), 400
     try:
@@ -8484,11 +8526,47 @@ def api_surat():
     kode = "MCI-" + "-".join(secrets.token_hex(2).upper() for _ in range(2))
     with db() as c:
         urut = int(sql(c, "SELECT COALESCE(MAX(urut),0) FROM surat WHERE tahun=?", (th.year,)).fetchone()[0]) + 1   # nomor urut per tahun
-        nomor = f"{urut:03d}/MCI/SP/{_ROMAWI[th.month - 1]}/{th.year}"
-        sql(c, "INSERT INTO surat (token,nomor,urut,tahun,format,nama,jabatan,divisi,mulai,tanggal,pesan,wa,ttd_nama,ttd_jabatan,kode,status,oleh,dibuat) "
-               "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            (tok, nomor, urut, th.year, fm, nama, jab, div, mulai, tgl, pesan, wa, tn, tj, kode, "aktif", nama_peran(r), _now()))
+        m_no = re.match(r"(\d{1,5})/", no_manual)
+        if m_no:
+            urut = max(urut, int(m_no.group(1)))   # nomor manual ikut menggeser urutan, supaya nomor otomatis berikutnya tidak bentrok
+        nomor = no_manual or f"{urut}/{kode_no}/{_ROMAWI[th.month - 1]}/{th.year}"
+        sql(c, "INSERT INTO surat (token,nomor,urut,tahun,format,nama,jabatan,divisi,mulai,tanggal,pesan,wa,ttd_nama,ttd_jabatan,kode,status,oleh,dibuat,data) "
+               "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (tok, nomor, urut, th.year, fm, nama, jab, div, mulai, tgl, pesan, wa, tn, tj, kode, "aktif", nama_peran(r), _now(), json.dumps(data, ensure_ascii=False)))
     return jsonify(surat_payload())
+
+
+def _surat_data_bersih(d, jenis):
+    data = {"jenis": jenis}
+    for k, n in SURAT_DATA_KUNCI.items():
+        v = str(d.get(k) or "").replace("\r\n", "\n").replace("\r", "\n").strip()[:n]
+        if k not in ("isi", "panel", "kolom_opsi", "catatan"):
+            v = re.sub(r"\s+", " ", v)
+        if v:
+            data[k] = v
+    return data
+
+
+@app.route("/api/surat/pratinjau", methods=["POST"])
+def api_surat_pratinjau():
+    """Pratinjau surat tanpa menyimpan (nomor dan kode verifikasi sementara)."""
+    _surat_need()
+    d = request.get_json(silent=True) or {}
+    jenis = str(d.get("jenis") or "penerimaan")
+    if jenis not in SURAT_JENIS:
+        jenis = "bebas"
+    b = lambda k, n, bawaan="": re.sub(r"\s+", " ", str(d.get(k) or "")).strip()[:n] or bawaan
+    tgl = b("tanggal", 10, today())
+    try:
+        th = date.fromisoformat(tgl)
+    except ValueError:
+        th = date.fromisoformat(today()); tgl = today()
+    kode_no = re.sub(r"[^A-Z0-9-]", "", str(d.get("kode_nomor") or "HRD").upper())[:12] or "HRD"
+    data = _surat_data_bersih(d, jenis)
+    v = {"nomor": b("nomor_manual", 40) or f"…/{kode_no}/{_ROMAWI[th.month - 1]}/{th.year}", "nama": b("nama", 80, "(nama penerima)"), "jabatan": b("jabatan", 60, "Anggota"),
+         "divisi": b("divisi", 60), "mulai": b("mulai", 10), "tanggal": tgl, "pesan": str(d.get("pesan") or "").strip()[:600], "ttd_nama": b("ttd_nama", 60, "Alvaro"),
+         "ttd_jabatan": b("ttd_jabatan", 60, "Owner"), "kode": "PRATINJAU", "status": "aktif", "jenis": jenis, "data": data, "format": "a"}
+    return Response(_surat_resmi_html(v, pratinjau=True), mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
 
 
 @app.route("/api/surat/<int:i>", methods=["POST", "DELETE"])
@@ -8512,6 +8590,8 @@ def api_surat_one(i):
 
 
 def _surat_html(v, url):
+    if v["format"] not in ("b", "c") or v.get("jenis", "penerimaan") != "penerimaan":
+        return _surat_resmi_html(v)
     e = lambda t: _esc_html(str(t or ""))
     tgl, mulai = tglid(v["tanggal"]), (tglid(v["mulai"]) if v["mulai"] else "")
     jd = e(v["jabatan"]) + (f" · Divisi {e(v['divisi'])}" if v["divisi"] else "")
@@ -8583,6 +8663,158 @@ table{margin:16px 0 12px;border-collapse:collapse}td{padding:1px 0;vertical-alig
 .btn{background:#0B1F4D;color:#F1D58A;margin-top:18px}.btn2{border:1.5px solid #0B1F4D;color:#0B1F4D;background:#fff}
 .kaki{padding:12px 20px 16px;background:#F7F4EC;font:12.5px/1.45 system-ui;color:#6B6253}
 @media print{body{background:#fff;padding:0}.alat,.btn,.btn2{display:none!important}.kertas,.kartu,.piagam{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"""
+
+
+SURAT_INSTANSI = "PT Mahardika Cakrawala Indonesia"
+SURAT_KOP = {"alamat": "Jl. Gerem Raya No.72, Merak, Banten, Indonesia", "telp": "+62 811-9511-312", "email": "alvgroup13@hotmail.com", "web": "mci-ai.my.id"}
+_SURAT_IKON = {
+    "alamat": '<path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>',
+    "telp": '<path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/>',
+    "email": '<path d="M2 5h20v14H2zm2 2v.5l8 5 8-5V7z"/>',
+    "web": '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" fill="none" stroke="currentColor" stroke-width="2"/>'}
+
+
+def _surat_teks(t, ganti):
+    """Teks isian -> HTML aman: {nama} dsb. diganti, **tebal**, baris baru dijaga."""
+    t = _esc_html(str(t or ""))
+    for k, x in ganti.items():
+        t = t.replace("{" + k + "}", _esc_html(x))
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
+    return t
+
+
+def _surat_tgl_panjang(t):
+    try:
+        d = date.fromisoformat(str(t)[:10])
+    except ValueError:
+        return str(t or "")
+    return f"{d.day} {['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][d.month - 1]} {d.year}"
+
+
+def _surat_isi_bawaan(v):
+    """Isi untuk surat penerimaan lama (dibuat sebelum ada template), dirakit dari kolomnya."""
+    teks = ("Berdasarkan hasil seleksi dan persetujuan pengurus, dengan ini kami menyatakan Saudara/i **{nama}** **DITERIMA** sebagai {jabatan_divisi} "
+            "di PT Mahardika Cakrawala Indonesia (MCI), terhitung mulai {mulai}.")
+    if v.get("pesan"):
+        teks += "\n\n" + v["pesan"].replace("{", "(").replace("}", ")")
+    teks += "\n\nKami berharap Saudara/i dapat memberikan kontribusi terbaik, bekerja secara profesional, serta menjunjung tinggi nilai dan budaya MCI.\n\nDemikian surat ini kami sampaikan. Selamat bergabung."
+    return teks, "# Kewajiban anggota\nMematuhi Undang-Undang MCI.\nAbsen harian di web MCI.\nMenjaga nama baik dan data internal MCI."
+
+
+def _surat_resmi_html(v, pratinjau=False):
+    """Surat resmi dengan template kop MCI (A4): kop, nomor/perihal, isi kiri, panel kanan, kolom jawaban/tanda terima."""
+    e = lambda t: _esc_html(str(t or ""))
+    dt = v.get("data") or {}
+    jenis = v.get("jenis") or "penerimaan"
+    jd = (v.get("jabatan") or "Anggota") + (f" divisi {v['divisi']}" if v.get("divisi") else "")
+    ganti = {"nama": v["nama"], "jabatan": v.get("jabatan") or "", "divisi": v.get("divisi") or "", "jabatan_divisi": jd,
+             "mulai": _surat_tgl_panjang(v["mulai"]) if v.get("mulai") else "tanggal surat ini", "tanggal": _surat_tgl_panjang(v["tanggal"]), "nomor": v["nomor"]}
+    isi, panel = dt.get("isi", ""), dt.get("panel", "")
+    if not isi and jenis == "penerimaan":
+        isi, panel = _surat_isi_bawaan(v)
+    paragraf = "".join(f"<p>{_surat_teks(x, ganti).replace(chr(10), '<br>')}</p>" for x in re.split(r"\n\s*\n", isi.strip()) if x.strip())
+    # panel kanan: "# Judul" = judul bagian, baris lain = butir bernomor
+    bagian, kanan = [], ""
+    for ln in panel.split("\n"):
+        ln = ln.strip()
+        if not ln:
+            continue
+        if ln.startswith("#"):
+            bagian.append([ln.lstrip("# ").strip(), []])
+        else:
+            if not bagian:
+                bagian.append(["", []])
+            bagian[-1][1].append(re.sub(r"^(\d+[.)]|[-•*])\s*", "", ln))
+    if bagian:
+        kanan = '<aside class="kanan">' + "".join((f"<h3>{_surat_teks(j, ganti)}</h3>" if j else "") + ("<ol>" + "".join(f"<li>{_surat_teks(b, ganti)}</li>" for b in bs) + "</ol>" if bs else "")
+                                               for j, bs in bagian) + "</aside>"
+    ttd = f"""<div class="ttd">Hormat kami,<div class="kotak"></div><b class="nm">{e(v['ttd_nama'])}</b><br><b>{e(v['ttd_jabatan'])}</b><br>{e(dt.get('ttd_instansi') or SURAT_INSTANSI)}</div>"""
+    kolom, kaki = "", ""
+    if dt.get("kolom_judul"):
+        opsi = "".join(f'<div class="cek"><span></span>{_surat_teks(x.strip(), ganti)}</div>' for x in dt.get("kolom_opsi", "").split("\n") if x.strip())
+        ket = f'<p class="kt">{_surat_teks(dt["kolom_ket"], ganti)}</p><div class="titik"></div><div class="titik"></div>' if dt.get("kolom_ket") else ""
+        kolom = f'<div class="panel"><div class="jdl">{_surat_teks(dt["kolom_judul"], ganti)}</div><p>Dengan ini saya menyatakan:</p>{opsi}{ket}</div>'
+    if kolom or dt.get("catatan"):
+        cat = f'<div class="catat"><b>Catatan:</b><i>{_surat_teks(dt["catatan"], ganti)}</i></div>' if dt.get("catatan") else "<div></div>"
+        trm = f'<div class="terima">Hormat saya,<div class="gr">(______________________)</div><b>{e(v["nama"])}</b></div>' if kolom else ""
+        kaki = f'<div class="kaki">{cat}{trm}</div>'
+    dicabut = v.get("status") == "dicabut"
+    pita = '<div class="cabut" role="alert">Surat ini sudah DICABUT oleh MCI dan tidak berlaku lagi.</div>' if dicabut else ""
+    pita += '<div class="prat">Pratinjau · belum disimpan, nomor final dibuat saat surat disimpan</div>' if pratinjau else ""
+    k = SURAT_KOP
+    ik = lambda n: f'<svg class="ik" viewBox="0 0 24 24" aria-hidden="true">{_SURAT_IKON[n]}</svg>'
+    perihal = dt.get("perihal") or ("Penerimaan Anggota" if jenis == "penerimaan" else SURAT_JENIS.get(jenis, "Surat"))
+    halaman = f"""<div class="hal{' cbt' if dicabut else ''}"><div class="wm" aria-hidden="true"></div><div class="isi">
+<header class="kop"><img src="/aset/logo-mci-512.webp" alt="Lambang MCI"><div class="tk"><div class="h1">MAHARDIKA CAKRAWALA INDONESIA</div><div class="sing">( MCI )</div>
+<div class="motto"><i></i>TRIMATRA VIJAYA MAHE<i></i></div><div class="alamat">{ik("alamat")}{e(k["alamat"])}</div>
+<div class="kontak"><span>{ik("telp")}{e(k["telp"])}</span><span>{ik("email")}{e(k["email"])}</span><span>{ik("web")}{e(k["web"])}</span></div></div></header><div class="rule"></div>
+<div class="meta"><table><tr><td>Nomor</td><td>:</td><td>{e(v['nomor'])}</td></tr><tr><td>Perihal</td><td>:</td><td>{_surat_teks(perihal, ganti)}</td></tr>
+<tr><td>Lampiran</td><td>:</td><td>{e(dt.get('lampiran') or '-')}</td></tr></table><div class="tg">{e(_surat_tgl_panjang(v['tanggal']))}</div></div>
+<div class="tuju">Kepada Yth.<br><b>{e(v['nama'])}</b><br>{e(dt.get('tujuan') or 'di Tempat')}</div>
+<div class="badan{' penuh' if not kanan else ''}"><div class="kiri"><p>Dengan hormat,</p>{paragraf}{ttd}</div>{kanan}</div>{kolom}{kaki}
+<div class="ver">Kode verifikasi {e(v['kode'])} · keaslian surat dicek lewat MCI HQ ({e(k['web'])})</div></div></div>"""
+    return f"""<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>{e(perihal)} · {e(v['nama'])}</title><meta property="og:title" content="{e(perihal)} · MCI"><meta property="og:description" content="Untuk {e(v['nama'])} · {e(v['nomor'])}">
+<meta property="og:image" content="/aset/logo-mci-512.webp"><link rel="icon" href="/aset/logo-mci-64.png"><style>{SURAT_RESMI_CSS}</style></head>
+<body><main>{pita}<div class="bingkai" id="bingkai">{halaman}</div><div class="alat"><button type="button" onclick="print()">Simpan sebagai PDF / Cetak</button></div></main>
+<script>(function(){{var b=document.getElementById("bingkai");function pas(){{var w=Math.min(1,(document.documentElement.clientWidth-20)/794);b.style.zoom=w<1?w:"";}}pas();addEventListener("resize",pas);addEventListener("beforeprint",function(){{b.style.zoom="";}});addEventListener("afterprint",pas);}})();</script>
+</body></html>"""
+
+
+SURAT_RESMI_CSS = """@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0}
+body{background:#DADDE3;padding:16px 10px 32px;font-family:"Times New Roman","Liberation Serif",Tinos,serif;color:#1B1B1F;font-size:10.5pt;line-height:1.36}
+main{display:flex;flex-direction:column;align-items:center}.cabut,.prat{width:100%;max-width:794px;font:700 14px system-ui,sans-serif;padding:10px 14px;border-radius:8px;margin-bottom:10px;text-align:center}
+.cabut{background:#B4532A;color:#fff}.prat{background:#14213D;color:#fff}
+.hal{position:relative;width:210mm;min-height:297mm;padding:9mm 15mm 8mm;background:#F7F7F8;box-shadow:0 4px 22px rgba(0,0,0,.18);overflow:hidden}
+.hal::before{content:"";position:absolute;inset:4mm;border:1.2pt solid #2a2a2a;pointer-events:none}.hal.cbt .isi{opacity:.5;filter:grayscale(.7)}
+.wm{position:absolute;left:50%;top:56%;width:150mm;height:150mm;transform:translate(-50%,-50%);background:url(/aset/logo-mci-512.webp) center/contain no-repeat;opacity:.055;filter:grayscale(1)}
+.isi{position:relative;z-index:1}
+.kop{display:flex;gap:7mm;align-items:center}.kop img{width:31mm;height:31mm}.tk{flex:1;min-width:0;text-align:center}
+.h1{font-weight:700;color:#14213D;font-size:21pt;line-height:1.05;white-space:nowrap}.sing{font-weight:700;color:#14213D;font-size:21pt;letter-spacing:7pt;line-height:1.15}
+.motto{display:flex;align-items:center;gap:3mm;justify-content:center;margin-top:1mm;color:#14213D;font-weight:700;font-size:13pt;letter-spacing:3pt}
+.motto i{display:block;width:16mm;height:1.2pt;background:#14213D;position:relative}.motto i::after{content:"";position:absolute;top:-2pt;width:5pt;height:5pt;border-radius:50%;background:#14213D}
+.motto i:first-child::after{right:-2pt}.motto i:last-child::after{left:-2pt}
+.alamat,.kontak{font-family:Arial,"Liberation Sans",sans-serif;font-size:9.6pt;text-align:left;padding-left:1mm}.alamat{margin-top:1.6mm}.kontak{display:flex;justify-content:space-between;margin-top:1.2mm}
+.ik{display:inline-block;width:11pt;height:11pt;vertical-align:-1.5pt;margin-right:4pt;fill:#1B1B1F;color:#1B1B1F}
+.rule{margin-top:2.4mm;border-top:3pt solid #14213D;border-bottom:1pt solid #14213D;height:4pt}
+.meta{display:flex;justify-content:space-between;margin-top:5mm}.meta table{border-collapse:collapse}.meta td{padding:0 0 .6mm;vertical-align:top}
+.meta td:first-child{width:30mm}.meta td:nth-child(2){width:5mm}.tuju{margin-top:4mm}
+.badan{display:grid;grid-template-columns:1fr 62mm;margin-top:5mm}.badan.penuh{grid-template-columns:1fr}.kiri{padding-right:7mm}.penuh .kiri{padding-right:0}
+.kiri p{margin:0 0 2.6mm;text-align:justify}
+.kanan{border-left:1pt solid #444;padding:3mm 0 3mm 6mm;align-self:start}.kanan h3{margin:0 0 3mm;text-align:center;color:#14213D;font-size:10.8pt;line-height:1.35;font-weight:700;text-transform:uppercase}
+.kanan ol{margin:0;padding-left:5.5mm;font-size:10.2pt;line-height:1.32}.kanan li{margin-bottom:1.6mm;padding-left:1mm}.kanan ol+h3{margin-top:4mm}
+.ttd{margin-top:2mm}.kotak{width:38mm;height:13mm;border:1pt solid #333;margin:1.5mm 0 2mm}.ttd .nm{text-decoration:underline}
+.panel{position:relative;margin-top:7mm;border:1.5pt double #14213D;outline:.6pt solid #14213D;outline-offset:2pt;padding:6mm 8mm 3mm}
+.panel .jdl{position:absolute;top:-5mm;left:50%;transform:translateX(-50%);background:#F7F7F8;padding:0 5mm;color:#14213D;font-weight:700;font-size:13.5pt;white-space:nowrap;text-transform:uppercase}
+.panel p{margin:0 0 2mm}.cek{display:flex;align-items:center;gap:4mm;font-weight:700;margin:1.2mm 0;text-transform:uppercase}.cek span{flex:none;width:5mm;height:5mm;border:1pt solid #333}
+.panel .kt{margin-top:2mm}.titik{border-bottom:1pt dotted #555;height:6mm}
+.kaki{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;margin-top:4mm}.catat{font-size:10.3pt;line-height:1.4;max-width:95mm}.catat i{display:block}
+.terima{width:62mm;flex:none}.terima .gr{margin:8mm 0 1mm}
+.ver{margin-top:4mm;text-align:right;font:8pt Arial,sans-serif;color:#8A8F99}
+.alat{margin-top:16px}.alat button{font:700 15px system-ui,sans-serif;padding:12px 20px;border-radius:10px;border:1.5px solid #14213D;background:#fff;color:#14213D;cursor:pointer}
+@media print{body{background:#fff;padding:0}.alat,.prat{display:none!important}.cabut{border-radius:0;margin:0}.bingkai{zoom:1!important}.hal{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"""
+
+
+@app.route("/sp/<int:i>/surat")
+def halaman_sp_surat(i):
+    """Surat Peringatan dalam template kop MCI. Hanya CEO dan anggota penerimanya."""
+    r = role()
+    if not r:
+        return redirect("/login")
+    with db() as c:
+        x = sql(c, "SELECT id,anggota,nama,level,judul,isi,tanggal,dicabut FROM sp WHERE id=?", (i,)).fetchone()
+    if not x or not (is_admin(r) or mid_of(r) == int(x[1])):
+        abort(404)
+    sid, _, nama, lv, judul, isi, tgl, dc = x
+    lab = {1: "Teguran", 2: "Peringatan Tertulis", 3: "Peringatan Terakhir"}.get(int(lv), "")
+    ttd = _surat_ttd_bawaan()
+    aman = lambda t: str(t or "").replace("{", "(").replace("}", ")")
+    data = {"jenis": "sp", "perihal": f"Surat Peringatan {lv} ({lab})", "isi": f"Dengan ini MCI memberikan **Surat Peringatan {lv} ({lab})** kepada Saudara/i **{{nama}}** atas hal berikut:\n\n**{aman(judul)}**\n\n{aman(isi)}\n\n"
+            "Saudara/i diminta segera memperbaiki hal tersebut. Pelanggaran berikutnya dapat berujung pada sanksi yang lebih berat sesuai Undang-Undang MCI.\n\nDemikian surat ini kami sampaikan untuk diperhatikan.",
+            "kolom_judul": "Tanda Terima", "kolom_opsi": "Telah menerima dan membaca surat ini", "ttd_instansi": ttd["instansi"]}
+    v = {"nomor": sp_nomor(sid, lv, tgl or ""), "nama": nama, "jabatan": "", "divisi": "", "mulai": "", "tanggal": tgl or today(), "pesan": "", "ttd_nama": ttd["nama"],
+         "ttd_jabatan": ttd["jabatan"], "kode": f"SP-{int(sid):04d}", "status": "dicabut" if dc else "aktif", "jenis": "sp", "data": data, "format": "a"}
+    return Response(_surat_resmi_html(v), mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
 
 
 @app.route("/surat/<token>")
