@@ -1710,10 +1710,11 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
    <div class="fl" style="margin-top:12px">
     <label class="full">Jenis surat<select id="srJenis"></select></label>
     <div class="full" id="srFmtW"><b style="font-size:14px">Tampilan</b><div class="seg" id="srFmt" style="margin:8px 0 0;background:#EFECE4"><button type="button" class="on" data-f="a">Surat resmi (kop MCI)</button><button type="button" data-f="b">Piagam</button><button type="button" data-f="c">Kartu sambutan</button></div></div>
-    <label>Untuk (nama lengkap)<input type="text" id="srNama" maxlength="80" placeholder="Contoh: Raka Pratama" list="srAngL"><datalist id="srAngL"></datalist></label>
+    <label>Untuk (nama orang / instansi)<input type="text" id="srNama" maxlength="80" placeholder="Contoh: Raka Pratama" list="srAngL"><datalist id="srAngL"></datalist></label>
     <label>Nomor WhatsApp (boleh kosong)<input type="tel" id="srWa" maxlength="20" placeholder="0812xxxxxxx" inputmode="tel"></label>
     <label>Jabatan<input type="text" id="srJab" maxlength="60" value="Anggota" list="srJabL"><datalist id="srJabL"><option>Anggota</option><option>Manager</option><option>Sekretaris</option><option>Bendahara</option><option>Designer</option><option>Dokumentasi</option></datalist></label>
     <label>Divisi (boleh kosong)<input type="text" id="srDiv" maxlength="60" list="srDivL"><datalist id="srDivL"></datalist></label>
+    <label>Alamat tujuan<input type="text" id="srTuju" maxlength="120" placeholder="di Tempat"></label>
     <label>Tanggal surat<input type="date" id="srTgl"></label>
     <label>Mulai berlaku (boleh kosong)<input type="date" id="srMulai"></label>
     <label>Perihal<input type="text" id="srPerihal" maxlength="160"></label>
@@ -7610,6 +7611,9 @@ const SR_PRESET = {
   keterangan: {perihal: "Surat Keterangan Anggota Aktif", kode: "SEK",
     isi: "Yang bertanda tangan di bawah ini menerangkan bahwa Saudara/i **{nama}** adalah anggota aktif PT Mahardika Cakrawala Indonesia (MCI) sebagai {jabatan_divisi}.\n\nSurat keterangan ini dibuat untuk keperluan [tulis keperluan].\n\nDemikian surat keterangan ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya.",
     panel: "", kolJ: "", kolO: "", kolK: "", cat: ""},
+  pernyataan: {perihal: "Surat Pernyataan", kode: "SEK",
+    isi: "Yang bertanda tangan di bawah ini, atas nama PT Mahardika Cakrawala Indonesia (MCI), dengan ini menyatakan bahwa [tulis isi pernyataan].\n\n[tulis keterangan tambahan bila perlu]\n\nDemikian surat pernyataan ini kami buat dengan sebenarnya untuk dipergunakan sebagaimana mestinya. Atas perhatiannya, kami ucapkan terima kasih.",
+    panel: "", kolJ: "", kolO: "", kolK: "", cat: ""},
   acara: {perihal: "Undangan Rapat", kode: "SEK",
     isi: "Dengan hormat, kami mengundang Saudara/i **{nama}** untuk hadir pada kegiatan MCI dengan rincian di samping.\n\nMengingat pentingnya acara tersebut, kami mohon Saudara/i hadir tepat waktu.\n\nDemikian undangan ini kami sampaikan. Atas perhatian dan kehadirannya, kami ucapkan terima kasih.",
     panel: "# Waktu dan tempat\nHari, tanggal: [tulis]\nPukul: [tulis] WIB\nTempat: [tulis]\nAgenda: [tulis]", kolJ: "Konfirmasi Kehadiran", kolO: "Hadir\nTidak hadir", kolK: "Alasan (jika tidak hadir):", cat: ""},
@@ -7623,13 +7627,14 @@ let SR_JLALU = "";
 function srIsiPreset(j) {
   const p = SR_PRESET[j] || SR_PRESET.bebas; SR_JLALU = j;
   $("#srPerihal").value = p.perihal || ""; $("#srKode").value = p.kode || "HRD"; $("#srIsi").value = p.isi || ""; $("#srPanel").value = p.panel || "";
+  $("#srTuju").value = "";
   $("#srKolJ").value = p.kolJ || ""; $("#srKolO").value = p.kolO || ""; $("#srKolK").value = p.kolK || ""; $("#srCat").value = p.cat || "";
   $("#srFmtW").hidden = j !== "penerimaan"; $("#srPesanW").hidden = j !== "penerimaan";
   if (j !== "penerimaan") { SR_F = "a"; $$("#srFmt button").forEach(x => x.classList.toggle("on", x.dataset.f === "a")); }
 }
 const srData = () => ({jenis: $("#srJenis").value, format: SR_F, nama: $("#srNama").value, wa: $("#srWa").value, jabatan: $("#srJab").value, divisi: $("#srDiv").value,
   mulai: $("#srMulai").value, tanggal: $("#srTgl").value, ttd_nama: $("#srTtd").value, ttd_jabatan: $("#srTtdJ").value, pesan: $("#srPesan").value,
-  perihal: $("#srPerihal").value, lampiran: $("#srLamp").value, kode_nomor: $("#srKode").value, nomor_manual: $("#srNoM").value, isi: $("#srIsi").value,
+  tujuan: $("#srTuju").value, perihal: $("#srPerihal").value, lampiran: $("#srLamp").value, kode_nomor: $("#srKode").value, nomor_manual: $("#srNoM").value, isi: $("#srIsi").value,
   panel: $("#srPanel").value, kolom_judul: $("#srKolJ").value, kolom_opsi: $("#srKolO").value, kolom_ket: $("#srKolK").value, catatan: $("#srCat").value});
 async function srMuat(url, opt) {
   try { SR = await api(url || "/api/surat", opt); srRender(); return true; }
@@ -7667,7 +7672,7 @@ $("#srLihat").onclick = async () => { const w = window.open("", "_blank");
 $("#srKirim").onclick = async () => { const b = $("#srKirim"); b.disabled = true; $("#srMsg").textContent = "";
   const ok = await srMuat("/api/surat", {json: srData()});
   b.disabled = false;
-  if (ok) { const x = SR.surat[0]; ["#srNama", "#srWa", "#srNoM", "#srLamp", "#srPesan"].forEach(q => $(q).value = "");
+  if (ok) { const x = SR.surat[0]; ["#srNama", "#srWa", "#srNoM", "#srLamp", "#srPesan", "#srTuju"].forEach(q => $(q).value = "");
     $("#srMsg").textContent = (await srSalin(srLink(x))) ? "Surat disimpan. Link sudah disalin." : "Surat disimpan."; pesan("Surat " + x.nomor + " disimpan"); } };
 $("#srBox").addEventListener("change", async e => { const s = e.target.closest("[data-srf]"); if (s) await srMuat("/api/surat/" + s.dataset.srf, {json: {aksi: "format", format: s.value}}); });
 $("#srBox").addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return; const ds = b.dataset, cari = i => SR.surat.find(x => x.id === +i);

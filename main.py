@@ -8432,7 +8432,8 @@ def _surat_need():
 
 SURAT_JENIS = {"penerimaan": "Penerimaan anggota", "undangan": "Undangan bergabung", "ptdh": "Pemberhentian tidak dengan hormat (PTDH)",
                "pemberhentian": "Pemberhentian dengan hormat", "sp": "Surat peringatan", "pengangkatan": "Pengangkatan jabatan", "tugas": "Surat tugas",
-               "keterangan": "Surat keterangan anggota", "acara": "Undangan rapat / acara", "bebas": "Surat bebas"}
+               "keterangan": "Surat keterangan anggota", "pernyataan": "Surat pernyataan / keterangan perusahaan", "acara": "Undangan rapat / acara",
+               "bebas": "Surat bebas"}
 SURAT_DATA_KUNCI = {"perihal": 160, "lampiran": 80, "tujuan": 120, "isi": 8000, "panel": 3000, "kolom_judul": 60, "kolom_opsi": 600, "kolom_ket": 120,
                     "catatan": 600, "ttd_instansi": 80}
 
