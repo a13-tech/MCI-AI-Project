@@ -8810,10 +8810,10 @@ def halaman_sp_surat(i):
     ttd = _surat_ttd_bawaan()
     aman = lambda t: str(t or "").replace("{", "(").replace("}", ")")
     data = {"jenis": "sp", "perihal": f"Surat Peringatan {lv} ({lab})", "isi": f"Dengan ini MCI memberikan **Surat Peringatan {lv} ({lab})** kepada Saudara/i **{{nama}}** atas hal berikut:\n\n**{aman(judul)}**\n\n{aman(isi)}\n\n"
-            "Saudara/i diminta segera memperbaiki hal tersebut. Pelanggaran berikutnya dapat berujung pada sanksi yang lebih berat sesuai Undang-Undang MCI.\n\nDemikian surat ini kami sampaikan untuk diperhatikan.",
+            "Demikian surat ini kami sampaikan untuk diperhatikan dan dilaksanakan.",
             "kolom_judul": "Tanda Terima", "kolom_opsi": "Telah menerima dan membaca surat ini", "ttd_instansi": ttd["instansi"]}
     v = {"nomor": sp_nomor(sid, lv, tgl or ""), "nama": nama, "jabatan": "", "divisi": "", "mulai": "", "tanggal": tgl or today(), "pesan": "", "ttd_nama": ttd["nama"],
-         "ttd_jabatan": ttd["jabatan"], "kode": f"SP-{int(sid):04d}", "status": "dicabut" if dc else "aktif", "jenis": "sp", "data": data, "format": "a"}
+         "ttd_jabatan": "Owner", "kode": f"SP-{int(sid):04d}", "status": "dicabut" if dc else "aktif", "jenis": "sp", "data": data, "format": "a"}
     return Response(_surat_resmi_html(v), mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
 
 
