@@ -559,6 +559,13 @@ def db_init():
             sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
     except Exception:
         pass   # sudah ada
+    with db() as c:   # TTE MCI: segel tanda tangan elektronik (Ed25519) untuk surat & SP, dicek lewat QR /v/<kode>
+        sql(c, "CREATE TABLE IF NOT EXISTS tte (kode TEXT PRIMARY KEY, jenis TEXT NOT NULL, ref INTEGER NOT NULL, sidik TEXT NOT NULL, sig TEXT NOT NULL, "
+               "waktu TEXT NOT NULL, oleh TEXT, tampil INTEGER NOT NULL DEFAULT 1, UNIQUE (jenis, ref))")
+    try:
+        tte_isi_lama()
+    except Exception as e:
+        log.warning("TTE: gagal menyegel dokumen lama: %s", e)
     skills_reload()
     if not PG:
         log.warning("DATABASE_URL kosong: memakai SQLite sementara, data kas, skill, dan pemakaian HILANG saat restart Render.")
@@ -3402,7 +3409,7 @@ def api_sehat():
     return jsonify(sehat_data())
 
 
-SET_PRIVAT = {"kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "vapid",
+SET_PRIVAT = {"tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "vapid",
               "backup_kunci", "kapal_alarm", "kabar", "harga", "harga_ingat", "neon", "sehat_ingat", "panel_log", "groq_ingat", "model_tugas", "tutup_ingat", "cadangan_absen_2026-11-15", "apex_judul"}   # tidak dikirim ke browser lewat /api/me
 
 
@@ -4129,6 +4136,10 @@ def api_sp():
         with db() as c:
             sql(c, "INSERT INTO sp (anggota,nama,level,judul,isi,oleh,tanggal,dicabut,dibuat) VALUES (?,?,?,?,?,?,?,0,?)", (m["id"], m["nama"], lv, judul, isi, nama_peran(r), tgl, _now()))
             sid = int(sql(c, "SELECT MAX(id) FROM sp").fetchone()[0])
+        try:
+            tte_buat("sp", sid, 1, nama_peran(r))
+        except Exception as e:
+            log.warning("TTE SP %s gagal: %s", sid, e)
         inbox_kirim([m["id"]], "sp", f"⚠️ Surat Peringatan {lv} · {sp_nomor(sid, lv, tgl)}", f"{judul}\n\n{isi}", sid, maks=SP_MAKS + 400)
     return jsonify(sp_payload(r))
 
@@ -8458,6 +8469,10 @@ def surat_payload():
     with db() as c:
         rows = sql(c, f"SELECT {_SURAT_KOL} FROM surat ORDER BY id DESC LIMIT 200").fetchall()
     out = [_surat_baris(x) for x in rows]
+    with db() as c:
+        kode_tte = {int(a): b for a, b in sql(c, "SELECT ref,kode FROM tte WHERE jenis='surat'").fetchall()}
+    for x in out:
+        x["tte"] = kode_tte.get(x["id"], "")
     ttd = _surat_ttd_bawaan(out)
     divisi = sorted({str(m.get("divisi") or "").strip() for m in MEMBERS.values() if str(m.get("divisi") or "").strip()})
     anggota = sorted({str(m.get("nama") or "").strip() for m in MEMBERS.values() if str(m.get("nama") or "").strip()}, key=str.lower)
@@ -8534,6 +8549,11 @@ def api_surat():
         sql(c, "INSERT INTO surat (token,nomor,urut,tahun,format,nama,jabatan,divisi,mulai,tanggal,pesan,wa,ttd_nama,ttd_jabatan,kode,status,oleh,dibuat,data) "
                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (tok, nomor, urut, th.year, fm, nama, jab, div, mulai, tgl, pesan, wa, tn, tj, kode, "aktif", nama_peran(r), _now(), json.dumps(data, ensure_ascii=False)))
+        sid_baru = int(sql(c, "SELECT id FROM surat WHERE token=?", (tok,)).fetchone()[0])
+    try:
+        tte_buat("surat", sid_baru, 1, tn)
+    except Exception as e:
+        log.warning("TTE surat %s gagal: %s", sid_baru, e)
     return jsonify(surat_payload())
 
 
@@ -8729,7 +8749,15 @@ def _surat_resmi_html(v, pratinjau=False):
     if bagian:
         kanan = '<aside class="kanan">' + "".join((f"<h3>{_surat_teks(j, ganti)}</h3>" if j else "") + ("<ol>" + "".join(f"<li>{_surat_teks(b, ganti)}</li>" for b in bs) + "</ol>" if bs else "")
                                                for j, bs in bagian) + "</aside>"
-    ttd = f"""<div class="ttd">Hormat kami,<div class="kotak"></div><b class="nm">{e(v['ttd_nama'])}</b><br><b>{e(v['ttd_jabatan'])}</b><br>{e(dt.get('ttd_instansi') or SURAT_INSTANSI)}</div>"""
+    tt = v.get("tte")
+    if tt:
+        url_v = _tte_url(tt["kode"])
+        kotak = f'<div class="tte"><div class="qr" data-qr="{e(url_v)}"></div><div class="tk2"><b>Ditandatangani secara elektronik</b><br>{e(_surat_tgl_panjang(tt["waktu"]))}<br>Pindai untuk cek keaslian</div></div>'
+    elif pratinjau:
+        kotak = '<div class="tte"><div class="qr qr0">QR</div><div class="tk2"><b>Ditandatangani secara elektronik</b><br>QR verifikasi dibuat saat surat disimpan</div></div>'
+    else:
+        kotak = '<div class="kotak"></div>'
+    ttd = f"""<div class="ttd">Hormat kami,{kotak}<b class="nm">{e(v['ttd_nama'])}</b><br><b>{e(v['ttd_jabatan'])}</b><br>{e(dt.get('ttd_instansi') or SURAT_INSTANSI)}</div>"""
     kolom, kaki = "", ""
     if dt.get("kolom_judul"):
         opsi = "".join(f'<div class="cek"><span></span>{_surat_teks(x.strip(), ganti)}</div>' for x in dt.get("kolom_opsi", "").split("\n") if x.strip())
@@ -8753,12 +8781,12 @@ def _surat_resmi_html(v, pratinjau=False):
 <tr><td>Lampiran</td><td>:</td><td>{e(dt.get('lampiran') or '-')}</td></tr></table><div class="tg">{e(_surat_tgl_panjang(v['tanggal']))}</div></div>
 <div class="tuju">Kepada Yth.<br><b>{e(v['nama'])}</b><br>{e(dt.get('tujuan') or 'di Tempat')}</div>
 <div class="badan{' penuh' if not kanan else ''}"><div class="kiri"><p>Dengan hormat,</p>{paragraf}{ttd}</div>{kanan}</div>{kolom}{kaki}
-<div class="ver">Kode verifikasi {e(v['kode'])} · keaslian surat dicek lewat MCI HQ ({e(k['web'])})</div></div></div>"""
+<div class="ver">{(f"Cek keaslian: {e(_tte_url(tt['kode']).split('//', 1)[-1])}") if tt else f"Kode verifikasi {e(v['kode'])} · keaslian surat dicek lewat MCI HQ ({e(k['web'])})"}</div></div></div>"""
     return f"""<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>{e(perihal)} · {e(v['nama'])}</title><meta property="og:title" content="{e(perihal)} · MCI"><meta property="og:description" content="Untuk {e(v['nama'])} · {e(v['nomor'])}">
 <meta property="og:image" content="/aset/logo-mci-512.webp"><link rel="icon" href="/aset/logo-mci-64.png"><style>{SURAT_RESMI_CSS}</style></head>
 <body><main>{pita}<div class="bingkai" id="bingkai">{halaman}</div><div class="alat"><button type="button" onclick="print()">Simpan sebagai PDF / Cetak</button></div></main>
-<script>(function(){{var b=document.getElementById("bingkai");function pas(){{var w=Math.min(1,(document.documentElement.clientWidth-20)/794);b.style.zoom=w<1?w:"";}}pas();addEventListener("resize",pas);addEventListener("beforeprint",function(){{b.style.zoom="";}});addEventListener("afterprint",pas);}})();</script>
+{'<script src="/aset/qr.js" defer></script>' if tt else ''}<script>(function(){{var b=document.getElementById("bingkai");function pas(){{var w=Math.min(1,(document.documentElement.clientWidth-20)/794);b.style.zoom=w<1?w:"";}}pas();addEventListener("resize",pas);addEventListener("beforeprint",function(){{b.style.zoom="";}});addEventListener("afterprint",pas);}})();</script>
 </body></html>"""
 
 
@@ -8785,6 +8813,8 @@ main{display:flex;flex-direction:column;align-items:center}.cabut,.prat{width:10
 .kanan{border-left:1pt solid #444;padding:3mm 0 3mm 6mm;align-self:start}.kanan h3{margin:0 0 3mm;text-align:center;color:#14213D;font-size:10.8pt;line-height:1.35;font-weight:700;text-transform:uppercase}
 .kanan ol{margin:0;padding-left:5.5mm;font-size:10.2pt;line-height:1.32}.kanan li{margin-bottom:1.6mm;padding-left:1mm}.kanan ol+h3{margin-top:4mm}
 .ttd{margin-top:2mm}.kotak{width:38mm;height:13mm;border:1pt solid #333;margin:1.5mm 0 2mm}.ttd .nm{text-decoration:underline}
+.tte{display:flex;align-items:center;gap:3mm;margin:1.5mm 0 2mm}.tte .qr{width:21mm;height:21mm;flex:none;background:#fff}.tte .qr svg{display:block;width:100%;height:100%}
+.qr0{display:grid;place-items:center;border:1pt dashed #777;font:700 9pt Arial,sans-serif;color:#777}.tk2{font:7.6pt/1.35 Arial,"Liberation Sans",sans-serif;color:#333}.tk2 b{color:#14213D}
 .panel{position:relative;margin-top:7mm;border:1.5pt double #14213D;outline:.6pt solid #14213D;outline-offset:2pt;padding:6mm 8mm 3mm}
 .panel .jdl{position:absolute;top:-5mm;left:50%;transform:translateX(-50%);background:#F7F7F8;padding:0 5mm;color:#14213D;font-weight:700;font-size:13.5pt;white-space:nowrap;text-transform:uppercase}
 .panel p{margin:0 0 2mm}.cek{display:flex;align-items:center;gap:4mm;font-weight:700;margin:1.2mm 0;text-transform:uppercase}.cek span{flex:none;width:5mm;height:5mm;border:1pt solid #333}
@@ -8794,6 +8824,171 @@ main{display:flex;flex-direction:column;align-items:center}.cabut,.prat{width:10
 .ver{margin-top:4mm;text-align:right;font:8pt Arial,sans-serif;color:#8A8F99}
 .alat{margin-top:16px}.alat button{font:700 15px system-ui,sans-serif;padding:12px 20px;border-radius:10px;border:1.5px solid #14213D;background:#fff;color:#14213D;cursor:pointer}
 @media print{body{background:#fff;padding:0}.alat,.prat{display:none!important}.cabut{border-radius:0;margin:0}.bingkai{zoom:1!important}.hal{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"""
+
+
+# ---------- TTE MCI: tanda tangan elektronik dengan QR verifikasi ----------
+# Cara kerja: isi dokumen dibakukan -> sidik SHA-256 -> ditandatangani kunci privat Ed25519 milik server (SET["tte_kunci"], tidak pernah keluar).
+# QR berisi /v/<kode>; halaman itu menghitung ulang sidik dari data di server dan memeriksa tanda tangannya.
+def _tte_privat():
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives import serialization as _ser
+    k = SET.get("tte_kunci")
+    if not (isinstance(k, dict) and k.get("priv")):
+        pk = Ed25519PrivateKey.generate()
+        k = SET["tte_kunci"] = {"priv": base64.b64encode(pk.private_bytes(_ser.Encoding.Raw, _ser.PrivateFormat.Raw, _ser.NoEncryption())).decode(),
+                                "pub": base64.b64encode(pk.public_key().public_bytes(_ser.Encoding.Raw, _ser.PublicFormat.Raw)).decode(), "dibuat": _now()}
+        set_save()
+    return Ed25519PrivateKey.from_private_bytes(base64.b64decode(k["priv"])), k["pub"]
+
+
+def _tte_url(kode):
+    try:
+        h = request.host if has_request_context() else ""
+    except Exception:
+        h = ""
+    if h and not h.startswith(("localhost", "127.", "0.0.0.0")) and "mci-ai.my.id" not in h:
+        return f"https://{h}/v/{kode}"
+    return (f"http://{h}/v/{kode}" if h and h.startswith(("localhost", "127.")) else f"https://mci-ai.my.id/v/{kode}")
+
+
+def _tte_isi(jenis, ref):
+    """(sidik, info) dokumen saat ini; None kalau dokumennya sudah dihapus."""
+    with db() as c:
+        if jenis == "surat":
+            x = sql(c, f"SELECT {_SURAT_KOL} FROM surat WHERE id=?", (ref,)).fetchone()
+            if not x:
+                return None
+            v = _surat_baris(x)
+            d = v["data"]
+            isi = {"nomor": v["nomor"], "nama": v["nama"], "tanggal": v["tanggal"], "jabatan": v["jabatan"], "divisi": v["divisi"], "mulai": v["mulai"], "pesan": v["pesan"],
+                   "ttd_nama": v["ttd_nama"], "ttd_jabatan": v["ttd_jabatan"],
+                   **{k: d.get(k, "") for k in ("jenis", "perihal", "lampiran", "tujuan", "isi", "panel", "kolom_judul", "kolom_opsi", "kolom_ket", "catatan", "ttd_instansi")}}
+            info = {"nomor": v["nomor"], "perihal": v["perihal"], "untuk": v["nama"], "tanggal": v["tanggal"], "status": v["status"], "jenis": v["jenis_label"],
+                    "penanda": v["ttd_nama"], "jabatan": v["ttd_jabatan"] or "Owner", "token": v["token"]}
+        else:
+            x = sql(c, "SELECT id,anggota,nama,level,judul,isi,tanggal,dicabut FROM sp WHERE id=?", (ref,)).fetchone()
+            if not x:
+                return None
+            sid, ag, nm, lv, jd, isi_sp, tg, dc = x
+            isi = {"anggota": int(ag), "nama": nm, "level": int(lv), "judul": jd, "isi": isi_sp, "tanggal": tg}
+            info = {"nomor": sp_nomor(sid, lv, tg or ""), "perihal": f"Surat Peringatan {lv}", "untuk": nm, "tanggal": tg, "status": "dicabut" if dc else "aktif",
+                    "jenis": "Surat peringatan", "penanda": "Alvaro", "jabatan": "Owner", "token": ""}
+    sidik = hashlib.sha256(json.dumps({"jenis_dok": jenis, "ref": int(ref), **isi}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return sidik, info
+
+
+def _tte_pesan(kode, jenis, ref, waktu, sidik, oleh):
+    return f"MCI-TTE|{kode}|{jenis}|{int(ref)}|{waktu}|{sidik}|{oleh}".encode()
+
+
+def tte_ambil(jenis, ref):
+    with db() as c:
+        x = sql(c, "SELECT kode,tampil,waktu,oleh FROM tte WHERE jenis=? AND ref=?", (jenis, int(ref))).fetchone()
+    return {"kode": x[0], "tampil": int(x[1] or 0), "waktu": x[2], "oleh": x[3] or ""} if x else None
+
+
+def tte_buat(jenis, ref, tampil=1, oleh=None):
+    """Segel dokumen sekali. Dokumen yang sudah bersegel tidak disegel ulang."""
+    t = tte_ambil(jenis, ref)
+    if t:
+        return t["kode"]
+    h = _tte_isi(jenis, ref)
+    if not h:
+        return None
+    sidik, info = h
+    pk, _ = _tte_privat()
+    kode, waktu, oleh = secrets.token_urlsafe(9), _now(), (oleh or info["penanda"] or "Alvaro")[:60]
+    sig = base64.b64encode(pk.sign(_tte_pesan(kode, jenis, ref, waktu, sidik, oleh))).decode()
+    try:
+        with db() as c:
+            sql(c, "INSERT INTO tte (kode,jenis,ref,sidik,sig,waktu,oleh,tampil) VALUES (?,?,?,?,?,?,?,?)", (kode, jenis, int(ref), sidik, sig, waktu, oleh, int(tampil)))
+    except Exception:   # proses lain sudah menyegel lebih dulu
+        t = tte_ambil(jenis, ref)
+        return t["kode"] if t else None
+    return kode
+
+
+def tte_isi_lama():
+    """Surat & SP yang dibuat sebelum TTE: disegel diam-diam (tampil=0), tampilan suratnya tidak berubah, QR-nya tetap bisa dicek."""
+    with db() as c:
+        s = [int(a[0]) for a in sql(c, "SELECT id FROM surat WHERE id NOT IN (SELECT ref FROM tte WHERE jenis='surat')").fetchall()]
+        p = [int(a[0]) for a in sql(c, "SELECT id FROM sp WHERE id NOT IN (SELECT ref FROM tte WHERE jenis='sp')").fetchall()]
+    for i in s:
+        tte_buat("surat", i, 0)
+    for i in p:
+        tte_buat("sp", i, 0)
+
+
+def tte_periksa(kode):
+    with db() as c:
+        x = sql(c, "SELECT kode,jenis,ref,sidik,sig,waktu,oleh FROM tte WHERE kode=?", (kode,)).fetchone()
+    if not x:
+        return None
+    kd, jenis, ref, sidik, sig, waktu, oleh = x
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    from cryptography.exceptions import InvalidSignature
+    _, pub = _tte_privat()
+    try:
+        Ed25519PublicKey.from_public_bytes(base64.b64decode(pub)).verify(base64.b64decode(sig), _tte_pesan(kd, jenis, ref, waktu, sidik, oleh))
+        sah = True
+    except (InvalidSignature, ValueError):
+        sah = False
+    h = _tte_isi(jenis, ref)
+    hasil = {"jenis_dok": jenis, "waktu": waktu, "oleh": oleh, "sah": sah, "ada": bool(h), "cocok": bool(h) and h[0] == sidik, "info": h[1] if h else {},
+             "sidik": sidik, "kunci": hashlib.sha256(base64.b64decode(pub)).hexdigest()[:16].upper()}
+    if not sah:
+        hasil["status"] = ("palsu", "Tanda tangan tidak sah", "Segel elektronik dokumen ini tidak cocok dengan kunci MCI. Jangan percayai dokumen ini.")
+    elif not h:
+        hasil["status"] = ("hapus", "Dokumen sudah dihapus", "Dokumen ini pernah ditandatangani MCI, tetapi sudah dihapus dari sistem dan tidak berlaku lagi.")
+    elif hasil["info"]["status"] == "dicabut":
+        hasil["status"] = ("cabut", "Dokumen sudah dicabut", "Dokumen ini asli dari MCI, tetapi sudah dicabut dan tidak berlaku lagi.")
+    elif not hasil["cocok"]:
+        hasil["status"] = ("ubah", "Isi dokumen berubah", "Data dokumen di sistem MCI berbeda dengan saat ditandatangani. Hubungi MCI untuk memastikan.")
+    else:
+        hasil["status"] = ("asli", "Dokumen asli dan berlaku", "Dokumen ini ditandatangani secara elektronik oleh MCI dan isinya tidak berubah sejak ditandatangani.")
+    return hasil
+
+
+@app.route("/v/<kode>")
+def halaman_verifikasi(kode):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,20}", kode or ""):
+        abort(404)
+    h = tte_periksa(kode)
+    e = lambda t: _esc_html(str(t or ""))
+    if not h:
+        st = ("palsu", "Kode tidak dikenal", "Kode verifikasi ini tidak terdaftar di sistem MCI. Dokumen yang memuat kode ini patut diragukan keasliannya.")
+        rinci, qr = "", ""
+    else:
+        st, i = h["status"], h["info"]
+        baris = [("Nomor", i.get("nomor")), ("Jenis", i.get("jenis")), ("Perihal", i.get("perihal")), ("Kepada", i.get("untuk")),
+                 ("Tanggal surat", _surat_tgl_panjang(i.get("tanggal") or "")), ("Penanda tangan", f"{h['oleh']} ({i.get('jabatan') or 'Owner'})" if i else h["oleh"]),
+                 ("Ditandatangani", _surat_tgl_panjang(h["waktu"]) + " · " + str(h["waktu"])[11:16] + " WIB")] if h["ada"] else [("Penanda tangan", h["oleh"]), ("Ditandatangani", _surat_tgl_panjang(h["waktu"]))]
+        rinci = "".join(f"<tr><th>{e(a)}</th><td>{e(b)}</td></tr>" for a, b in baris if b)
+        rinci += f'<tr><th>Sidik dokumen</th><td class="mono">{e(h["sidik"][:32])}…</td></tr><tr><th>Kunci MCI</th><td class="mono">{e(h["kunci"])}</td></tr>'
+        lihat = f'<a class="bt" href="/surat/{e(i["token"])}">Lihat dokumen</a>' if h["ada"] and i.get("token") and st[0] in ("asli", "cabut", "ubah") else ""
+        qr = f'<div class="qrw"><div class="qr" data-qr="{e(_tte_url(kode))}"></div><div class="ak">{lihat}<button class="bt o" type="button" id="unduh">Unduh QR</button></div></div>'
+    warna = {"asli": "#1F8A5B", "cabut": "#B4532A", "hapus": "#B4532A", "ubah": "#B7791F", "palsu": "#B42318"}[st[0]]
+    ikon = {"asli": "✓", "cabut": "!", "hapus": "!", "ubah": "!", "palsu": "×"}[st[0]]
+    html = f"""<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Verifikasi dokumen MCI</title><link rel="icon" href="/aset/logo-mci-64.png"><style>
+:root{{--n:#14213D;--w:{warna}}}*{{box-sizing:border-box}}body{{margin:0;background:#EEF1F5;color:#1B1B1F;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}}
+main{{max-width:620px;margin:0 auto;padding:28px 16px 48px}}.kop{{display:flex;align-items:center;gap:14px;margin-bottom:20px}}.kop img{{width:52px;height:52px}}
+.kop b{{display:block;font:700 17px Georgia,"Times New Roman",serif;color:var(--n)}}.kop span{{font-size:13px;color:#5B6475}}
+.st{{background:#fff;border-radius:16px;padding:22px;border-top:6px solid var(--w);box-shadow:0 2px 14px rgba(20,33,61,.08)}}
+.st h1{{display:flex;align-items:center;gap:12px;margin:0 0 8px;font-size:22px;color:var(--w)}}.st h1 i{{width:34px;height:34px;border-radius:50%;background:var(--w);color:#fff;display:grid;place-items:center;font-style:normal;font-size:20px;flex:none}}
+.st p{{margin:0;color:#3A4252}}table{{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}}th,td{{text-align:left;padding:9px 0;border-top:1px solid #E3E7EE;vertical-align:top}}
+th{{width:38%;color:#5B6475;font-weight:500;padding-right:12px}}.mono{{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;word-break:break-all}}
+.qrw{{display:flex;gap:18px;align-items:center;margin-top:18px;flex-wrap:wrap}}.qr{{width:132px;height:132px;background:#fff}}.qr svg{{width:100%;height:100%;display:block}}
+.ak{{display:flex;flex-direction:column;gap:10px}}.bt{{display:inline-block;font:600 15px system-ui,sans-serif;padding:10px 16px;border-radius:10px;background:var(--n);color:#fff;text-decoration:none;border:1.5px solid var(--n);cursor:pointer}}
+.bt.o{{background:#fff;color:var(--n)}}.bt:focus-visible{{outline:3px solid #4A7BD8;outline-offset:2px}}.cat{{margin-top:18px;font-size:13px;color:#5B6475}}
+</style></head><body><main><div class="kop"><img src="/aset/logo-mci-512.webp" alt=""><div><b>Mahardika Cakrawala Indonesia</b><span>Verifikasi tanda tangan elektronik</span></div></div>
+<section class="st" aria-live="polite"><h1><i aria-hidden="true">{ikon}</i>{e(st[1])}</h1><p>{e(st[2])}</p><table>{rinci}</table>{qr}</section>
+<p class="cat">Bandingkan data di atas dengan dokumen yang kamu pegang. Kalau nomor, penerima, atau tanggalnya berbeda, dokumen itu bukan dokumen asli MCI.</p></main>
+<script src="/aset/qr.js"></script><script>(function(){{var b=document.getElementById("unduh"),q=document.querySelector("[data-qr]");if(!b||!q||!window.MCIQR)return;
+b.onclick=function(){{var m=MCIQR.matriks(q.getAttribute("data-qr")),n=m.length,s=16,p=4,c=document.createElement("canvas");c.width=c.height=(n+2*p)*s;var x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#0B1426";
+for(var r=0;r<n;r++)for(var k=0;k<n;k++)if(m[r][k])x.fillRect((k+p)*s,(r+p)*s,s,s);var a=document.createElement("a");a.download="QR-verifikasi-MCI.png";a.href=c.toDataURL("image/png");a.click();}};}})();</script></body></html>"""
+    return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer",
+                                                         "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
 
 
 @app.route("/sp/<int:i>/surat")
@@ -8815,6 +9010,8 @@ def halaman_sp_surat(i):
             "kolom_judul": "Tanda Terima", "kolom_opsi": "Telah menerima dan membaca surat ini", "ttd_instansi": ttd["instansi"]}
     v = {"nomor": sp_nomor(sid, lv, tgl or ""), "nama": nama, "jabatan": "", "divisi": "", "mulai": "", "tanggal": tgl or today(), "pesan": "", "ttd_nama": ttd["nama"],
          "ttd_jabatan": "Owner", "kode": f"SP-{int(sid):04d}", "status": "dicabut" if dc else "aktif", "jenis": "sp", "data": data, "format": "a"}
+    t = tte_ambil("sp", sid)
+    v["tte"] = t if t and t["tampil"] else None
     return Response(_surat_resmi_html(v), mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow"})
 
 
@@ -8828,10 +9025,12 @@ def halaman_surat(token):
             abort(404)
         sql(c, "UPDATE surat SET dilihat=dilihat+1 WHERE token=?", (token,))
     v = _surat_baris(x)
+    t = tte_ambil("surat", v["id"])
+    v["tte"] = t if t and t["tampil"] else None
     url = request.host_url.rstrip("/").replace("http://", "https://", 1) + "/surat/" + token
     return Response(_surat_html(v, url), mimetype="text/html", headers={
         "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow, noarchive",
-        "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
+        "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
 
 
 # ---------- PROYEKSI KAS 8 MINGGU ----------
