@@ -8666,8 +8666,8 @@ table{margin:16px 0 12px;border-collapse:collapse}td{padding:1px 0;vertical-alig
 @media print{body{background:#fff;padding:0}.alat,.btn,.btn2{display:none!important}.kertas,.kartu,.piagam{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"""
 
 
-SURAT_INSTANSI = "PT Mahardika Cakrawala Indonesia"
-SURAT_KOP = {"alamat": "Jl. Gerem Raya No.72, Merak, Banten, Indonesia", "telp": "+62 811-9511-312", "email": "alvgroup13@hotmail.com", "web": "mci-ai.my.id"}
+SURAT_INSTANSI = "Mahardika Cakrawala Indonesia"
+SURAT_KOP = {"alamat": "Jl. Gerem Raya No.72, Merak, Banten, Indonesia", "telp": "+62 811-9511-312", "email": "mci.corp.indonesia@gmail.com", "web": "mci-ai.my.id"}
 _SURAT_IKON = {
     "alamat": '<path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>',
     "telp": '<path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/>',
@@ -8695,7 +8695,7 @@ def _surat_tgl_panjang(t):
 def _surat_isi_bawaan(v):
     """Isi untuk surat penerimaan lama (dibuat sebelum ada template), dirakit dari kolomnya."""
     teks = ("Berdasarkan hasil seleksi dan persetujuan pengurus, dengan ini kami menyatakan Saudara/i **{nama}** **DITERIMA** sebagai {jabatan_divisi} "
-            "di PT Mahardika Cakrawala Indonesia (MCI), terhitung mulai {mulai}.")
+            "di Mahardika Cakrawala Indonesia (MCI), terhitung mulai {mulai}.")
     if v.get("pesan"):
         teks += "\n\n" + v["pesan"].replace("{", "(").replace("}", ")")
     teks += "\n\nKami berharap Saudara/i dapat memberikan kontribusi terbaik, bekerja secara profesional, serta menjunjung tinggi nilai dan budaya MCI.\n\nDemikian surat ini kami sampaikan. Selamat bergabung."
