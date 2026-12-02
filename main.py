@@ -18131,7 +18131,7 @@ def api_cakra_tanya():
         return jsonify({"error": "Tulis pertanyaannya dulu"}), 400
     riwayat = [h for h in (d.get("riwayat") or []) if isinstance(h, dict)][-12:]
     dalam = bool(d.get("dalam", True))
-    kh = kunci_hydrogen()   # aturan CEO 27 Nov 2026: Cakra memakai model gratis dulu (Zahravi)
+    kh = kunci_hydrogen()   # aturan CEO 27 Nov 2026: Cakra memakai model gratis dulu (7.5 Cipher)
     cl, model = (client_kunci(kh), HYDROGEN_MODEL) if kh else (client("canvas"), MODEL)
     if not cl:
         return jsonify({"error": "Mesin AI belum siap"}), 503
@@ -18233,8 +18233,9 @@ def api_cakra_cek():
 
 # Mesin MCI Cakra: hanya mesin GRATIS yang dipilih CEO (27 Nov 2026), tampil dengan nama MCI. Nama/penyedia asli tidak pernah dikirim ke browser.
 # (id tampilan, kunci mesin asli, nama MCI). Berbayar (sistem bayar sesuai pakai) menyusul.
-CAKRA_MESIN = [("zahravi", "hydrogen", "Zahravi"), ("aether", "groq", "Aether"), ("vortex", "mistral", "Vortex"),
-               ("kairo", "nvidia", "Kairo"), ("helix", "cloudflare", "Helix")]
+# Nama publik = seri AI MCI (CEO 2 Des 2026), urut dari yang terkuat. Id lama tetap dipakai di data (skor, BPR) supaya riwayat tidak putus.
+CAKRA_MESIN = [("zahravi", "hydrogen", "7.5 Cipher"), ("kairo", "nvidia", "7 Cipher"), ("aether", "groq", "4.9 Vertex"),
+               ("vortex", "mistral", "1 Genesis"), ("helix", "cloudflare", "1 Genesis Lite")]
 _CAKRA_ASLI = {a: m for a, m, _ in CAKRA_MESIN}
 _CAKRA_NAMA = {a: n for a, _, n in CAKRA_MESIN}
 _CAKRA_KATA_ASLI = re.compile(r"gemini|hydrogen|google|groq|llama|meta|mistral|mixtral|nvidia|nim|cloudflare|workers ai|qwen|deepseek|gemma|openai|gpt|anthropic|claude|cerebras",
@@ -18371,7 +18372,7 @@ def _cakra_pd_milik(i):
 
 @app.route("/api/cakra/rakit", methods=["GET", "POST"])
 def api_cakra_rakit():
-    """BPR dari MCI Cakra memakai mesin gratis Zahravi saja, dan daftarnya terpisah dari BPR MCI HQ."""
+    """BPR dari MCI Cakra memakai mesin gratis 7.5 Cipher saja, dan daftarnya terpisah dari BPR MCI HQ."""
     r = need_ceo()
     if request.method == "POST":
         tok = _KODE_PAKSA.set("hydrogen")
