@@ -1140,6 +1140,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv" data-p="pengumuman">Pengumuman</button>
  <button class="nv" data-p="agenda">Agenda &amp; Rapat</button>
  <button class="nv" data-p="arsip">Arsip Proyek</button>
+ <button class="nv" data-p="teknik">Gambar Teknik</button>
  <button class="nv" data-p="alat">Peminjaman Alat</button>
  <button class="nv" data-p="stok">Stok Komponen</button>
  <button class="nv" data-p="titipan">Penitipan Barang</button>
@@ -1230,6 +1231,50 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
     <div class="bar full" style="margin:0"><button class="bt g" id="jsKirim" type="button">Ajukan jasa</button><span class="mu" id="jsMsg"></span></div></div></details>
   <div class="cd" id="plKartu" hidden></div>
   <div id="jsBox"><p class="mu">Memuat…</p></div>
+ </section>
+ <section id="p-teknik" class="pg" hidden>
+  <div class="ey">Engineering</div><h1>Gambar Teknik</h1>
+  <p class="mu" style="max-width:780px">Buat lembar gambar A3 berkop MCI (ISO 7200). Unggah model 3D (.stl) untuk tampak & hidrostatik otomatis, gambar/sketsa, daftar komponen, dan sambungan kabel untuk diagram satu garis. Ajukan ke pemeriksa dan penyetuju; tiap persetujuan dicap QR tanda tangan elektronik MCI.</p>
+  <div class="bar"><button class="bt g" id="gtBaru" type="button">+ Gambar baru</button><span class="mu" id="gtInfo"></span></div>
+  <form class="cd" id="gtForm" hidden autocomplete="off">
+   <h2 id="gtJdl" style="margin-top:0">Gambar baru</h2>
+   <div class="fl">
+    <label>Kode proyek<input name="proyek" maxlength="6" placeholder="JD1" required></label>
+    <label>Jenis gambar<select name="kode" id="gtKode"></select></label>
+    <label>Nomor manual (boleh kosong)<input name="nomor_manual" maxlength="24" placeholder="otomatis: JD1-GA-002"></label>
+    <label>Judul<input name="judul" maxlength="80" placeholder="JALADHIPA 1" required></label>
+    <label class="full">Subjudul<input name="sub" maxlength="120" placeholder="Kapal kargo dengan moon pool UUV"></label>
+    <label>Skala<input name="skala" maxlength="12" placeholder="1:5"></label>
+    <label>Lembar<input name="lembar" maxlength="10" placeholder="1/2"></label>
+    <label>Bahasa<input name="bahasa" maxlength="10" value="id/en"></label>
+    <label>Tanggal terbit<input type="date" name="tanggal"></label>
+    <label>Pemeriksa<select name="pemeriksa_id" id="gtPem"></select></label>
+    <label>Penyetuju<select name="penyetuju_id" id="gtPen"></select></label>
+   </div>
+   <details open style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">Model 3D (.stl): tampak & hidrostatik otomatis</summary>
+    <div class="fl" style="margin-top:10px">
+     <label class="full">File STL (maks 8 MB)<input type="file" name="stl" accept=".stl"><small class="mu" id="gtStlAda" style="font-weight:400"></small></label>
+     <label>Faktor ukuran<input name="faktor" inputmode="decimal" placeholder="1"><small class="mu" style="font-weight:400">contoh: model cetak 1:10 → isi 10</small></label>
+     <label>Berat rencana (kg)<input name="berat" inputmode="decimal" placeholder="22"><small class="mu" style="font-weight:400">untuk mencari sarat (DWL)</small></label>
+     <label>Sarat manual (mm)<input name="sarat" inputmode="decimal" placeholder="kosong = dari berat"></label>
+     <label>KG / titik berat (mm)<input name="kg" inputmode="decimal" placeholder="70"><small class="mu" style="font-weight:400">untuk GM & stabilitas</small></label>
+     <label>Sumbu atas model<select name="naik"><option value="z">Z (bawaan STL)</option><option value="y">Y</option><option value="x">X</option></select></label>
+     <label>Letak haluan di model<select name="haluan"><option value="auto">Otomatis</option><option value="kanan">Ujung sumbu positif</option><option value="kiri">Ujung sumbu negatif</option></select></label>
+     <div class="full"><b style="font-size:14px">Tampak yang ditampilkan</b><div class="meta" style="margin-top:6px"><label><input type="checkbox" name="tampak_samping" checked> Samping</label><label><input type="checkbox" name="tampak_atas" checked> Atas</label><label><input type="checkbox" name="tampak_depan" checked> Depan</label></div></div>
+    </div></details>
+   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Gambar / sketsa (PNG, JPG, WEBP)</summary>
+    <div id="gtGbrAda" class="lst" style="margin-top:10px"></div>
+    <label class="full" style="display:block;margin-top:8px">Tambah gambar (maks 6, 4 MB per file)<input type="file" name="gambar" id="gtGbr" accept="image/png,image/jpeg,image/webp" multiple></label>
+    <div id="gtGbrBaru"></div></details>
+   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Tabel ukuran tambahan</summary>
+    <label class="full" style="display:block;margin-top:8px">Satu baris: <code>label | nilai</code><textarea name="ukuran" rows="3" maxlength="1500" placeholder="Model cetak 3D | skala 1:10 (130 mm)&#10;Jarak gading | 50 mm"></textarea></label></details>
+   <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700">Daftar komponen & diagram satu garis</summary>
+    <label class="full" style="display:block;margin-top:8px">Komponen, satu baris: <code>kode | nama | posisi | keterangan</code><textarea name="komponen" rows="5" maxlength="4000" placeholder="E1 | Servo kemudi | Fr 0.4&#10;E3 | Baterai utama | Fr 3.1 | LiPo"></textarea></label>
+    <label class="full" style="display:block;margin-top:8px">Sambungan, satu baris: <code>A &gt; B &gt; C : jenis</code> (jenis: daya, sinyal, tether, data, mekanis, ac)<textarea name="sambungan" rows="5" maxlength="3000" placeholder="E3 > SEKRING > E6 : daya&#10;E5 > E1 : sinyal"></textarea></label></details>
+   <label class="full" style="display:block;margin-top:12px">Catatan (satu baris = satu nomor)<textarea name="catatan" rows="4" maxlength="1500" placeholder="Semua ukuran dalam mm.&#10;Proyeksi sudut ketiga (ISO 128-30)."></textarea></label>
+   <div class="bar" style="margin-top:12px"><button class="bt g" type="submit" id="gtSimpan">Simpan & hitung</button><button class="bt o" type="button" id="gtBatal">Batal</button><span class="mu" id="gtMsg"></span></div>
+  </form>
+  <div id="gtBox"><p class="mu">Memuat…</p></div>
  </section>
  <section id="p-arsip" class="pg" hidden>
   <div class="ey">Organisasi</div><h1>Arsip Proyek</h1>
@@ -2454,6 +2499,7 @@ function show(p) {
   if (p === "arsip") arMuat();
   if (p === "jasa") { jsMuat(); plMuat(); }
   if (p === "surat") srMuat();
+  if (p === "teknik") gtMuat();
   if (p === "studio") s3Muat();
   clearTimeout(PD_T); if (p === "panduan") pdMuat();
   navBuka(p);
@@ -7450,7 +7496,7 @@ new MutationObserver(() => { if (!$("#sd").classList.contains("bk")) $("#nvMenu"
 const CH_KATA = {   // sinonim supaya "uang" ketemu Keuangan, "3d" ketemu Studio, dst.
   beranda: "home awal dashboard utama", inbox: "pesan notifikasi kotak masuk surat masuk", absen: "hadir kehadiran presensi izin cuti", proyek: "project kerjaan tim",
   tugas: "task todo pekerjaan deadline", bayarkas: "iuran bayar kas mingguan transfer", info: "tanya ai chat publik faq", portofolio: "karya showcase hasil proyek",
-  pengumuman: "info broadcast kabar", agenda: "rapat meeting jadwal kalender acara", arsip: "proyek selesai riwayat proyek", alat: "pinjam peminjaman tools barang",
+  pengumuman: "info broadcast kabar", agenda: "rapat meeting jadwal kalender acara", arsip: "proyek selesai riwayat proyek", teknik: "gambar teknik rencana umum general arrangement kelistrikan stl hidrostatik kop iso drawing lembar a3", alat: "pinjam peminjaman tools barang",
   stok: "gudang komponen inventaris barang sparepart", mitra: "partner rekanan vendor supplier", anggota: "member orang personel tim", struktur: "divisi jabatan organisasi bagan",
   surat: "buat surat penerimaan undangan pemberhentian ptdh pecat tugas keterangan pengangkatan kop resmi", polling: "voting suara pemilihan", skor: "poin lencana badge peringkat ranking", catatan: "notes memo checklist belanja beli daftar belanja bahan komponen shopee tokopedia",
   rekapkas: "rekap laporan kas uang", riwayat: "riwayat transaksi uang mutasi", kas: "kas uang keuangan saldo pemasukan pengeluaran ledger buku kas", hutang: "utang piutang pinjaman",
@@ -7579,6 +7625,70 @@ addEventListener("keydown", e => {
   else if (e.key === "Escape" && !$("#cariHal").hidden) chTutup();
 });
 if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $("#cariBuka kbd").textContent = "⌘ K";
+/* ================= GAMBAR TEKNIK (lembar A3, STL, diagram, periksa/setujui + TTE) ================= */
+let GT = null, GT_ED = null;
+async function gtMuat() { try { GT = await api("/api/teknik"); gtRender(); } catch (e) { $("#gtBox").innerHTML = '<p class="er">' + esc(e.message) + "</p>"; } }
+function gtRender() {
+  const d = GT;
+  if (!$("#gtKode").options.length) {
+    $("#gtKode").innerHTML = Object.entries(d.jenis).map(([k, v]) => `<option value="${k}">${k} · ${esc(v)}</option>`).join("");
+    const op = '<option value="">(pilih)</option>' + d.orang.map(o => `<option value="${o.id}">${esc(o.nama)}</option>`).join("");
+    $("#gtPem").innerHTML = op; $("#gtPen").innerHTML = op;
+  }
+  if (!d.items.length) { $("#gtBox").innerHTML = '<p class="mu">Belum ada gambar teknik. Tekan "+ Gambar baru".</p>'; return; }
+  const ch = {draf: "", periksa: "y", diperiksa: "y", disetujui: "g"};
+  $("#gtBox").innerHTML = `<h2>Daftar gambar · ${d.items.length}</h2><div class="lst">${d.items.map(x => `<article class="it2"><div class="ey">${esc(x.nomor)} · Rev ${esc(x.rev)} · ${esc(x.lembar || "1/1")}</div><h3>${esc(x.judul)}</h3>
+    <div class="meta"><span class="ch ${ch[x.status] || ""}">${esc(x.status_label)}</span><span>${esc((d.jenis[x.kode] || "").split(" / ")[0])}</span><span>${esc(x.sub || "")}</span><span>${esc(tglID(x.tanggal))}</span>${x.punya_stl ? "<span>📦 STL</span>" : ""}</div>
+    <div class="meta" style="margin-top:6px"><span>Dibuat ${esc(x.dibuat_nama || "-")}</span><span>Periksa ${esc(x.pemeriksa_nama || "-")}${x.periksa_at ? " ✓" : ""}</span><span>Setuju ${esc(x.penyetuju_nama || "-")}${x.setuju_at ? " ✓" : ""}</span></div>
+    <div class="ac"><a class="bt g" href="/teknik/${x.id}" target="_blank" rel="noopener">Lihat lembar</a>${x.bisa.ubah ? `<button class="bt o" data-gte="${x.id}">Ubah</button>` : ""}
+     ${x.bisa.ajukan ? `<button class="bt o" data-gta="${x.id}:ajukan">Ajukan periksa</button>` : ""}${x.bisa.periksa ? `<button class="bt g" data-gta="${x.id}:periksa">Tandai sudah diperiksa</button>` : ""}
+     ${x.bisa.setujui ? `<button class="bt g" data-gta="${x.id}:setujui">Setujui</button>` : ""}${x.bisa.tolak ? `<button class="bt o" data-gta="${x.id}:tolak">Kembalikan</button>` : ""}
+     ${x.bisa.revisi ? `<button class="bt o" data-gta="${x.id}:revisi">Revisi baru</button>` : ""}${x.bisa.hapus ? `<button class="bt o" data-gth="${x.id}">Hapus</button>` : ""}</div></article>`).join("")}</div>`;
+}
+function gtBuka(g) {
+  GT_ED = g || null; const f = $("#gtForm"); f.reset(); f.hidden = false; $("#gtMsg").textContent = ""; $("#gtGbrBaru").innerHTML = "";
+  $("#gtJdl").textContent = g ? `Ubah ${g.nomor} Rev ${g.rev}` : "Gambar baru";
+  ["proyek", "kode", "nomor_manual"].forEach(n => { f.elements[n].disabled = !!g; });
+  f.elements.tanggal.value = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  if (g) {
+    const dt = g.data || {};
+    f.elements.proyek.value = g.proyek; f.elements.kode.value = g.kode;
+    ["judul", "sub", "skala", "lembar", "bahasa", "tanggal"].forEach(n => f.elements[n].value = g[n] || "");
+    f.elements.pemeriksa_id.value = g.pemeriksa_id ?? ""; f.elements.penyetuju_id.value = g.penyetuju_id ?? "";
+    ["catatan", "ukuran", "komponen", "sambungan", "faktor", "berat", "kg", "sarat"].forEach(n => f.elements[n].value = dt[n] || "");
+    f.elements.naik.value = dt.naik || "z"; f.elements.haluan.value = dt.haluan || "auto";
+    ["samping", "atas", "depan"].forEach(v => f.elements["tampak_" + v].checked = !dt.tampak || dt.tampak[v] !== false);
+    const r = g.ringkas;
+    $("#gtStlAda").innerHTML = dt.stl_id ? `Terpasang: ${esc(dt.stl_nama || "model.stl")}${r ? ` · LOA ${Math.round(r.L)} × B ${Math.round(r.B)} × D ${Math.round(r.D)} mm${r.dwl ? ` · DWL ${Math.round(r.dwl.T)} mm, Δ ${r.dwl.tawar.toFixed(1)} kg` : ""}` : ""} · <a href="/api/teknik/berkas/${dt.stl_id}">unduh</a> · <label style="display:inline"><input type="checkbox" name="hapus_stl" value="1"> lepas model</label>` : "";
+    $("#gtGbrAda").innerHTML = (dt.gambar || []).map(b => `<div class="meta" data-gb="${b.id}"><img src="/api/teknik/berkas/${b.id}" alt="" style="width:64px;height:44px;object-fit:cover;border-radius:6px;border:1px solid var(--line)"><input value="${esc(b.judul || "")}" maxlength="80" data-gbj="${b.id}" aria-label="Judul gambar" style="flex:1;min-width:160px"><button class="bt o" type="button" data-gbx="${b.id}">Lepas</button></div>`).join("");
+  } else { $("#gtStlAda").textContent = ""; $("#gtGbrAda").innerHTML = ""; if (GT && GT.saya != null) f.elements.penyetuju_id.value = "0"; }
+  f.scrollIntoView({behavior: "smooth", block: "start"});
+}
+$("#gtBaru").onclick = () => gtBuka(null);
+$("#gtBatal").onclick = () => { $("#gtForm").hidden = true; GT_ED = null; };
+$("#gtGbr").onchange = () => { $("#gtGbrBaru").innerHTML = [...$("#gtGbr").files].slice(0, 6).map((fl, k) => `<label class="full" style="display:block;margin-top:6px">Judul untuk ${esc(fl.name)}<input name="gambar_judul_baru" maxlength="80" placeholder="contoh: DENAH GELADAK UTAMA / MAIN DECK PLAN"></label>`).join(""); };
+$("#gtGbrAda").addEventListener("click", e => { const b = e.target.closest("[data-gbx]"); if (b) b.closest("[data-gb]").remove(); });
+$("#gtForm").onsubmit = async e => {
+  e.preventDefault(); const f = $("#gtForm"), fd = new FormData(f), btn = $("#gtSimpan");
+  ["samping", "atas", "depan"].forEach(v => fd.set("tampak_" + v, f.elements["tampak_" + v].checked ? "1" : "0"));
+  if (GT_ED) { fd.set("id", GT_ED.id); fd.set("gambar_ada", [...$$("#gtGbrAda [data-gb]")].map(x => x.dataset.gb).join(",")); const jd = {}; $$("#gtGbrAda [data-gbj]").forEach(i => jd[i.dataset.gbj] = i.value); fd.set("gambar_judul", JSON.stringify(jd)); }
+  btn.disabled = true; $("#gtMsg").textContent = f.elements.stl.files.length ? "Mengunggah & menghitung model…" : "Menyimpan…";
+  try { GT = await api("/api/teknik", {method: "POST", body: fd}); gtRender(); f.hidden = true; GT_ED = null; pesan("Gambar disimpan"); if (GT.id) window.open("/teknik/" + GT.id, "_blank", "noopener"); }
+  catch (er) { $("#gtMsg").textContent = er.message; }
+  btn.disabled = false;
+};
+$("#gtBox").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return; const ds = b.dataset;
+  try {
+    if (ds.gte) gtBuka(await api("/api/teknik/" + ds.gte));
+    if (ds.gta) { const [i, aksi] = ds.gta.split(":"); let ket = "";
+      const tanya = {setujui: "Setujui gambar ini? Persetujuan dicap QR TTE MCI dan gambar tidak bisa diubah lagi kecuali lewat revisi baru.", periksa: "Tandai gambar ini sudah diperiksa? Pemeriksaan dicap QR TTE MCI.", ajukan: "Ajukan gambar ini ke pemeriksa? Setelah diajukan, gambar tidak bisa diubah kecuali dikembalikan."};
+      if (aksi === "tolak" || aksi === "revisi") { ket = prompt(aksi === "tolak" ? "Alasan dikembalikan (dikirim ke pembuat):" : "Keterangan revisi (contoh: ubah posisi baterai):") ; if (ket === null) return; }
+      else if (!confirm(tanya[aksi])) return;
+      GT = await api(`/api/teknik/${i}/aksi`, {json: {aksi, ket}}); gtRender(); pesan("Berhasil"); }
+    if (ds.gth && confirm("Hapus gambar ini beserta model & gambarnya? Tidak bisa dibatalkan.")) { GT = await api("/api/teknik/" + ds.gth, {method: "DELETE"}); gtRender(); }
+  } catch (er) { alert(er.message); }
+});
 /* ================= BUAT SURAT (khusus CEO; template kop MCI) ================= */
 let SR = null, SR_F = "a";
 const SR_PRESET = {
@@ -8894,7 +9004,7 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   const NP = ME.anggota ? ME.anggota.nama + " · " + ME.anggota.jabatan.join(", ") + (ME.anggota.sp ? " · SP" + ME.anggota.sp : "") : (ME.nama_peran || "Viewer");
   $("#whoRole").innerHTML = ADM() ? `<span class="wl">Masuk sebagai</span><span class="wh">Masuk sebagai</span> <b>Admin</b>`
     : `<span class="wl">Masuk sebagai</span><span class="wh">⚡ Hemat token</span> <b>${esc(NP)}</b>`;
-  if (ME.role === "viewer") ["beranda", "arsip", "studio", "absen", "pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "skor", "riwayat", "struktur", "uu", "sidang", "putusan", "rekapkas", "konten"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // halaman organisasi & UU khusus anggota
+  if (ME.role === "viewer") ["beranda", "arsip", "teknik", "studio", "absen", "pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "skor", "riwayat", "struktur", "uu", "sidang", "putusan", "rekapkas", "konten"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // halaman organisasi & UU khusus anggota
   if (ME.role === "viewer") ["jasa", "panduan"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // jasa internal khusus anggota
   if (!ADM()) $('.nv[data-p="surat"]').style.display = "none";   // surat penerimaan khusus CEO
   if (ME.role === "viewer") ["blacklist", "sp"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak boleh melihat blacklist

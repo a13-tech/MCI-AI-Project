@@ -12,6 +12,7 @@ Studio Gambar: Cloudflare Workers AI (FLUX schnell + img2img), gratis 10.000 neu
 """
 import studio3d
 import panduan as rakit
+import gambar_teknik as gt
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -559,6 +560,12 @@ def db_init():
             sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
     except Exception:
         pass   # sudah ada
+    with db() as c:   # Gambar Teknik: lembar A3 berkop ISO 7200 + berkas (gambar/STL, base64)
+        sql(c, f"CREATE TABLE IF NOT EXISTS gambar_teknik (id {pk}, nomor TEXT UNIQUE NOT NULL, proyek TEXT NOT NULL, kode TEXT NOT NULL, urut INTEGER NOT NULL, "
+               "rev TEXT NOT NULL DEFAULT 'A', judul TEXT NOT NULL, sub TEXT, skala TEXT, lembar TEXT, bahasa TEXT, tanggal TEXT, status TEXT NOT NULL DEFAULT 'draf', "
+               "dibuat_id INTEGER, dibuat_nama TEXT, pemeriksa_id INTEGER, pemeriksa_nama TEXT, periksa_at TEXT, penyetuju_id INTEGER, penyetuju_nama TEXT, setuju_at TEXT, "
+               "data TEXT, hasil TEXT, dibuat TEXT, diubah TEXT)")
+        sql(c, f"CREATE TABLE IF NOT EXISTS gambar_teknik_berkas (id {pk}, gambar_id INTEGER NOT NULL, jenis TEXT NOT NULL, nama TEXT, mime TEXT, data TEXT NOT NULL, dibuat TEXT)")
     with db() as c:   # TTE MCI: segel tanda tangan elektronik (Ed25519) untuk surat & SP, dicek lewat QR /v/<kode>
         sql(c, "CREATE TABLE IF NOT EXISTS tte (kode TEXT PRIMARY KEY, jenis TEXT NOT NULL, ref INTEGER NOT NULL, sidik TEXT NOT NULL, sig TEXT NOT NULL, "
                "waktu TEXT NOT NULL, oleh TEXT, tampil INTEGER NOT NULL DEFAULT 1, UNIQUE (jenis, ref))")
@@ -8865,6 +8872,8 @@ def _tte_isi(jenis, ref):
                    **{k: d.get(k, "") for k in ("jenis", "perihal", "lampiran", "tujuan", "isi", "panel", "kolom_judul", "kolom_opsi", "kolom_ket", "catatan", "ttd_instansi")}}
             info = {"nomor": v["nomor"], "perihal": v["perihal"], "untuk": v["nama"], "tanggal": v["tanggal"], "status": v["status"], "jenis": v["jenis_label"],
                     "penanda": v["ttd_nama"], "jabatan": v["ttd_jabatan"] or "Owner", "token": v["token"]}
+        elif jenis in ("gbr_periksa", "gbr_setuju"):
+            return gt_tte_isi(jenis, ref)
         else:
             x = sql(c, "SELECT id,anggota,nama,level,judul,isi,tanggal,dicabut FROM sp WHERE id=?", (ref,)).fetchone()
             if not x:
@@ -8940,6 +8949,8 @@ def tte_periksa(kode):
         hasil["status"] = ("palsu", "Tanda tangan tidak sah", "Segel elektronik dokumen ini tidak cocok dengan kunci MCI. Jangan percayai dokumen ini.")
     elif not h:
         hasil["status"] = ("hapus", "Dokumen sudah dihapus", "Dokumen ini pernah ditandatangani MCI, tetapi sudah dihapus dari sistem dan tidak berlaku lagi.")
+    elif hasil["info"]["status"] == "lama":
+        hasil["status"] = ("cabut", f"Sudah diganti Rev {hasil['info'].get('rev_baru', '')}", f"Gambar ini asli dari MCI (Rev {hasil['info'].get('rev', '')}), tetapi sudah ada revisi yang lebih baru. Pakai revisi terbaru.")
     elif hasil["info"]["status"] == "dicabut":
         hasil["status"] = ("cabut", "Dokumen sudah dicabut", "Dokumen ini asli dari MCI, tetapi sudah dicabut dan tidak berlaku lagi.")
     elif not hasil["cocok"]:
@@ -18423,6 +18434,390 @@ def api_cakra_rakit_konfirmasi(i):
     if kode != 200:
         return jsonify({"error": d.get("error") or "Gagal"}), kode
     return jsonify({"panduan": _cakra_pd_keluar(d.get("panduan"))})
+
+
+# ======================= GAMBAR TEKNIK (lembar A3, STL -> tampak & hidrostatik, diagram, periksa/setujui + TTE) =======================
+GT_STL_MAKS = 8_000_000
+GT_GBR_MAKS = 4_000_000
+GT_KUNCI_TEKS = {"catatan": 1500, "ukuran": 1500, "komponen": 4000, "sambungan": 3000}
+GT_STATUS = {"draf": "Draf", "periksa": "Menunggu diperiksa", "diperiksa": "Menunggu disetujui", "disetujui": "Disetujui"}
+GT_CEO_NAMA = "Alvaro"
+
+
+def _gt_need():
+    r = role()
+    if not r:
+        abort(401)
+    if r == "viewer" or mid_of(r) is None:
+        abort(403)   # gambar teknik = data internal; viewer tidak boleh melihat
+    return r
+
+
+def _gt_nama(mid):
+    if mid == 0:
+        return GT_CEO_NAMA
+    m = MEMBERS.get(int(mid)) if mid is not None else None
+    return m["nama"] if m else None
+
+
+def _gt_saya(r):
+    return 0 if is_admin(r) and member_of(r) is None else mid_of(r)
+
+
+_GT_KOL = ("id,nomor,proyek,kode,urut,rev,judul,sub,skala,lembar,bahasa,tanggal,status,dibuat_id,dibuat_nama,pemeriksa_id,pemeriksa_nama,periksa_at,"
+           "penyetuju_id,penyetuju_nama,setuju_at,data,dibuat,diubah")
+
+
+def _gt_baris(x):
+    k = _GT_KOL.split(",")
+    g = dict(zip(k, x))
+    try:
+        g["data"] = json.loads(g["data"]) if g["data"] else {}
+    except (ValueError, TypeError):
+        g["data"] = {}
+    g["status_label"] = GT_STATUS.get(g["status"], g["status"])
+    return g
+
+
+def gt_ambil(i, hasil=False):
+    with db() as c:
+        x = sql(c, f"SELECT {_GT_KOL}{',hasil' if hasil else ''} FROM gambar_teknik WHERE id=?", (int(i),)).fetchone()
+    if not x:
+        return None
+    g = _gt_baris(x[:len(_GT_KOL.split(','))])
+    if hasil:
+        try:
+            g["hasil"] = json.loads(x[-1]) if x[-1] else None
+        except (ValueError, TypeError):
+            g["hasil"] = None
+    return g
+
+
+def _gt_rev_idx(rev):
+    return max(0, ord(str(rev or "A")[0].upper()) - 65)
+
+
+def _gt_sidik(g, hasil):
+    """Sidik isi gambar (yang ditandatangani): kepala, isian, dan ringkasan hitungan model."""
+    d = {k: v for k, v in (g.get("data") or {}).items() if k != "riwayat"}
+    ring = None
+    if hasil:
+        ring = {k: hasil.get(k) for k in ("L", "B", "D", "dwl", "stab")}
+    isi = {k: g.get(k) for k in ("nomor", "rev", "judul", "sub", "skala", "lembar", "bahasa", "tanggal", "dibuat_nama", "pemeriksa_nama", "penyetuju_nama")}
+    return hashlib.sha256(json.dumps({"g": isi, "d": d, "h": ring}, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
+
+
+def gt_tte_isi(jenis, ref):
+    gid, revn = int(ref) // 100, int(ref) % 100
+    g = gt_ambil(gid, hasil=True)
+    if not g:
+        return None
+    info = {"nomor": g["nomor"], "perihal": f"{g['judul']} · Rev {chr(65 + revn)}", "untuk": "Arsip teknik MCI", "tanggal": g["tanggal"],
+            "jenis": "Gambar teknik · " + ("pemeriksaan" if jenis == "gbr_periksa" else "persetujuan"),
+            "penanda": g["pemeriksa_nama"] if jenis == "gbr_periksa" else g["penyetuju_nama"], "jabatan": "Pemeriksa" if jenis == "gbr_periksa" else "Penyetuju",
+            "token": "", "status": "aktif", "rev": chr(65 + revn)}
+    if _gt_rev_idx(g["rev"]) != revn:   # revisi lama: pakai sidik yang dibekukan saat revisi dibuat
+        lama = next((r for r in (g["data"].get("riwayat") or []) if r.get("rev") == chr(65 + revn)), None)
+        if not lama or not lama.get("sidik"):
+            return None
+        info.update(status="lama", rev_baru=g["rev"])
+        return lama["sidik"], info
+    return _gt_sidik(g, g.get("hasil")), info
+
+
+def gt_payload(r):
+    with db() as c:
+        rows = sql(c, f"SELECT {_GT_KOL} FROM gambar_teknik ORDER BY proyek, kode, urut").fetchall()
+    out = []
+    saya = _gt_saya(r)
+    for x in rows:
+        g = _gt_baris(x)
+        d = g.pop("data")
+        g["punya_stl"] = bool(d.get("stl_id"))
+        g["bisa"] = _gt_bisa(g, r, saya)
+        out.append(g)
+    orang = [{"id": 0, "nama": GT_CEO_NAMA + " (CEO)"}] + [{"id": m["id"], "nama": m["nama"]} for m in sorted(MEMBERS.values(), key=lambda m: m["nama"].lower())
+                                                           if m.get("aktif", 1)]
+    return {"items": out, "jenis": gt.JENIS_GAMBAR, "orang": orang, "status": GT_STATUS, "saya": saya}
+
+
+def _gt_bisa(g, r, saya):
+    adm = is_admin(r)
+    pembuat = g.get("dibuat_id") == saya
+    st = g["status"]
+    return {"ubah": st == "draf" and (adm or pembuat), "ajukan": st == "draf" and (adm or pembuat),
+            "periksa": st == "periksa" and (adm or g.get("pemeriksa_id") == saya),
+            "setujui": st == "diperiksa" and (adm or g.get("penyetuju_id") == saya),
+            "tolak": st in ("periksa", "diperiksa") and (adm or saya in (g.get("pemeriksa_id"), g.get("penyetuju_id"))),
+            "revisi": st == "disetujui" and (adm or pembuat), "hapus": adm or (pembuat and st == "draf")}
+
+
+def _gt_hitung(stl_bytes, d):
+    """Jalankan analisis STL dengan pengaturan di data; kembalikan dict hasil (tanpa segitiga) + tampak SVG."""
+    def angka(k):
+        try:
+            v = float(str(d.get(k) or "").replace(",", "."))
+            return v if v > 0 else None
+        except ValueError:
+            return None
+    h = gt.analisis(stl_bytes, naik=d.get("naik") or "z", haluan=d.get("haluan") or "auto", faktor=angka("faktor") or 1.0,
+                    berat=angka("berat"), kg=angka("kg"), sarat=angka("sarat"))
+    v = gt.tampak(h)
+    h.pop("_tri", None)
+    h["views"] = v
+    return h
+
+
+@app.route("/api/teknik", methods=["GET", "POST"])
+def api_teknik():
+    r = _gt_need()
+    if request.method == "GET":
+        return jsonify(gt_payload(r))
+    f = request.form
+    saya = _gt_saya(r)
+    b = lambda k, n: re.sub(r"\s+", " ", str(f.get(k) or "")).strip()[:n]
+    gid = int(f["id"]) if str(f.get("id") or "").isdigit() else None
+    lama = gt_ambil(gid, hasil=True) if gid else None
+    if gid and not lama:
+        abort(404)
+    if lama and not _gt_bisa(lama, r, saya)["ubah"]:
+        return jsonify({"error": "Gambar yang sudah diajukan tidak bisa diubah. Tolak dulu, atau buat revisi baru setelah disetujui."}), 409
+    proyek = re.sub(r"[^A-Z0-9]", "", b("proyek", 8).upper())[:6]
+    kode = b("kode", 4).upper()
+    judul = b("judul", 80)
+    if not lama and not proyek:
+        return jsonify({"error": "Isi kode proyek (contoh: JD1)"}), 400
+    if not lama and kode not in gt.JENIS_GAMBAR:
+        return jsonify({"error": "Pilih jenis gambar"}), 400
+    if not judul:
+        return jsonify({"error": "Isi judul gambar"}), 400
+    tgl = b("tanggal", 10) or today()
+    try:
+        date.fromisoformat(tgl)
+    except ValueError:
+        return jsonify({"error": "Tanggal tidak valid"}), 400
+    data = dict(lama["data"]) if lama else {}
+    for k, n in GT_KUNCI_TEKS.items():
+        data[k] = str(f.get(k) or "").replace("\r\n", "\n").strip()[:n]
+    for k in ("naik", "haluan"):
+        v = b(k, 6)
+        data[k] = v if v in ("x", "y", "z", "auto", "kanan", "kiri") else ("z" if k == "naik" else "auto")
+    for k in ("faktor", "berat", "kg", "sarat"):
+        v = b(k, 12).replace(",", ".")
+        data[k] = v if re.fullmatch(r"\d{0,6}(\.\d{0,4})?", v) else ""
+    data["tampak"] = {v: f.get("tampak_" + v, "1") == "1" for v in ("samping", "atas", "depan")}
+    # urutan & judul gambar lama (bisa dihapus lewat daftar id yang dipertahankan)
+    simpan = [int(x) for x in str(f.get("gambar_ada") or "").split(",") if x.strip().isdigit()]
+    jd_lama = {int(k): v for k, v in (json.loads(f.get("gambar_judul") or "{}") or {}).items() if str(k).isdigit()} if f.get("gambar_judul") else {}
+    gambar = [dict(x, judul=str(jd_lama.get(x["id"], x.get("judul") or ""))[:80]) for x in (data.get("gambar") or []) if x["id"] in simpan]
+    baru_gbr = []
+    for k, fl in enumerate(request.files.getlist("gambar")[:6]):
+        if not fl or not fl.filename:
+            continue
+        raw = fl.read(GT_GBR_MAKS + 1)
+        mime = _gambar_mime(raw)
+        if len(raw) > GT_GBR_MAKS or mime not in ("image/png", "image/jpeg", "image/webp"):
+            return jsonify({"error": f"{fl.filename}: gambar harus PNG/JPG/WEBP maksimal 4 MB (PDF ubah dulu ke PNG)"}), 400
+        baru_gbr.append((fl.filename, mime, raw, (f.getlist("gambar_judul_baru") or [""] * 9)[k] if k < len(f.getlist("gambar_judul_baru")) else ""))
+    stl_baru = None
+    fs = request.files.get("stl")
+    if fs and fs.filename:
+        raw = fs.read(GT_STL_MAKS + 1)
+        if len(raw) > GT_STL_MAKS:
+            return jsonify({"error": "File STL maksimal 8 MB. Ekspor ulang dengan detail lebih rendah."}), 400
+        stl_baru = (fs.filename, raw)
+    hapus_stl = f.get("hapus_stl") == "1"
+    # hitung model (STL baru, atau pengaturan berubah pada STL lama)
+    hasil = lama.get("hasil") if lama else None
+    stl_bytes = None
+    if stl_baru:
+        stl_bytes = stl_baru[1]
+    elif data.get("stl_id") and not hapus_stl:
+        with db() as c:
+            x = sql(c, "SELECT data FROM gambar_teknik_berkas WHERE id=?", (data["stl_id"],)).fetchone()
+        stl_bytes = base64.b64decode(x[0]) if x else None
+    if hapus_stl:
+        hasil = None
+    if stl_bytes:
+        atur = {k: data.get(k) for k in ("naik", "haluan", "faktor", "berat", "kg", "sarat")}
+        if stl_baru or not hasil or (lama and {k: lama["data"].get(k) for k in atur} != atur):
+            try:
+                hasil = _gt_hitung(stl_bytes, data)
+            except ValueError as e:
+                return jsonify({"error": "Model STL: " + str(e)}), 400
+            except Exception:
+                log.exception("Gambar teknik: hitung STL gagal")
+                return jsonify({"error": "Model STL tidak bisa dihitung. Pastikan file STL utuh."}), 400
+    kepala = {"judul": judul, "sub": b("sub", 120), "skala": b("skala", 12) or "-", "lembar": b("lembar", 10) or "1/1", "bahasa": b("bahasa", 10) or "id/en", "tanggal": tgl}
+    pem = f.get("pemeriksa_id")
+    pen = f.get("penyetuju_id")
+    pem = int(pem) if str(pem or "").isdigit() and _gt_nama(int(pem)) else None
+    pen = int(pen) if str(pen or "").isdigit() and _gt_nama(int(pen)) else None
+    now = _now()
+    with db() as c:
+        if lama:
+            gid_ = gid
+        else:
+            no_m = re.sub(r"[^A-Z0-9-]", "", b("nomor_manual", 24).upper())
+            urut = int(sql(c, "SELECT COALESCE(MAX(urut),0) FROM gambar_teknik WHERE proyek=? AND kode=?", (proyek, kode)).fetchone()[0]) + 1
+            m_no = re.fullmatch(rf"{proyek}-{kode}-(\d{{1,4}})", no_m) if no_m else None
+            if no_m and not m_no:
+                return jsonify({"error": f"Nomor manual harus berbentuk {proyek}-{kode}-001"}), 400
+            if m_no:
+                urut = int(m_no.group(1))
+            nomor = f"{proyek}-{kode}-{urut:03d}"
+            if sql(c, "SELECT 1 FROM gambar_teknik WHERE nomor=?", (nomor,)).fetchone():
+                return jsonify({"error": f"Nomor {nomor} sudah dipakai"}), 409
+            sql(c, "INSERT INTO gambar_teknik (nomor,proyek,kode,urut,rev,judul,status,dibuat_id,dibuat_nama,data,dibuat,diubah) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                (nomor, proyek, kode, urut, "A", judul, "draf", saya, _gt_nama(saya) or nama_peran(r), "{}", now, now))
+            gid_ = int(sql(c, "SELECT id FROM gambar_teknik WHERE nomor=?", (nomor,)).fetchone()[0])
+        for nm, mime, raw, jd in baru_gbr:
+            sql(c, "INSERT INTO gambar_teknik_berkas (gambar_id,jenis,nama,mime,data,dibuat) VALUES (?,?,?,?,?,?)", (gid_, "gambar", nm[:120], mime, base64.b64encode(raw).decode(), now))
+            bid = int(sql(c, "SELECT MAX(id) FROM gambar_teknik_berkas WHERE gambar_id=?", (gid_,)).fetchone()[0])
+            gambar.append({"id": bid, "judul": (jd or re.sub(r"\.\w+$", "", nm)).strip()[:80]})
+        if stl_baru:
+            if data.get("stl_id"):
+                sql(c, "DELETE FROM gambar_teknik_berkas WHERE id=? AND gambar_id=?", (data["stl_id"], gid_))
+            sql(c, "INSERT INTO gambar_teknik_berkas (gambar_id,jenis,nama,mime,data,dibuat) VALUES (?,?,?,?,?,?)",
+                (gid_, "stl", stl_baru[0][:120], "model/stl", base64.b64encode(stl_baru[1]).decode(), now))
+            data["stl_id"] = int(sql(c, "SELECT MAX(id) FROM gambar_teknik_berkas WHERE gambar_id=? AND jenis='stl'", (gid_,)).fetchone()[0])
+            data["stl_nama"] = stl_baru[0][:120]
+        if hapus_stl and data.get("stl_id"):
+            sql(c, "DELETE FROM gambar_teknik_berkas WHERE id=? AND gambar_id=?", (data["stl_id"], gid_))
+            data.pop("stl_id", None)
+            data.pop("stl_nama", None)
+        dibuang = [x["id"] for x in (lama["data"].get("gambar") or [])] if lama else []
+        for bid in dibuang:
+            if bid not in [x["id"] for x in gambar]:
+                sql(c, "DELETE FROM gambar_teknik_berkas WHERE id=? AND gambar_id=?", (bid, gid_))
+        data["gambar"] = gambar
+        sql(c, "UPDATE gambar_teknik SET judul=?,sub=?,skala=?,lembar=?,bahasa=?,tanggal=?,pemeriksa_id=?,pemeriksa_nama=?,penyetuju_id=?,penyetuju_nama=?,data=?,hasil=?,diubah=? WHERE id=?",
+            (kepala["judul"], kepala["sub"], kepala["skala"], kepala["lembar"], kepala["bahasa"], kepala["tanggal"], pem, _gt_nama(pem) if pem is not None else None,
+             pen, _gt_nama(pen) if pen is not None else None, json.dumps(data, ensure_ascii=False), json.dumps(hasil, ensure_ascii=False) if hasil else None, now, gid_))
+    out = gt_payload(r)
+    out["id"] = gid_
+    return jsonify(out)
+
+
+@app.route("/api/teknik/<int:i>", methods=["GET", "DELETE"])
+def api_teknik_satu(i):
+    r = _gt_need()
+    g = gt_ambil(i, hasil=True)
+    if not g:
+        abort(404)
+    if request.method == "DELETE":
+        if not _gt_bisa(g, r, _gt_saya(r))["hapus"]:
+            abort(403)
+        with db() as c:
+            sql(c, "DELETE FROM gambar_teknik_berkas WHERE gambar_id=?", (i,))
+            sql(c, "DELETE FROM gambar_teknik WHERE id=?", (i,))
+        return jsonify(gt_payload(r))
+    h = g.pop("hasil", None)
+    g["ringkas"] = {k: h.get(k) for k in ("L", "B", "D", "dwl", "stab", "segitiga")} if h else None
+    g["bisa"] = _gt_bisa(g, r, _gt_saya(r))
+    return jsonify(g)
+
+
+@app.route("/api/teknik/<int:i>/aksi", methods=["POST"])
+def api_teknik_aksi(i):
+    r = _gt_need()
+    g = gt_ambil(i, hasil=True)
+    if not g:
+        abort(404)
+    d = request.get_json(silent=True) or {}
+    aksi = str(d.get("aksi") or "")
+    ket = re.sub(r"\s+", " ", str(d.get("ket") or "")).strip()[:200]
+    saya = _gt_saya(r)
+    bisa = _gt_bisa(g, r, saya)
+    if aksi not in bisa or not bisa[aksi] or aksi in ("ubah", "hapus"):
+        return jsonify({"error": "Aksi ini tidak tersedia untuk status gambar sekarang atau untuk akunmu"}), 403
+    now = _now()
+    nama_saya = _gt_nama(saya) or nama_peran(r)
+    ke = lambda mid: [mid] if mid not in (None, 0) else _dev_ids()
+    ref = g["id"] * 100 + _gt_rev_idx(g["rev"])
+    with db() as c:
+        if aksi == "ajukan":
+            if g.get("pemeriksa_id") is None or g.get("penyetuju_id") is None:
+                return jsonify({"error": "Pilih pemeriksa dan penyetuju dulu (simpan gambar), baru ajukan"}), 400
+            sql(c, "UPDATE gambar_teknik SET status='periksa', diubah=? WHERE id=?", (now, i))
+        elif aksi == "periksa":
+            sql(c, "UPDATE gambar_teknik SET status='diperiksa', periksa_at=?, pemeriksa_nama=?, diubah=? WHERE id=?", (now, g["pemeriksa_nama"] or nama_saya, now, i))
+        elif aksi == "setujui":
+            sql(c, "UPDATE gambar_teknik SET status='disetujui', setuju_at=?, penyetuju_nama=?, diubah=? WHERE id=?", (now, g["penyetuju_nama"] or nama_saya, now, i))
+        elif aksi == "tolak":
+            sql(c, "UPDATE gambar_teknik SET status='draf', periksa_at=NULL, setuju_at=NULL, diubah=? WHERE id=?", (now, i))
+        elif aksi == "revisi":
+            data = dict(g["data"])
+            riw = list(data.get("riwayat") or [])
+            riw.append({"rev": g["rev"], "tgl": today(), "ket": "Disetujui", "sidik": _gt_sidik(g, g.get("hasil"))})
+            rev_baru = chr(min(90, ord(g["rev"][0]) + 1))
+            riw.append({"rev": rev_baru, "tgl": today(), "ket": ket or "Revisi baru"})
+            data["riwayat"] = riw[-20:]
+            sql(c, "UPDATE gambar_teknik SET rev=?, status='draf', periksa_at=NULL, setuju_at=NULL, data=?, diubah=? WHERE id=?",
+                (rev_baru, json.dumps(data, ensure_ascii=False), now, i))
+    try:   # segel TTE untuk pemeriksaan / persetujuan
+        if aksi == "periksa":
+            tte_buat("gbr_periksa", ref, 1, g["pemeriksa_nama"] or nama_saya)
+        elif aksi == "setujui":
+            tte_buat("gbr_setuju", ref, 1, g["penyetuju_nama"] or nama_saya)
+    except Exception as e:
+        log.warning("TTE gambar teknik %s gagal: %s", i, e)
+    judul = f"{g['nomor']} Rev {g['rev']} · {g['judul']}"
+    try:
+        if aksi == "ajukan":
+            inbox_kirim(ke(g["pemeriksa_id"]), "info", f"📐 Minta diperiksa: {judul}", f"Dari {nama_saya}. Buka Gambar Teknik untuk memeriksa.", i)
+        elif aksi == "periksa":
+            inbox_kirim(ke(g["penyetuju_id"]), "info", f"📐 Minta disetujui: {judul}", f"Sudah diperiksa {nama_saya}.", i)
+        elif aksi in ("setujui", "tolak"):
+            inbox_kirim(ke(g["dibuat_id"]), "info", f"📐 Gambar {'disetujui' if aksi == 'setujui' else 'dikembalikan'}: {judul}",
+                        f"Oleh {nama_saya}." + (f" Catatan: {ket}" if ket else ""), i)
+    except Exception as e:
+        log.warning("Inbox gambar teknik gagal: %s", e)
+    return jsonify(gt_payload(r))
+
+
+@app.route("/api/teknik/berkas/<int:b>")
+def api_teknik_berkas(b):
+    _gt_need()
+    with db() as c:
+        x = sql(c, "SELECT nama,mime,data,jenis FROM gambar_teknik_berkas WHERE id=?", (b,)).fetchone()
+    if not x:
+        abort(404)
+    raw = base64.b64decode(x[2])
+    h = {"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"}
+    if x[3] == "stl":
+        nm = re.sub(r"[^\w.-]", "_", x[0] or "model.stl")
+        h["Content-Disposition"] = f'attachment; filename="{nm}"'
+        return Response(raw, mimetype="application/octet-stream", headers=h)
+    return Response(raw, mimetype=x[1], headers=h)
+
+
+@app.route("/teknik/<int:i>")
+def halaman_teknik(i):
+    r = role()
+    if not r:
+        return redirect("/login")
+    _gt_need()
+    g = gt_ambil(i, hasil=True)
+    if not g:
+        abort(404)
+    h = g.get("hasil")
+    views = h.get("views") if h else None
+    qr = {}
+    ref = g["id"] * 100 + _gt_rev_idx(g["rev"])
+    for kunci, jenis, at, nm in (("periksa", "gbr_periksa", "periksa_at", "pemeriksa_nama"), ("setuju", "gbr_setuju", "setuju_at", "penyetuju_nama")):
+        t = tte_ambil(jenis, ref) if g.get(at) else None
+        if t:
+            qr[kunci] = (_tte_url(t["kode"]), g.get(nm), g.get(at))
+    isi = gt.lembar(g, lambda b: f"/api/teknik/berkas/{b}", h, views, qr)
+    e = lambda t: _esc_html(str(t or ""))
+    html = f"""<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>{e(g['nomor'])} Rev {e(g['rev'])} · {e(g['judul'])}</title><link rel="icon" href="/aset/logo-mci-64.png"><style>{gt.LEMBAR_CSS}</style></head><body>
+<div class="alat"><button type="button" onclick="print()">Simpan sebagai PDF A3 / Cetak</button></div><div class="bingkai" id="bingkai">{isi}</div>
+<script src="/aset/qr.js" defer></script><script>(function(){{var b=document.getElementById("bingkai");function pas(){{var w=Math.min(1,(document.documentElement.clientWidth-28)/1588);b.style.zoom=w<1?w:"";}}pas();addEventListener("resize",pas);addEventListener("beforeprint",function(){{b.style.zoom="";}});addEventListener("afterprint",pas);}})();</script>
+</body></html>"""
+    return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow",
+                                                         "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"})
 
 
 if __name__ == "__main__":
