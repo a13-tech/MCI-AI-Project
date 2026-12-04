@@ -1507,7 +1507,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
   <h1>Anggota</h1>
   <p class="mu">Khusus CEO. Tiap anggota punya token pribadi (diawali nama depan). Hak akses mengikuti jabatan dan divisinya: maksimal 2 divisi dan 3 jabatan per orang. Ganti jabatan tidak perlu ganti token. Divisi dan jabatan baru bisa ditambah di bagian bawah halaman ini.</p>
   <div class="cd" id="agForm"><b id="agTitle">Tambah anggota</b>
-   <div class="fl" style="margin-top:12px"><label>Nama panggilan<input type="text" id="agNama" maxlength="60" placeholder="contoh: Budi"></label><label>Nama lengkap (untuk surat)<input type="text" id="agNamaL" maxlength="100" placeholder="contoh: Budi Santoso Wijaya"></label><label>Tanggal lahir<input type="date" id="agLahir"></label></div>
+   <div class="fl" style="margin-top:12px"><label>Nama panggilan<input type="text" id="agNama" maxlength="60" placeholder="contoh: Budi"></label><label>Nama lengkap (untuk surat)<input type="text" id="agNamaL" maxlength="100" placeholder="contoh: Budi Santoso Wijaya"></label><label>Tanggal lahir<input type="text" id="agLahir" maxlength="10" placeholder="13-12 atau 13-12-2010" inputmode="numeric"></label></div>
    <div style="margin-top:10px"><b style="font-size:13px">Divisi</b> <span class="mu" style="font-size:12px">(maks 2)</span><div class="picks" id="agDiv" style="margin-top:6px"></div></div>
    <div style="margin-top:10px"><b style="font-size:13px">Jabatan</b> <span class="mu" style="font-size:12px">(maks 3)</span><div class="picks" id="agJab" style="margin-top:6px"></div></div>
    <div class="bar" style="margin:12px 0 0"><button class="bt g" id="agSave">Simpan</button><button class="bt o" id="agReset">Kosongkan</button><label class="mu" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="agAktif" checked>Aktif</label><span id="agMsg" class="mu"></span></div>
@@ -2964,7 +2964,7 @@ $("#te").onclick = () => {
 let AGD = null;
 function agForm(m) {
   m = m || {divisi: [], jabatan: ["anggota"], aktif: true};
-  $("#agForm").dataset.id = m.id || ""; $("#agTitle").textContent = m.id ? "Ubah " + m.nama : "Tambah anggota"; $("#agNama").value = m.nama || ""; $("#agNamaL").value = m.nama_lengkap || ""; $("#agLahir").value = m.tgl_lahir || ""; $("#agAktif").checked = m.aktif !== false;
+  $("#agForm").dataset.id = m.id || ""; $("#agTitle").textContent = m.id ? "Ubah " + m.nama : "Tambah anggota"; $("#agNama").value = m.nama || ""; $("#agNamaL").value = m.nama_lengkap || ""; $("#agLahir").value = lahirTeks(m.tgl_lahir); $("#agAktif").checked = m.aktif !== false;
   $("#agDiv").innerHTML = Object.entries(AGD.divisi).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${m.divisi.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("");
   $("#agJab").innerHTML = Object.entries(AGD.jabatan).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${m.jabatan.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("");
   const lim = (sel, n) => { const on = $$(sel + " input:checked").length; $$(sel + " input").forEach(x => { x.disabled = !x.checked && on >= n; x.parentElement.style.opacity = x.disabled ? .45 : 1; }); };
@@ -2972,7 +2972,7 @@ function agForm(m) {
 }
 function renderAnggota() {
   const tg = m => m.telegram.length ? ' <span class="ch g">Telegram</span>' : "";
-  $("#agList").innerHTML = AGD.items.map(m => `<tr style="${m.aktif ? "" : "opacity:.5"}"><td><b>${esc(m.nama)}</b>${m.nama_lengkap ? `<br><span class="mu" style="font-size:12.5px">${esc(m.nama_lengkap)}${m.tgl_lahir ? " · " + esc(tglID(m.tgl_lahir)) : ""}</span>` : ""}${m.sp ? ` <span class="ch r">SP ${m.sp}</span>` : ""}${tg(m)}${m.aktif ? "" : ' <span class="ch r">Nonaktif</span>'}</td><td>${m.divisi.map(d => `<span class="ch">${esc(AGD.divisi[d])}</span>`).join(" ") || "-"}</td><td>${m.jabatan.map(j => `<span class="ch y">${esc(AGD.jabatan[j])}</span>`).join(" ")}</td>
+  $("#agList").innerHTML = AGD.items.map(m => `<tr style="${m.aktif ? "" : "opacity:.5"}"><td><b>${esc(m.nama)}</b>${m.nama_lengkap ? `<br><span class="mu" style="font-size:12.5px">${esc(m.nama_lengkap)}${m.tgl_lahir ? " · lahir " + esc(lahirTeks(m.tgl_lahir)) : ""}</span>` : ""}${m.sp ? ` <span class="ch r">SP ${m.sp}</span>` : ""}${tg(m)}${m.aktif ? "" : ' <span class="ch r">Nonaktif</span>'}</td><td>${m.divisi.map(d => `<span class="ch">${esc(AGD.divisi[d])}</span>`).join(" ") || "-"}</td><td>${m.jabatan.map(j => `<span class="ch y">${esc(AGD.jabatan[j])}</span>`).join(" ")}</td>
     <td><code class="tk" data-tk="${m.id}">••••••••</code> <button class="bt o" data-tks="${m.id}" style="padding:4px 9px;min-height:30px;font-size:12px">Lihat</button> <button class="bt o" data-tkc="${m.id}" style="padding:4px 9px;min-height:30px;font-size:12px">Salin</button> <button class="bt o" data-tkr="${m.id}" style="padding:4px 9px;min-height:30px;font-size:12px">Buat ulang</button></td>
     <td class="rt" style="white-space:nowrap"><button class="bt o" data-age="${m.id}" style="padding:5px 10px;min-height:34px">Ubah</button> <button class="bt o" data-agd="${m.id}" style="padding:5px 10px;min-height:34px">Hapus</button></td></tr>`).join("") || '<tr><td colspan="5" class="mu">Belum ada anggota.</td></tr>';
   const one = id => AGD.items.find(m => m.id == id);
@@ -3443,6 +3443,7 @@ $("#uuSimpan").onclick = async () => {
 /* ================= HALAMAN ORGANISASI (mesin data umum /api/r/<jenis>) ================= */
 const BLN_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const HARI_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const lahirTeks = s => { if (!s) return ""; const m = /^(\d{4}|-)-?(\d{2})-(\d{2})$/.exec(s); if (!m) return s; return m[3] + "-" + m[2] + (m[1] !== "-" ? "-" + m[1] : ""); };   // "--12-13" -> 13-12, "2010-12-13" -> 13-12-2010
 const tglID = (s, hari) => { if (!s) return ""; const [y, m, d] = s.slice(0, 10).split("-").map(Number); if (!y) return s; const dt = new Date(y, m - 1, d); return (hari ? HARI_ID[dt.getDay()] + ", " : "") + d + " " + BLN_ID[m - 1] + " " + y; };
 const RK = {}, RKS = {};   // data per jenis, status tampilan per jenis
 const RK_INFO = {

@@ -3033,6 +3033,30 @@ def token_baru(nama):
     return f"{depan}-" + "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(10))   # 10 huruf acak (dulu 6): ~800 triliun kemungkinan
 
 
+def _tgl_lahir_baku(v):
+    """Terima DD-MM, DD-MM-YYYY, atau YYYY-MM-DD. Simpan YYYY-MM-DD, atau --MM-DD kalau tahunnya belum diketahui (ISO 8601)."""
+    v = str(v or "").strip().replace("/", "-").replace(".", "-")
+    if not v:
+        return ""
+    m = re.fullmatch(r"(\d{1,2})-(\d{1,2})(?:-(\d{4}))?", v) or None
+    if m:
+        hari, bln, th = int(m.group(1)), int(m.group(2)), m.group(3)
+    else:
+        m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})|--(\d{1,2})-(\d{1,2})", v)
+        if not m:
+            raise ValueError("Tanggal lahir tulis DD-MM atau DD-MM-YYYY, contoh 13-12 atau 13-12-2010")
+        th, bln, hari = (m.group(1), int(m.group(2)), int(m.group(3))) if m.group(1) else (None, int(m.group(4)), int(m.group(5)))
+    try:
+        d = date(int(th) if th else 2000, bln, hari)   # 2000 = tahun kabisat, supaya 29-02 lolos
+    except ValueError:
+        raise ValueError("Tanggal lahir tidak valid")
+    if th:
+        if not (date(1950, 1, 1) <= d <= date.fromisoformat(today())):
+            raise ValueError("Tahun lahir tidak masuk akal")
+        return d.isoformat()
+    return f"--{bln:02d}-{hari:02d}"
+
+
 def member_simpan(d):
     nama = re.sub(r"\s+", " ", str(d.get("nama", ""))).strip()[:60]
     if not nama:
@@ -3047,13 +3071,7 @@ def member_simpan(d):
         raise ValueError("Maksimal 3 jabatan per orang")
     aktif = 0 if d.get("aktif") is False else 1
     nl = re.sub(r"\s+", " ", str(d.get("nama_lengkap") or "")).strip()[:100]
-    tl = str(d.get("tgl_lahir") or "").strip()[:10]
-    if tl:
-        try:
-            if not (date(1950, 1, 1) <= date.fromisoformat(tl) <= date.fromisoformat(today())):
-                raise ValueError
-        except ValueError:
-            raise ValueError("Tanggal lahir tidak valid")
+    tl = _tgl_lahir_baku(d.get("tgl_lahir"))
     i = str(d.get("id") or "")
     with db() as c:
         if i.isdigit():
