@@ -8788,7 +8788,7 @@ def _surat_resmi_html(v, pratinjau=False):
 <tr><td>Lampiran</td><td>:</td><td>{e(dt.get('lampiran') or '-')}</td></tr></table><div class="tg">{e(_surat_tgl_panjang(v['tanggal']))}</div></div>
 <div class="tuju">Kepada Yth.<br><b>{e(v['nama'])}</b><br>{e(dt.get('tujuan') or 'di Tempat')}</div>
 <div class="badan{' penuh' if not kanan else ''}"><div class="kiri"><p>Dengan hormat,</p>{paragraf}{ttd}</div>{kanan}</div>{kolom}{kaki}
-<div class="ver">{(f"Cek keaslian: {e(_tte_url(tt['kode']).split('//', 1)[-1])}") if tt else f"Kode verifikasi {e(v['kode'])} · keaslian surat dicek lewat MCI HQ ({e(k['web'])})"}</div></div></div>"""
+</div><div class="ver">{(f"Cek keaslian: {e(_tte_url(tt['kode']).split('//', 1)[-1])}") if tt else f"Kode verifikasi {e(v['kode'])} · keaslian surat dicek lewat MCI HQ ({e(k['web'])})"}</div></div>"""
     return f"""<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>{e(perihal)} · {e(v['nama'])}</title><meta property="og:title" content="{e(perihal)} · MCI"><meta property="og:description" content="Untuk {e(v['nama'])} · {e(v['nomor'])}">
 <meta property="og:image" content="/aset/logo-mci-512.webp"><link rel="icon" href="/aset/logo-mci-64.png"><style>{SURAT_RESMI_CSS}</style></head>
@@ -8822,13 +8822,13 @@ main{display:flex;flex-direction:column;align-items:center}.cabut,.prat{width:10
 .ttd{margin-top:2mm}.kotak{width:38mm;height:13mm;border:1pt solid #333;margin:1.5mm 0 2mm}.ttd .nm{text-decoration:underline}
 .tte{display:flex;align-items:center;gap:3mm;margin:1.5mm 0 2mm}.tte .qr{width:21mm;height:21mm;flex:none;background:#fff}.tte .qr svg{display:block;width:100%;height:100%}
 .qr0{display:grid;place-items:center;border:1pt dashed #777;font:700 9pt Arial,sans-serif;color:#777}.tk2{font:7.6pt/1.35 Arial,"Liberation Sans",sans-serif;color:#333}.tk2 b{color:#14213D}
-.panel{position:relative;margin-top:7mm;border:1.5pt double #14213D;outline:.6pt solid #14213D;outline-offset:2pt;padding:6mm 8mm 3mm}
+.panel{position:relative;margin-top:5.5mm;border:1.5pt double #14213D;outline:.6pt solid #14213D;outline-offset:2pt;padding:6mm 8mm 3mm}
 .panel .jdl{position:absolute;top:-5mm;left:50%;transform:translateX(-50%);background:#F7F7F8;padding:0 5mm;color:#14213D;font-weight:700;font-size:13.5pt;white-space:nowrap;text-transform:uppercase}
 .panel p{margin:0 0 2mm}.cek{display:flex;align-items:center;gap:4mm;font-weight:700;margin:1.2mm 0;text-transform:uppercase}.cek span{flex:none;width:5mm;height:5mm;border:1pt solid #333}
 .panel .kt{margin-top:2mm}.titik{border-bottom:1pt dotted #555;height:6mm}
-.kaki{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;margin-top:4mm}.catat{font-size:10.3pt;line-height:1.4;max-width:95mm}.catat i{display:block}
-.terima{width:62mm;flex:none}.terima .gr{margin:8mm 0 1mm}
-.ver{margin-top:4mm;text-align:right;font:8pt Arial,sans-serif;color:#8A8F99}
+.kaki{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;margin-top:3mm}.catat{font-size:10.3pt;line-height:1.4;max-width:95mm}.catat i{display:block}
+.terima{width:62mm;flex:none}.terima .gr{margin:7mm 0 1mm}
+.ver{position:absolute;right:15mm;bottom:5mm;z-index:1;text-align:right;font:7.5pt Arial,sans-serif;color:#8A8F99}
 .alat{margin-top:16px}.alat button{font:700 15px system-ui,sans-serif;padding:12px 20px;border-radius:10px;border:1.5px solid #14213D;background:#fff;color:#14213D;cursor:pointer}
 @media print{body{background:#fff;padding:0}.alat,.prat{display:none!important}.cabut{border-radius:0;margin:0}.bingkai{zoom:1!important}.hal{box-shadow:none}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}"""
 
