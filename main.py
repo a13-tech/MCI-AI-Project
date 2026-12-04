@@ -8764,7 +8764,8 @@ def _surat_resmi_html(v, pratinjau=False):
         kotak = '<div class="tte"><div class="qr qr0">QR</div><div class="tk2"><b>Ditandatangani secara elektronik</b><br>QR verifikasi dibuat saat surat disimpan</div></div>'
     else:
         kotak = '<div class="kotak"></div>'
-    ttd = f"""<div class="ttd">Hormat kami,{kotak}<b class="nm">{e(v['ttd_nama'])}</b><br><b>{e(v['ttd_jabatan'])}</b><br>{e(dt.get('ttd_instansi') or SURAT_INSTANSI)}</div>"""
+    tegas = jenis in ("ptdh", "sp")   # surat sanksi: tanpa "Yth.", "Dengan hormat," dan "Hormat kami" (CEO 4 Des 2026)
+    ttd = f"""<div class="ttd">{"Yang memutuskan," if tegas else "Hormat kami,"}{kotak}<b class="nm">{e(v['ttd_nama'])}</b><br><b>{e(v['ttd_jabatan'])}</b><br>{e(dt.get('ttd_instansi') or SURAT_INSTANSI)}</div>"""
     kolom, kaki = "", ""
     if dt.get("kolom_judul"):
         opsi = "".join(f'<div class="cek"><span></span>{_surat_teks(x.strip(), ganti)}</div>' for x in dt.get("kolom_opsi", "").split("\n") if x.strip())
@@ -8772,7 +8773,7 @@ def _surat_resmi_html(v, pratinjau=False):
         kolom = f'<div class="panel"><div class="jdl">{_surat_teks(dt["kolom_judul"], ganti)}</div><p>Dengan ini saya menyatakan:</p>{opsi}{ket}</div>'
     if kolom or dt.get("catatan"):
         cat = f'<div class="catat"><b>Catatan:</b><i>{_surat_teks(dt["catatan"], ganti)}</i></div>' if dt.get("catatan") else "<div></div>"
-        trm = f'<div class="terima">Hormat saya,<div class="gr">(______________________)</div><b>{e(v["nama"])}</b></div>' if kolom else ""
+        trm = f'<div class="terima">{"Yang menerima," if jenis in ("ptdh", "sp") else "Hormat saya,"}<div class="gr">(______________________)</div><b>{e(v["nama"])}</b></div>' if kolom else ""
         kaki = f'<div class="kaki">{cat}{trm}</div>'
     dicabut = v.get("status") == "dicabut"
     pita = '<div class="cabut" role="alert">Surat ini sudah DICABUT oleh MCI dan tidak berlaku lagi.</div>' if dicabut else ""
@@ -8786,8 +8787,8 @@ def _surat_resmi_html(v, pratinjau=False):
 <div class="kontak"><span>{ik("telp")}{e(k["telp"])}</span><span>{ik("email")}{e(k["email"])}</span><span>{ik("web")}{e(k["web"])}</span></div></div></header><div class="rule"></div>
 <div class="meta"><table><tr><td>Nomor</td><td>:</td><td>{e(v['nomor'])}</td></tr><tr><td>Perihal</td><td>:</td><td>{_surat_teks(perihal, ganti)}</td></tr>
 <tr><td>Lampiran</td><td>:</td><td>{e(dt.get('lampiran') or '-')}</td></tr></table><div class="tg">{e(_surat_tgl_panjang(v['tanggal']))}</div></div>
-<div class="tuju">Kepada Yth.<br><b>{e(v['nama'])}</b><br>{e(dt.get('tujuan') or 'di Tempat')}</div>
-<div class="badan{' penuh' if not kanan else ''}"><div class="kiri"><p>Dengan hormat,</p>{paragraf}{ttd}</div>{kanan}</div>{kolom}{kaki}
+<div class="tuju">{"Kepada:" if tegas else "Kepada Yth."}<br><b>{e(v['nama'])}</b><br>{e(dt.get('tujuan') or 'di Tempat')}</div>
+<div class="badan{' penuh' if not kanan else ''}"><div class="kiri">{"" if tegas else "<p>Dengan hormat,</p>"}{paragraf}{ttd}</div>{kanan}</div>{kolom}{kaki}
 </div><div class="ver">{(f"Cek keaslian: {e(_tte_url(tt['kode']).split('//', 1)[-1])}") if tt else f"Kode verifikasi {e(v['kode'])} · keaslian surat dicek lewat MCI HQ ({e(k['web'])})"}</div></div>"""
     return f"""<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>{e(perihal)} · {e(v['nama'])}</title><meta property="og:title" content="{e(perihal)} · MCI"><meta property="og:description" content="Untuk {e(v['nama'])} · {e(v['nomor'])}">
