@@ -8921,10 +8921,10 @@ def tte_buat(jenis, ref, tampil=1, oleh=None):
 def tte_isi_lama():
     """Surat & SP yang dibuat sebelum TTE: disegel diam-diam (tampil=0), tampilan suratnya tidak berubah, QR-nya tetap bisa dicek."""
     with db() as c:
-        s = [int(a[0]) for a in sql(c, "SELECT id FROM surat WHERE id NOT IN (SELECT ref FROM tte WHERE jenis='surat')").fetchall()]
+        s = [(int(a[0]), bool(a[1])) for a in sql(c, "SELECT id, data FROM surat WHERE id NOT IN (SELECT ref FROM tte WHERE jenis='surat')").fetchall()]
         p = [int(a[0]) for a in sql(c, "SELECT id FROM sp WHERE id NOT IN (SELECT ref FROM tte WHERE jenis='sp')").fetchall()]
-    for i in s:
-        tte_buat("surat", i, 0)
+    for i, kop_baru in s:   # surat bertemplate kop baru (punya kolom data) yang belum bersegel: QR langsung ditampilkan
+        tte_buat("surat", i, 1 if kop_baru else 0)
     for i in p:
         tte_buat("sp", i, 0)
 
