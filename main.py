@@ -555,6 +555,12 @@ def db_init():
                 sql(c, f"ALTER TABLE produk ADD COLUMN {kol}")
         except Exception:
             pass   # sudah ada
+    for kol in ("nama_lengkap TEXT", "tgl_lahir TEXT"):   # data pribadi anggota (khusus CEO); nama lengkap dipakai di surat
+        try:
+            with db() as c:
+                sql(c, f"ALTER TABLE anggota ADD COLUMN {kol}")
+        except Exception:
+            pass   # sudah ada
     try:   # surat: isian template kop MCI (jenis, perihal, isi, panel kanan, kolom bawah) disimpan sebagai JSON
         with db() as c:
             sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
@@ -3007,15 +3013,18 @@ def struktur_hapus(jenis, key):
 
 def members_load():
     with db() as c:
-        rows = sql(c, "SELECT id,nama,token,divisi,jabatan,aktif FROM anggota ORDER BY id").fetchall()
+        try:
+            rows = sql(c, "SELECT id,nama,token,divisi,jabatan,aktif,nama_lengkap,tgl_lahir FROM anggota ORDER BY id").fetchall()
+        except Exception:   # kolom baru belum ada (sebelum migrasi)
+            rows = [tuple(x) + (None, None) for x in sql(c, "SELECT id,nama,token,divisi,jabatan,aktif FROM anggota ORDER BY id").fetchall()]
     MEMBERS.clear()
-    for i, n, t, d, j, a in rows:
+    for i, n, t, d, j, a, nl, tl in rows:
         try:
             dv, jb = json.loads(d or "[]"), json.loads(j or "[]")
         except ValueError:
             dv, jb = [], []
         MEMBERS[int(i)] = {"id": int(i), "nama": n, "token": t, "divisi": [x for x in dv if x in DIVISI][:2],
-                           "jabatan": [x for x in jb if x in JABATAN][:3], "aktif": bool(a)}
+                           "jabatan": [x for x in jb if x in JABATAN][:3], "aktif": bool(a), "nama_lengkap": nl or "", "tgl_lahir": tl or ""}
     return MEMBERS
 
 
@@ -3037,13 +3046,22 @@ def member_simpan(d):
     if len(jb) > 3:
         raise ValueError("Maksimal 3 jabatan per orang")
     aktif = 0 if d.get("aktif") is False else 1
+    nl = re.sub(r"\s+", " ", str(d.get("nama_lengkap") or "")).strip()[:100]
+    tl = str(d.get("tgl_lahir") or "").strip()[:10]
+    if tl:
+        try:
+            if not (date(1950, 1, 1) <= date.fromisoformat(tl) <= date.fromisoformat(today())):
+                raise ValueError
+        except ValueError:
+            raise ValueError("Tanggal lahir tidak valid")
     i = str(d.get("id") or "")
     with db() as c:
         if i.isdigit():
-            sql(c, "UPDATE anggota SET nama=?, divisi=?, jabatan=?, aktif=? WHERE id=?", (nama, json.dumps(dv), json.dumps(jb), aktif, int(i)))
+            sql(c, "UPDATE anggota SET nama=?, divisi=?, jabatan=?, aktif=?, nama_lengkap=?, tgl_lahir=? WHERE id=?",
+                (nama, json.dumps(dv), json.dumps(jb), aktif, nl or None, tl or None, int(i)))
         else:
-            q = "INSERT INTO anggota (nama,token,divisi,jabatan,aktif,dibuat) VALUES (?,?,?,?,?,?)"
-            pr = (nama, token_baru(nama), json.dumps(dv), json.dumps(jb), aktif, _now())
+            q = "INSERT INTO anggota (nama,token,divisi,jabatan,aktif,dibuat,nama_lengkap,tgl_lahir) VALUES (?,?,?,?,?,?,?,?)"
+            pr = (nama, token_baru(nama), json.dumps(dv), json.dumps(jb), aktif, _now(), nl or None, tl or None)
             baru = sql(c, q + " RETURNING id", pr).fetchone() if PG else (sql(c, q, pr).lastrowid,)
     members_load()
     if not i.isdigit() and baru:   # anggota baru: minggu bergabung gratis, kas wajib mulai minggu berikutnya
@@ -3918,7 +3936,7 @@ def api_usage():
 def _member_out(m, token=False):
     tg = [k for k, v in SET.get("tg_users", {}).items() if v.get("anggota") == m["id"]]
     return {"id": m["id"], "nama": m["nama"], "divisi": m["divisi"], "jabatan": m["jabatan"], "aktif": m["aktif"], "telegram": tg, "sp": sp_status().get(m["id"], 0),
-            **({"token": m["token"]} if token else {})}
+            **({"token": m["token"], "nama_lengkap": m.get("nama_lengkap", ""), "tgl_lahir": m.get("tgl_lahir", "")} if token else {})}
 
 
 @app.route("/api/anggota", methods=["GET", "POST"])
@@ -8482,7 +8500,7 @@ def surat_payload():
         x["tte"] = kode_tte.get(x["id"], "")
     ttd = _surat_ttd_bawaan(out)
     divisi = sorted({str(m.get("divisi") or "").strip() for m in MEMBERS.values() if str(m.get("divisi") or "").strip()})
-    anggota = sorted({str(m.get("nama") or "").strip() for m in MEMBERS.values() if str(m.get("nama") or "").strip()}, key=str.lower)
+    anggota = sorted({str(m.get("nama_lengkap") or m.get("nama") or "").strip() for m in MEMBERS.values() if m.get("aktif") and str(m.get("nama") or "").strip()}, key=str.lower)
     return {"surat": out, "format": SURAT_FORMAT, "jenis": SURAT_JENIS, "ttd": ttd, "divisi": divisi, "anggota": anggota}
 
 
@@ -9013,7 +9031,8 @@ def halaman_sp_surat(i):
         x = sql(c, "SELECT id,anggota,nama,level,judul,isi,tanggal,dicabut FROM sp WHERE id=?", (i,)).fetchone()
     if not x or not (is_admin(r) or mid_of(r) == int(x[1])):
         abort(404)
-    sid, _, nama, lv, judul, isi, tgl, dc = x
+    sid, ag, nama, lv, judul, isi, tgl, dc = x
+    nama = (MEMBERS.get(int(ag)) or {}).get("nama_lengkap") or nama   # nama lengkap kalau sudah diisi di data anggota
     lab = {1: "Teguran", 2: "Peringatan Tertulis", 3: "Peringatan Terakhir"}.get(int(lv), "")
     ttd = _surat_ttd_bawaan()
     aman = lambda t: str(t or "").replace("{", "(").replace("}", ")")
