@@ -1139,6 +1139,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="ng" type="button">Organisasi</button>
  <button class="nv" data-p="pengumuman">Pengumuman</button>
  <button class="nv" data-p="agenda">Agenda &amp; Rapat</button>
+ <button class="nv" data-p="kalender">Kalender Saya</button>
  <button class="nv" data-p="arsip">Arsip Proyek</button>
  <button class="nv" data-p="teknik">Gambar Teknik</button>
  <button class="nv" data-p="alat">Peminjaman Alat</button>
@@ -1231,6 +1232,40 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
     <div class="bar full" style="margin:0"><button class="bt g" id="jsKirim" type="button">Ajukan jasa</button><span class="mu" id="jsMsg"></span></div></div></details>
   <div class="cd" id="plKartu" hidden></div>
   <div id="jsBox"><p class="mu">Memuat…</p></div>
+ </section>
+ <section id="p-kalender" class="pg" hidden>
+  <div class="ey">MCI.Herald</div><h1>Kalender Saya</h1>
+  <p class="mu" style="max-width:720px">Bilang, ketik, atau kirim foto jadwalmu. Herald membacanya, kamu periksa, lalu jadwal masuk ke Kalender iPad/iPhone dengan pengingat H-2 dan H-1.</p>
+  <div class="cd" id="klMasuk">
+   <label for="klTeks" style="font-weight:700">Jadwal apa yang mau dicatat?</label>
+   <textarea id="klTeks" rows="3" maxlength="3000" placeholder="contoh: rapat proyek JD1 Kamis jam 4 sore di lab, ujian fisika tanggal 12" style="width:100%;margin-top:8px"></textarea>
+   <div class="bar" style="margin-top:10px;flex-wrap:wrap">
+    <button class="bt o" id="klBicara" type="button" aria-pressed="false">🎙️ Bicara</button>
+    <label class="bt o" style="cursor:pointer">📷 Foto jadwal<input type="file" id="klFoto" accept="image/*" multiple hidden></label>
+    <button class="bt g" id="klOlah" type="button">Catat dengan Herald</button>
+    <button class="bt o" id="klManual" type="button">+ Isi manual</button>
+    <span class="mu" id="klInfo" role="status"></span>
+   </div>
+   <div id="klFotoL" class="mu" style="margin-top:6px;font-size:13px"></div>
+  </div>
+  <div class="cd" id="klUsul" hidden>
+   <h2 style="margin-top:0">Periksa dulu sebelum disimpan</h2>
+   <p class="mu" style="margin-top:0">Ubah yang salah, hapus centang yang tidak perlu. Jam kosong = acara seharian (pengingat jam <span id="klJamIngat">07.00</span>).</p>
+   <div id="klUsulL"></div>
+   <div class="bar" style="margin-top:12px"><button class="bt g" id="klSimpan" type="button">Simpan ke kalender</button><button class="bt o" id="klBatal" type="button">Batal</button></div>
+  </div>
+  <div class="cd">
+   <h2 style="margin-top:0">Sambungkan ke Kalender iPad (sekali saja)</h2>
+   <div class="bar" style="flex-wrap:wrap"><a class="bt g" id="klLangganan" href="#">Langganan di iPad/iPhone</a><button class="bt o" id="klSalin" type="button">Salin link</button><button class="bt o" id="klReset" type="button">Buat link baru</button></div>
+   <ol class="mu" style="font-size:14px;line-height:1.6;margin:10px 0 0;padding-left:20px">
+    <li>Buka halaman ini di Safari iPad, tekan <b>Langganan di iPad/iPhone</b>, lalu <b>Berlangganan</b>.</li>
+    <li>Supaya pengingat H-2 dan H-1 berbunyi: buka <b>Pengaturan → Kalender → Akun → Kalender Langganan → MCI</b>, lalu matikan <b>Hapus Peringatan</b>.</li>
+    <li>Jadwal baru muncul otomatis (iPad mengambil ulang tiap 5–60 menit). Mau instan? Tekan <b>Tambah ke Kalender</b> di jadwalnya.</li>
+    <li>Link ini rahasia, jangan dibagikan. Kalau bocor, tekan <b>Buat link baru</b> lalu langganan ulang.</li>
+   </ol>
+   <p class="mu" style="font-size:13px;margin:8px 0 0">Pengingat cadangan dikirim lewat notifikasi web MCI HQ kalau notifikasi sudah kamu aktifkan.</p>
+  </div>
+  <div id="klDaftar"></div>
  </section>
  <section id="p-teknik" class="pg" hidden>
   <div class="ey">Engineering</div><h1>Gambar Teknik</h1>
@@ -2485,6 +2520,7 @@ function show(p) {
   if (p === "absen") abMuat();
   if (p === "apex") { apxRender(); apxMuat(); if (ADM()) apxUsul(); setTimeout(() => { axTinggi(); $("#apxIn").focus(); }, 50); }
   if (p === "graf") grafMuat();
+  if (p === "kalender") klMuat();
   if (p === "hutang") loadHutang();
   if (p === "anggota") loadAnggota();
   if (p === "panel") pnMuat();
@@ -9044,6 +9080,80 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   setInterval(() => { if (!$("#p-office").hidden) renderList(); }, 1000);
   setInterval(() => { if (can("tim") && !document.hidden && !layarDiam()) loadUsage(); }, 15000);
 })();
+
+/* ================= KALENDER HERALD ================= */
+let KL = null, KL_USUL = [], KL_FOTO = [], KL_REK = null;
+const KL_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"], KL_BLN = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+function klTgl(t) { const d = new Date(t + "T00:00:00"); return `${KL_HARI[d.getDay()]}, ${d.getDate()} ${KL_BLN[d.getMonth()]} ${d.getFullYear()}`; }
+async function klMuat(d) {
+  try { KL = d || await api("/api/kalender"); } catch (e) { $("#klDaftar").innerHTML = `<p class="mu">${esc(e.message)}</p>`; return; }
+  $("#klLangganan").href = KL.link.webcal; $("#klJamIngat").textContent = (KL.jam_ingat || "07:00").replace(":", ".");
+  klRender();
+}
+function klRender() {
+  const hi = KL.hari_ini, akan = KL.acara.filter(a => a.tanggal >= hi), lalu = KL.acara.filter(a => a.tanggal < hi).reverse();
+  const tok = KL.link.https.split("/kal/")[1].replace(".ics", "");
+  const kartu = a => `<article class="cd" style="margin:0 0 10px"><div style="display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap">
+    <div><b>${esc(a.judul)}</b><div class="mu" style="font-size:14px">${klTgl(a.tanggal)} · ${a.jam_mulai ? esc(a.jam_mulai.replace(":", ".")) + (a.jam_selesai ? "–" + esc(a.jam_selesai.replace(":", ".")) : "") : "seharian"}${a.lokasi ? " · " + esc(a.lokasi) : ""}</div>${a.catatan ? `<div style="font-size:14px;margin-top:4px">${esc(a.catatan)}</div>` : ""}</div>
+    <div class="bar" style="margin:0"><a class="bt o" href="/kal/${tok}/${a.id}.ics">Tambah ke Kalender</a><button class="bt o" type="button" data-klu="${a.id}">Ubah</button><button class="bt o" type="button" data-kld="${a.id}">Hapus</button></div></div></article>`;
+  $("#klDaftar").innerHTML = `<h2>Jadwal mendatang</h2>${akan.length ? akan.map(kartu).join("") : `<p class="mu">Belum ada jadwal. Coba bilang ke Herald: "besok jam 7 pagi upacara".</p>`}`
+    + (lalu.length ? `<details style="margin-top:12px"><summary style="cursor:pointer">Sudah lewat (${lalu.length})</summary><div style="margin-top:10px">${lalu.map(kartu).join("")}</div></details>` : "");
+  $$("[data-kld]").forEach(b => b.onclick = async () => { const a = KL.acara.find(x => x.id == b.dataset.kld); if (!confirm(`Hapus "${a.judul}" dari kalender?`)) return;
+    try { await klMuat(await api("/api/kalender/" + a.id, {method: "DELETE"})); } catch (e) { alert(e.message); } });
+  $$("[data-klu]").forEach(b => b.onclick = () => { const a = KL.acara.find(x => x.id == b.dataset.klu); klUsulBuka([Object.assign({}, a)], a.id); });
+}
+function klBaris(a, i) {
+  return `<div class="fl" data-klr="${i}" style="border-top:1px solid var(--ln,#ddd);padding-top:10px;margin-top:10px">
+    <label class="full" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" data-k="pakai" ${a.pakai === false ? "" : "checked"}> Simpan acara ini</label>
+    <label class="full">Judul<input data-k="judul" maxlength="120" value="${esc(a.judul || "")}"></label>
+    <label>Tanggal<input type="date" data-k="tanggal" value="${esc(a.tanggal || "")}"></label>
+    <label>Jam mulai<input type="time" data-k="jam_mulai" value="${esc(a.jam_mulai || "")}"></label>
+    <label>Jam selesai<input type="time" data-k="jam_selesai" value="${esc(a.jam_selesai || "")}"></label>
+    <label>Lokasi<input data-k="lokasi" maxlength="160" value="${esc(a.lokasi || "")}"></label>
+    <label class="full">Catatan<input data-k="catatan" maxlength="600" value="${esc(a.catatan || "")}"></label></div>`;
+}
+function klUsulBuka(list, ubahId) {
+  KL_USUL = list; $("#klUsul").hidden = false; $("#klUsul").dataset.ubah = ubahId || "";
+  $("#klUsulL").innerHTML = list.map(klBaris).join(""); $("#klSimpan").textContent = ubahId ? "Simpan perubahan" : `Simpan ${list.length > 1 ? list.length + " acara " : ""}ke kalender`;
+  $("#klUsul").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function klBacaUsul() {
+  return $$("#klUsulL [data-klr]").map(r => { const o = {}; r.querySelectorAll("[data-k]").forEach(e => o[e.dataset.k] = e.type === "checkbox" ? e.checked : e.value.trim()); return o; }).filter(o => o.pakai);
+}
+$("#klSimpan").onclick = async () => {
+  const l = klBacaUsul(), ubah = $("#klUsul").dataset.ubah; if (!l.length) { alert("Centang minimal satu acara"); return; }
+  const b = $("#klSimpan"); b.disabled = true;
+  try { const d = ubah ? await api("/api/kalender/" + ubah, {json: l[0]}) : await api("/api/kalender", {json: {acara: l}});
+    $("#klUsul").hidden = true; $("#klTeks").value = ""; KL_FOTO = []; $("#klFotoL").textContent = ""; klMuat(d);
+    $("#klInfo").textContent = ubah ? "Perubahan tersimpan." : `${l.length} acara tersimpan. Kalender iPad ikut diperbarui otomatis.`; }
+  catch (e) { alert(e.message); }
+  b.disabled = false;
+};
+$("#klBatal").onclick = () => { $("#klUsul").hidden = true; };
+$("#klManual").onclick = () => klUsulBuka([{tanggal: KL ? KL.hari_ini : ""}]);
+$("#klFoto").onchange = e => { KL_FOTO = [...e.target.files].slice(0, 4); $("#klFotoL").textContent = KL_FOTO.length ? `📎 ${KL_FOTO.length} foto: ${KL_FOTO.map(f => f.name).join(", ")}` : ""; e.target.value = ""; };
+$("#klOlah").onclick = async () => {
+  const teks = $("#klTeks").value.trim(); if (!teks && !KL_FOTO.length) { $("#klInfo").textContent = "Ketik, bicara, atau kirim foto jadwalnya dulu."; return; }
+  const b = $("#klOlah"); b.disabled = true; $("#klInfo").textContent = "Herald sedang membaca jadwalmu…";
+  try { const fd = new FormData(); fd.append("teks", teks); KL_FOTO.forEach(f => fd.append("foto", f));
+    const d = await api("/api/kalender/olah", {method: "POST", body: fd}); $("#klInfo").textContent = `Herald menemukan ${d.acara.length} acara. Periksa dulu ya.`; klUsulBuka(d.acara); }
+  catch (e) { $("#klInfo").textContent = e.message; }
+  b.disabled = false;
+};
+$("#klSalin").onclick = () => { if (!KL) return; (navigator.clipboard ? navigator.clipboard.writeText(KL.link.webcal) : Promise.reject()).then(() => $("#klInfo").textContent = "Link langganan tersalin.", () => prompt("Salin link ini:", KL.link.webcal)); };
+$("#klReset").onclick = async () => { if (!confirm("Buat link baru? Langganan lama di iPad berhenti diperbarui, jadi kamu perlu langganan ulang.")) return;
+  try { const d = await api("/api/kalender/link", {method: "POST"}); KL.link = d.link; $("#klLangganan").href = d.link.webcal; klRender(); $("#klInfo").textContent = "Link baru dibuat. Langganan ulang di iPad."; } catch (e) { alert(e.message); } };
+$("#klBicara").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $("#klBicara");
+  if (!SR) { $("#klInfo").textContent = "Browser ini belum mendukung suara. Ketuk kolom teks lalu pakai tombol mikrofon di keyboard iPad."; $("#klTeks").focus(); return; }
+  if (KL_REK) { KL_REK.stop(); return; }
+  const r = new SR(), awal = $("#klTeks").value.trim(); r.lang = "id-ID"; r.interimResults = true; r.continuous = true; KL_REK = r;
+  b.setAttribute("aria-pressed", "true"); b.textContent = "⏹️ Selesai bicara"; $("#klInfo").textContent = "Mendengarkan…";
+  r.onresult = e => { let t = ""; for (const x of e.results) t += x[0].transcript; $("#klTeks").value = (awal ? awal + " " : "") + t.trim(); };
+  r.onerror = e => { $("#klInfo").textContent = e.error === "not-allowed" ? "Izinkan mikrofon untuk mci-ai.my.id di pengaturan Safari." : "Suara gagal ditangkap, coba lagi."; };
+  r.onend = () => { KL_REK = null; b.setAttribute("aria-pressed", "false"); b.textContent = "🎙️ Bicara"; if ($("#klTeks").value.trim()) $("#klInfo").textContent = "Sudah. Tekan Catat dengan Herald."; };
+  try { r.start(); } catch (e) { r.onend(); }
+};
 </script>
 </body>
 </html>

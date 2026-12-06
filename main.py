@@ -207,7 +207,7 @@ def _ag(nama, lantai, divisi, peran, prompt, kata, boss=False, cepat=False):
 
 AGENTS = {
     # Lantai 1: bot cepat untuk urusan ringan (pakai model Lite)
-    "herald": _ag("Herald", 1, "Humas & Resepsionis", "Jadwal, pengumuman, humas, caption",
+    "herald": _ag("Herald", 1, "Humas & Resepsionis", "Jadwal & Kalender Saya (suara/ketik/foto), pengumuman, humas, caption",
                   "Kamu MCI.Herald, resepsionis dan humas MCI: jadwal, pengumuman, caption media sosial.",
                   ["jadwal", "pengumuman", "caption", "acara", "undangan", "humas", "sosmed", "instagram", "agenda"], cepat=True),
     "sentinel": _ag("Sentinel", 1, "Humas & Resepsionis", "Perangkum poin penting diskusi",
@@ -566,6 +566,10 @@ def db_init():
             sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
     except Exception:
         pass   # sudah ada
+    try:
+        _kal_tabel()   # Kalender Herald
+    except Exception as e:
+        log.warning("tabel kalender gagal: %s", e)
     try:
         _ck_tabel()   # MCI Cakra umum: akun, sesi, kuota
     except Exception as e:
@@ -18158,6 +18162,341 @@ def _cakra_sisip_rujukan(teks, gm):
         tanda = "".join(f"[{i + 1}]" for i in sorted(set(idx)))
         b = b[:akhir] + tanda.encode() + b[akhir:]
     return b.decode("utf-8", errors="ignore")
+
+
+# ---------- KALENDER HERALD: jadwal dari suara/ketikan/foto -> Kalender iPad (langganan .ics) + pengingat H-2 & H-1 (CEO 6 Des 2026) ----------
+KAL_JAM_INGAT = "07:00"   # acara seharian: pengingat H-2/H-1 berbunyi jam 07.00 WIB
+
+
+class KalAcara(BaseModel):
+    judul: str
+    tanggal: str
+    jam_mulai: str
+    jam_selesai: str
+    lokasi: str
+    catatan: str
+
+
+def _kal_tabel():
+    pk = "SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    with db() as c:
+        sql(c, f"CREATE TABLE IF NOT EXISTS kalender (id {pk}, pemilik INTEGER NOT NULL, judul TEXT NOT NULL, tanggal TEXT NOT NULL, jam_mulai TEXT, jam_selesai TEXT, "
+               "lokasi TEXT, catatan TEXT, dibuat TEXT, ubah TEXT, ingat2 INTEGER NOT NULL DEFAULT 0, ingat1 INTEGER NOT NULL DEFAULT 0)")
+        sql(c, "CREATE TABLE IF NOT EXISTS kalender_link (pemilik INTEGER PRIMARY KEY, token TEXT UNIQUE NOT NULL)")
+
+
+def _kal_pemilik():
+    r = role()
+    if not r:
+        abort(401)
+    m = mid_of(r)
+    if r == "viewer" or m is None:
+        abort(403)
+    return m
+
+
+def _kal_token(pemilik, baru=False):
+    with db() as c:
+        x = sql(c, "SELECT token FROM kalender_link WHERE pemilik=?", (pemilik,)).fetchone()
+        if x and not baru:
+            return x[0]
+        tok = secrets.token_urlsafe(24)
+        if x:
+            sql(c, "UPDATE kalender_link SET token=? WHERE pemilik=?", (tok, pemilik))
+        else:
+            sql(c, "INSERT INTO kalender_link (pemilik,token) VALUES (?,?)", (pemilik, tok))
+        return tok
+
+
+def _kal_bersih(x):
+    """Validasi satu acara; ValueError kalau tidak sah."""
+    judul = re.sub(r"\s+", " ", str(x.get("judul") or "")).strip()[:120]
+    tgl = str(x.get("tanggal") or "").strip()
+    if not judul:
+        raise ValueError("Judul acara kosong")
+    try:
+        date.fromisoformat(tgl)
+    except ValueError:
+        raise ValueError(f"Tanggal tidak sah untuk '{judul}'")
+    jam = []
+    for k in ("jam_mulai", "jam_selesai"):
+        v = str(x.get(k) or "").strip().replace(".", ":")
+        if v and not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", v):
+            raise ValueError(f"Jam tidak sah untuk '{judul}'")
+        jam.append(v.zfill(5) if v else "")
+    if not jam[0]:
+        jam[1] = ""
+    return {"judul": judul, "tanggal": tgl, "jam_mulai": jam[0], "jam_selesai": jam[1],
+            "lokasi": str(x.get("lokasi") or "").strip()[:160], "catatan": str(x.get("catatan") or "").strip()[:600]}
+
+
+_KAL_KOLOM = "id, judul, tanggal, jam_mulai, jam_selesai, lokasi, catatan, ingat2, ingat1, pemilik"
+
+
+def _kal_dict(r):
+    return {"id": int(r[0]), "judul": r[1], "tanggal": r[2], "jam_mulai": r[3] or "", "jam_selesai": r[4] or "", "lokasi": r[5] or "", "catatan": r[6] or ""}
+
+
+def _kal_mulai(a):
+    """datetime WIB saat acara dimulai (acara seharian = 00.00)."""
+    d = date.fromisoformat(a["tanggal"])
+    h, m = (int(v) for v in (a["jam_mulai"] or "00:00").split(":"))
+    return datetime(d.year, d.month, d.day, h, m, tzinfo=timezone(timedelta(hours=7)))
+
+
+def _kal_ingat_waktu(a, hari):
+    if a["jam_mulai"]:
+        return _kal_mulai(a) - timedelta(days=hari)
+    h, m = (int(v) for v in KAL_JAM_INGAT.split(":"))
+    return _kal_mulai(a) - timedelta(days=hari) + timedelta(hours=h, minutes=m)
+
+
+def _ics_teks(t):
+    return str(t or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r", "").replace("\n", "\\n")
+
+
+def _ics_lipat(baris):
+    out = []
+    for b in baris:
+        raw = b.encode("utf-8")
+        if len(raw) <= 75:
+            out.append(b)
+            continue
+        pot, cur = [], ""
+        for ch in b:
+            if len((cur + ch).encode("utf-8")) > (75 if not pot else 74):
+                pot.append(cur)
+                cur = ch
+            else:
+                cur += ch
+        pot.append(cur)
+        out.append("\r\n ".join(pot))
+    return "\r\n".join(out) + "\r\n"
+
+
+def _ics_vevent(a, host):
+    utc = lambda dt: dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    L = ["BEGIN:VEVENT", f"UID:mci-kal-{a['id']}@{host}", "DTSTAMP:" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"), "SUMMARY:" + _ics_teks(a["judul"])]
+    if a["jam_mulai"]:
+        mulai = _kal_mulai(a)
+        if a["jam_selesai"]:
+            h, m = (int(v) for v in a["jam_selesai"].split(":"))
+            akhir = mulai.replace(hour=h, minute=m)
+            if akhir <= mulai:
+                akhir += timedelta(days=1)
+        else:
+            akhir = mulai + timedelta(hours=1)
+        L += ["DTSTART:" + utc(mulai), "DTEND:" + utc(akhir)]
+        pemicu = [("-P2D", "H-2"), ("-P1D", "H-1")]
+    else:
+        d = date.fromisoformat(a["tanggal"])
+        L += ["DTSTART;VALUE=DATE:" + d.strftime("%Y%m%d"), "DTEND;VALUE=DATE:" + (d + timedelta(days=1)).strftime("%Y%m%d")]
+        h, m = (int(v) for v in KAL_JAM_INGAT.split(":"))
+        menit = 24 * 60 - (h * 60 + m)   # 07.00 di hari H-1 = 17 jam sebelum 00.00 hari H
+        pemicu = [(f"-PT{(24 * 60 + menit) // 60}H{(24 * 60 + menit) % 60}M", "H-2"), (f"-PT{menit // 60}H{menit % 60}M", "H-1")]
+    if a["lokasi"]:
+        L.append("LOCATION:" + _ics_teks(a["lokasi"]))
+    if a["catatan"]:
+        L.append("DESCRIPTION:" + _ics_teks(a["catatan"]))
+    for trig, lab in pemicu:
+        L += ["BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + _ics_teks(f"{lab}: {a['judul']}"), "TRIGGER:" + trig, "END:VALARM"]
+    L.append("END:VEVENT")
+    return L
+
+
+def _ics_kalender(acara, nama):
+    host = urllib.parse.urlparse(SITE_URL).hostname or "mci.local"
+    L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MCI//Kalender Herald//ID", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+         "X-WR-CALNAME:" + _ics_teks(nama), "X-WR-TIMEZONE:Asia/Jakarta", "REFRESH-INTERVAL;VALUE=DURATION:PT15M", "X-PUBLISHED-TTL:PT15M"]
+    for a in acara:
+        L += _ics_vevent(a, host)
+    L.append("END:VCALENDAR")
+    return _ics_lipat(L)
+
+
+def _kal_link_out(tok):
+    host = urllib.parse.urlparse(SITE_URL).netloc
+    return {"https": f"{SITE_URL}/kal/{tok}.ics", "webcal": f"webcal://{host}/kal/{tok}.ics"}
+
+
+def _kal_milik_token(tok):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,64}", tok or ""):
+        abort(404)
+    with db() as c:
+        x = sql(c, "SELECT pemilik FROM kalender_link WHERE token=?", (tok,)).fetchone()
+    if not x:
+        abort(404)
+    return int(x[0])
+
+
+def _kal_nama_pemilik(pemilik):
+    if pemilik == 0:
+        return GT_CEO_NAMA
+    return (MEMBERS.get(pemilik) or {}).get("nama") or "Anggota"
+
+
+@app.route("/kal/<tok>.ics")
+def kal_feed(tok):
+    pemilik = _kal_milik_token(tok)
+    batas = (datetime.now(WIB).date() - timedelta(days=60)).isoformat()
+    with db() as c:
+        rows = sql(c, f"SELECT {_KAL_KOLOM} FROM kalender WHERE pemilik=? AND tanggal>=? ORDER BY tanggal, jam_mulai", (pemilik, batas)).fetchall()
+    isi = _ics_kalender([_kal_dict(r) for r in rows], f"MCI · {_kal_nama_pemilik(pemilik)}")
+    return Response(isi, mimetype="text/calendar", headers={"Cache-Control": "no-cache, private", "X-Robots-Tag": "noindex",
+                                                             "Content-Disposition": 'inline; filename="mci-kalender.ics"'})
+
+
+@app.route("/kal/<tok>/<int:i>.ics")
+def kal_satu(tok, i):
+    pemilik = _kal_milik_token(tok)
+    with db() as c:
+        r = sql(c, f"SELECT {_KAL_KOLOM} FROM kalender WHERE id=? AND pemilik=?", (i, pemilik)).fetchone()
+    if not r:
+        abort(404)
+    a = _kal_dict(r)
+    isi = _ics_kalender([a], f"MCI · {_kal_nama_pemilik(pemilik)}")
+    nama = re.sub(r"[^A-Za-z0-9]+", "-", a["judul"]).strip("-")[:40] or "acara"
+    return Response(isi, mimetype="text/calendar", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex",
+                                                             "Content-Disposition": f'inline; filename="{nama}.ics"'})
+
+
+@app.route("/api/kalender", methods=["GET", "POST"])
+def api_kalender():
+    pemilik = _kal_pemilik()
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        daftar = d.get("acara") if isinstance(d.get("acara"), list) else [d]
+        if not 1 <= len(daftar) <= 60:
+            return jsonify({"error": "Kirim 1 sampai 60 acara"}), 400
+        try:
+            bersih = [_kal_bersih(x if isinstance(x, dict) else {}) for x in daftar]
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        now, skr = _now(), datetime.now(WIB)
+        with db() as c:
+            for a in bersih:   # pengingat yang waktunya sudah lewat saat disimpan tidak dikirim lagi
+                f2 = 1 if _kal_ingat_waktu(a, 2) <= skr else 0
+                f1 = 1 if _kal_ingat_waktu(a, 1) <= skr else 0
+                sql(c, "INSERT INTO kalender (pemilik,judul,tanggal,jam_mulai,jam_selesai,lokasi,catatan,dibuat,ubah,ingat2,ingat1) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (pemilik, a["judul"], a["tanggal"], a["jam_mulai"], a["jam_selesai"], a["lokasi"], a["catatan"], now, now, f2, f1))
+    batas = (datetime.now(WIB).date() - timedelta(days=30)).isoformat()
+    with db() as c:
+        rows = sql(c, f"SELECT {_KAL_KOLOM} FROM kalender WHERE pemilik=? AND tanggal>=? ORDER BY tanggal, jam_mulai", (pemilik, batas)).fetchall()
+    return jsonify({"acara": [_kal_dict(r) for r in rows], "link": _kal_link_out(_kal_token(pemilik)), "hari_ini": today(), "jam_ingat": KAL_JAM_INGAT})
+
+
+@app.route("/api/kalender/<int:i>", methods=["POST", "DELETE"])
+def api_kalender_satu(i):
+    pemilik = _kal_pemilik()
+    with db() as c:
+        if not sql(c, "SELECT 1 FROM kalender WHERE id=? AND pemilik=?", (i, pemilik)).fetchone():
+            return jsonify({"error": "Acara tidak ditemukan"}), 404
+        if request.method == "DELETE":
+            sql(c, "DELETE FROM kalender WHERE id=? AND pemilik=?", (i, pemilik))
+        else:
+            try:
+                a = _kal_bersih(request.get_json(silent=True) or {})
+            except ValueError as e:
+                return jsonify({"error": str(e)}), 400
+            skr = datetime.now(WIB)
+            sql(c, "UPDATE kalender SET judul=?,tanggal=?,jam_mulai=?,jam_selesai=?,lokasi=?,catatan=?,ubah=?,ingat2=?,ingat1=? WHERE id=? AND pemilik=?",
+                (a["judul"], a["tanggal"], a["jam_mulai"], a["jam_selesai"], a["lokasi"], a["catatan"], _now(),
+                 1 if _kal_ingat_waktu(a, 2) <= skr else 0, 1 if _kal_ingat_waktu(a, 1) <= skr else 0, i, pemilik))
+    return api_kalender()
+
+
+@app.route("/api/kalender/link", methods=["POST"])
+def api_kalender_link():
+    pemilik = _kal_pemilik()
+    return jsonify({"link": _kal_link_out(_kal_token(pemilik, baru=True))})
+
+
+async def kal_olah(teks, fotos):
+    skr = datetime.now(WIB)
+    hari = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][skr.weekday()]
+    p = (f"Hari ini {hari}, {skr.date().isoformat()}, jam {skr.strftime('%H:%M')} WIB.\n"
+         "Kamu MCI.Herald, pencatat jadwal. Ambil SEMUA acara/jadwal dari pesan dan gambar berikut, satu objek per acara.\n"
+         "- tanggal: format YYYY-MM-DD. Ubah kata relatif (besok, lusa, Senin depan, minggu depan, tanggal 12) jadi tanggal pasti berdasarkan hari ini. "
+         "Tanggal tanpa tahun = kejadian terdekat yang belum lewat.\n"
+         "- jam_mulai dan jam_selesai: format HH:MM 24 jam (\"jam 3 sore\" = 15:00, \"setengah 8 pagi\" = 07:30). Kosongkan kalau tidak disebut (acara seharian).\n"
+         "- judul: singkat dan jelas, bahasa Indonesia. lokasi dan catatan: kosongkan kalau tidak ada.\n"
+         "- Jadwal mingguan (mis. jadwal pelajaran per hari): buat acara untuk 7 hari ke depan saja, mulai hari ini.\n"
+         "Jangan mengarang acara yang tidak ada. Kalau tidak ada jadwal sama sekali, kembalikan [].")
+    if teks:
+        p += f"\n\nPesan pengguna:\n{teks}"
+    parts = [types.Part.from_bytes(data=f, mime_type=m) for f, m in fotos] or None
+    raw = await ask("herald", p, parts=parts, schema=list[KalAcara], act="Mencatat jadwal ke kalender", use_mcp=False, cache=False)
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = _json_dari("{\"a\":" + str(raw) + "}").get("a", [])
+    out = []
+    for x in data if isinstance(data, list) else []:
+        try:
+            out.append(_kal_bersih(x if isinstance(x, dict) else {}))
+        except ValueError:
+            continue
+    return out[:40]
+
+
+@app.route("/api/kalender/olah", methods=["POST"])
+def api_kalender_olah():
+    """Suara (sudah jadi teks di browser), ketikan, dan/atau foto jadwal -> usulan acara dari MCI.Herald. Belum disimpan: pengguna konfirmasi dulu."""
+    _kal_pemilik()
+    try:
+        fotos = _fotos_req(maks=10_000_000, n=4) if request.files else []
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    teks = (request.form.get("teks") if request.files or request.form else (request.get_json(silent=True) or {}).get("teks")) or ""
+    teks = str(teks).strip()[:3000]
+    if not teks and not fotos:
+        return jsonify({"error": "Ketik, ucapkan, atau kirim foto jadwalnya dulu"}), 400
+    if not LOOP:
+        return jsonify({"error": "Mesin AI belum siap"}), 503
+    try:
+        acara = asyncio.run_coroutine_threadsafe(kal_olah(teks, fotos), LOOP).result(120)
+    except Exception:
+        log.exception("Herald gagal membaca jadwal")
+        return jsonify({"error": "Herald gagal membaca jadwalnya. Coba lagi, atau foto lebih terang/dekat."}), 502
+    if not acara:
+        return jsonify({"error": "Herald tidak menemukan jadwal di situ. Sebutkan acara, tanggal, dan jamnya."}), 422
+    return jsonify({"acara": acara})
+
+
+def kal_pengingat_loop():
+    """Tiap 5 menit: kirim notifikasi web H-2 dan H-1 (cadangan alarm Kalender iPad)."""
+    time.sleep(90)
+    while True:
+        try:
+            skr = datetime.now(WIB)
+            awal = (skr.date() - timedelta(days=1)).isoformat()
+            akhir = (skr.date() + timedelta(days=3)).isoformat()
+            with db() as c:
+                rows = sql(c, f"SELECT {_KAL_KOLOM} FROM kalender WHERE tanggal>=? AND tanggal<=? AND (ingat2=0 OR ingat1=0)", (awal, akhir)).fetchall()
+            for r in rows:
+                a = _kal_dict(r)
+                pem, kirim = int(r[9]), []
+                for hari, kol, sudah in ((2, "ingat2", r[7]), (1, "ingat1", r[8])):
+                    if not sudah and _kal_ingat_waktu(a, hari) <= skr:
+                        kirim.append((hari, kol))
+                if not kirim:
+                    continue
+                hari = min(h for h, _ in kirim)   # kalau dua-duanya tertinggal, cukup kirim yang terdekat
+                with db() as c:
+                    for _, kol in kirim:
+                        sql(c, f"UPDATE kalender SET {kol}=1 WHERE id=?", (a["id"],))
+                if _kal_mulai(a) + timedelta(hours=1) < skr:
+                    continue
+                d = date.fromisoformat(a["tanggal"])
+                kapan = f"{['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'][d.weekday()]}, {d.day} {BULAN_ID[d.month - 1]}"
+                isi = kapan + (f" jam {a['jam_mulai'].replace(':', '.')}" if a["jam_mulai"] else "") + (f" · {a['lokasi']}" if a["lokasi"] else "")
+                push_kirim([pem], f"🗓️ H-{hari}: {a['judul']}", isi, tautan("kalender"))
+        except Exception:
+            log.exception("pengingat kalender gagal")
+        time.sleep(300)
+
+
+threading.Thread(target=kal_pengingat_loop, daemon=True, name="pengingat-kalender").start()
 
 
 # ---------- MCI CAKRA UMUM: akun, kuota harian, jadwal buka (CEO 6 Des 2026: buka 12.00 WIB) ----------
