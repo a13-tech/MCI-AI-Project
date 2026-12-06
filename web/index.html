@@ -1188,6 +1188,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="ng" type="button">Lainnya</button>
  <button class="nv" data-p="panel" id="nvPanel">Panel CEO</button>
  <button class="nv" data-p="adu" id="nvAdu">Adu Model</button>
+ <button class="nv" data-p="herald" id="nvHerald">Hey Herald</button>
  <button class="nv" data-p="berita">Berita Hari Ini</button>
  <button class="nv" data-p="tentang">Tentang Kami</button>
  <button class="nv inst" id="pasangApp" hidden>Pasang aplikasi</button>
@@ -1234,6 +1235,40 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
     <div class="bar full" style="margin:0"><button class="bt g" id="jsKirim" type="button">Ajukan jasa</button><span class="mu" id="jsMsg"></span></div></div></details>
   <div class="cd" id="plKartu" hidden></div>
   <div id="jsBox"><p class="mu">Memuat…</p></div>
+ </section>
+ <section id="p-herald" class="pg" hidden>
+  <div class="ey">Asisten suara CEO</div><h1>Hey Herald</h1>
+  <p class="mu" style="max-width:740px">Panggil "Hey Herald" di iPad atau MacBook, lalu bilang perintahmu: telepon orang di WhatsApp, balas chat WA, atau putar lagu di Apple Music. Herald memahami bahasa Indonesia dan menyusun pesannya. Pintasan di perangkatmu yang membuka WhatsApp atau Apple Music, dan kamu yang menekan Kirim atau Telepon.</p>
+  <div class="cd"><h2 style="margin-top:0">1. Kunci Pintasan</h2>
+   <div class="bar" style="flex-wrap:wrap"><button class="bt g" type="button" id="hrBuat">Buat kunci</button><span class="mu" id="hrStatus"></span></div>
+   <div id="hrKunci" hidden style="margin-top:10px"><code id="hrKunciT" style="word-break:break-all;font-size:15px"></code> <button class="bt o" type="button" id="hrSalin">Salin</button></div>
+   <p class="mu" style="font-size:14px;margin:10px 0 0">Alamat: <code id="hrUrl"></code></p></div>
+  <div class="cd"><h2 style="margin-top:0">2. Coba dulu di sini</h2>
+   <div class="bar" style="flex-wrap:wrap"><input id="hrTeks" maxlength="300" placeholder="contoh: bales WA Nico bilang gw telat 10 menit" style="flex:1;min-width:240px"><button class="bt g" type="button" id="hrCoba">Coba</button></div>
+   <div id="hrHasil" style="margin-top:10px" role="status"></div></div>
+  <div class="cd"><h2 style="margin-top:0">3. Buat Pintasan "Herald" (sekali saja, di iPad dan Mac)</h2>
+   <p class="mu" style="margin-top:0">Buka aplikasi <b>Pintasan</b> (Shortcuts), tekan <b>+</b>, beri nama <b>Herald</b>, lalu tambahkan tindakan ini berurutan:</p>
+   <ol style="line-height:1.7;padding-left:20px;margin:0">
+    <li><b>Dikte Teks</b> (Dictate Text). Bahasa: Indonesia. Berhenti mendengarkan: Setelah Jeda.</li>
+    <li><b>Dapatkan Isi URL</b> (Get Contents of URL). URL: alamat di atas. Metode: <b>POST</b>. Header: <code>X-Herald-Kunci</code> = kunci kamu. Isi Permintaan: <b>JSON</b>, kolom <code>teks</code> = <i>Teks Didiktekan</i>.</li>
+    <li><b>Dapatkan Nilai Kamus</b> (Get Dictionary Value) empat kali, untuk kunci <code>aksi</code>, <code>ucap</code>, <code>kontak</code>, <code>pesan</code>, dan sekali lagi untuk <code>url_musik</code>. Simpan masing-masing ke variabel dengan nama yang sama.</li>
+    <li><b>Ucapkan Teks</b> (Speak Text): <i>ucap</i>.</li>
+    <li><b>Jika</b> <i>aksi</i> adalah <code>musik</code>: <b>Buka URL</b> <i>url_musik</i>. Apple Music membuka lagunya; tekan putar.</li>
+    <li><b>Jika</b> <i>aksi</i> adalah <code>wa</code> atau <code>telpon</code>:
+     <ol type="a" style="padding-left:18px">
+      <li><b>Cari Kontak</b> (Find Contacts) di mana Nama berisi <i>kontak</i>, batas 1.</li>
+      <li><b>Dapatkan Nomor Telepon</b> dari kontak itu, lalu <b>Ganti Teks</b> (Replace Text) dua kali dengan Ekspresi Reguler aktif: <code>[^0-9]</code> menjadi kosong, lalu <code>^0</code> menjadi <code>62</code>. Simpan ke variabel <i>nomor</i>.</li>
+      <li>Untuk <code>wa</code>: <b>Enkode URL</b> <i>pesan</i>, lalu <b>Buka URL</b> <code>https://wa.me/</code><i>nomor</i><code>?text=</code><i>pesan terenkode</i>. WhatsApp terbuka dengan pesan siap kirim; periksa lalu tekan Kirim.</li>
+      <li>Untuk <code>telpon</code>: <b>Buka URL</b> <code>https://wa.me/</code><i>nomor</i>, lalu tekan ikon telepon di chat.</li>
+     </ol></li>
+   </ol></div>
+  <div class="cd"><h2 style="margin-top:0">4. Panggil dengan "Hey Herald"</h2>
+   <ol style="line-height:1.7;padding-left:20px;margin:0">
+    <li><b>iPad</b> (iPadOS 18 ke atas): Pengaturan → Aksesibilitas → <b>Pintasan Vokal</b> (Vocal Shortcuts) → Siapkan → pilih pintasan <b>Herald</b> → ucapkan <b>"Hey Herald"</b> tiga kali.</li>
+    <li><b>MacBook</b> (macOS Sequoia ke atas): Pengaturan Sistem → Aksesibilitas → <b>Pintasan Vokal</b>, langkahnya sama.</li>
+    <li>Kalau menu itu belum ada di perangkatmu: bilang <b>"Hey Siri, Herald"</b>. Siri menjalankan pintasan dengan nama itu.</li>
+   </ol>
+   <p class="mu" style="font-size:14px;margin:10px 0 0">Herald tidak bisa membaca chat WA yang masuk (iPadOS dan macOS tidak mengizinkannya). Untuk membalas, sebutkan nama dan isi balasannya, Herald yang merapikan.</p></div>
  </section>
  <section id="p-catur" class="pg" hidden>
   <div class="ey">Mesin MCI</div><h1>Adu Catur</h1>
@@ -2553,6 +2588,7 @@ function show(p) {
   if (p === "kalender") klMuat();
   if (p === "bug") bgMuat();
   if (p === "catur") ctMuat();
+  if (p === "herald") hrMuat();
   if (p === "hutang") loadHutang();
   if (p === "anggota") loadAnggota();
   if (p === "panel") pnMuat();
@@ -9065,7 +9101,7 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   if (RINGAN) { const vw = $("#voWrap"); if (vw) vw.hidden = true; const sl = $("#sl"); if (sl) sl.insertAdjacentHTML("beforebegin", '<p class="cd mu" id="voRingan" style="margin:0 0 12px">📱 <b>Mode HP Ringan</b> aktif: gedung 3D dimatikan supaya HP tidak berat. Status semua bot tetap tampil di bawah.</p>'); }
   $$(".nv").forEach(b => { const p = PAGE_PERM[b.dataset.p]; if (p && !can(p)) b.style.display = "none"; });
   if (!PUNYA_INBOX()) ["inbox", "bayarkas"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak punya inbox & iuran
-  if (!ADM()) { $("#nvPanel").style.display = "none"; $("#nvGraf").style.display = "none"; $("#nvAdu").style.display = "none"; }   // Panel CEO & Peta khusus CEO
+  if (!ADM()) { $("#nvPanel").style.display = "none"; $("#nvGraf").style.display = "none"; $("#nvAdu").style.display = "none"; $("#nvHerald").style.display = "none"; }   // Panel CEO & Peta khusus CEO
   if (ME.role !== "viewer" && !(ME.fitur_mati || []).includes("absen")) api("/api/absen").then(d => { AB = d; const nb = $("#nbAbsen"); if (nb) nb.hidden = !(d.status === "belum"); }).catch(() => {});   // tanda "!" kalau belum absen
   if (!ADM() && !ME.anggota) $("#nvApex").style.display = "none";   // Tanya Apex: CEO + anggota (viewer tidak)
   inboxBadge(); setInterval(() => { if (!document.hidden && !layarDiam()) inboxBadge(); }, 20000);
@@ -9256,6 +9292,25 @@ $("#ctMulai").onclick = async () => {
   const b = $("#ctMulai"); b.disabled = true; $("#ctInfo").textContent = "";
   try { const d = await api("/api/catur", {json: {putih: $("#ctPutih").value, hitam: $("#ctHitam").value}}); CT_ID = null; await ctMuat(); ctBuka(d.id); $("#ctInfo").textContent = "Partai dimulai. Tonton langkahnya di papan."; }
   catch (e) { $("#ctInfo").textContent = e.message; }
+  b.disabled = false;
+};
+
+/* ================= HEY HERALD ================= */
+async function hrMuat() {
+  try { const d = await api("/api/herald/kunci"); $("#hrUrl").textContent = d.url; $("#hrStatus").textContent = d.ada ? "Kunci sudah dibuat. Buat baru kalau lupa atau bocor (kunci lama langsung mati)." : "Belum ada kunci. Buat dulu, lalu tempel ke Pintasan."; }
+  catch (e) { $("#hrStatus").textContent = e.message; }
+}
+$("#hrBuat").onclick = async () => {
+  if ($("#hrStatus").textContent.startsWith("Kunci sudah") && !confirm("Buat kunci baru? Pintasan yang memakai kunci lama berhenti bekerja sampai kuncinya kamu ganti.")) return;
+  try { const d = await api("/api/herald/kunci", {method: "POST"}); $("#hrKunci").hidden = false; $("#hrKunciT").textContent = d.kunci; $("#hrStatus").textContent = "Kunci baru dibuat. Salin sekarang: kunci hanya tampil sekali."; }
+  catch (e) { alert(e.message); }
+};
+$("#hrSalin").onclick = () => { const t = $("#hrKunciT").textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => $("#hrStatus").textContent = "Kunci tersalin.", () => prompt("Salin kunci ini:", t)); };
+$("#hrCoba").onclick = async () => {
+  const t = $("#hrTeks").value.trim(); if (!t) return; const b = $("#hrCoba"); b.disabled = true; $("#hrHasil").textContent = "Herald berpikir…";
+  try { const d = await api("/api/herald/asisten", {json: {teks: t}});
+    $("#hrHasil").innerHTML = `<b>${esc(d.ucap)}</b><br><span class="mu">aksi: ${esc(d.aksi)}${d.kontak ? " · kontak: " + esc(d.kontak) : ""}${d.judul ? " · lagu: " + esc(d.judul) : ""}</span>${d.pesan ? `<div class="cd" style="margin:8px 0 0">${esc(d.pesan)}</div>` : ""}${d.url_web ? `<div style="margin-top:6px"><a href="${esc(d.url_web)}" target="_blank" rel="noopener">Buka di Apple Music</a></div>` : ""}`; }
+  catch (e) { $("#hrHasil").textContent = e.message; }
   b.disabled = false;
 };
 </script>

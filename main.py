@@ -3292,7 +3292,8 @@ def _tandai_aktor():
 
 @app.before_request
 def guard():
-    if request.method not in ("GET", "HEAD") and request.path != "/login" and request.headers.get("X-MCI") != "1":
+    if (request.method not in ("GET", "HEAD") and request.path != "/login" and request.headers.get("X-MCI") != "1"
+            and not (request.path == "/api/herald/asisten" and request.headers.get("X-Herald-Kunci"))):   # Pintasan Apple: masuk pakai kunci, bukan cookie
         abort(403)
 
 
@@ -3480,7 +3481,7 @@ def api_sehat():
     return jsonify(sehat_data())
 
 
-SET_PRIVAT = {"tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "vapid",
+SET_PRIVAT = {"herald_kunci", "tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "vapid",
               "backup_kunci", "kapal_alarm", "kabar", "harga", "harga_ingat", "neon", "sehat_ingat", "panel_log", "groq_ingat", "model_tugas", "tutup_ingat", "cadangan_absen_2026-11-15", "apex_judul"}   # tidak dikirim ke browser lewat /api/me
 
 
@@ -18616,6 +18617,112 @@ def kal_pengingat_loop():
 
 
 threading.Thread(target=kal_pengingat_loop, daemon=True, name="pengingat-kalender").start()
+
+
+# ---------- HEY HERALD: asisten suara CEO lewat Pintasan Apple (iPad/Mac) -> telepon & balas WA, putar Apple Music (CEO 6 Des 2026) ----------
+# Server hanya memahami perintah dan menyusun pesan. Telepon/WA/musik dijalankan Pintasan di perangkat CEO (fitur resmi, nomor WA aman).
+_HERALD_PAKAI = []
+
+
+class HeraldAksi(BaseModel):
+    aksi: str
+    kontak: str
+    pesan: str
+    lagu: str
+    artis: str
+    ucap: str
+
+
+def _herald_cek_kunci():
+    k = request.headers.get("X-Herald-Kunci", "")
+    simpan = SET.get("herald_kunci") or ""
+    if k and simpan and hmac.compare_digest(hashlib.sha256(k.encode()).hexdigest(), simpan):
+        return True
+    r = role()
+    return bool(r and is_admin(r))
+
+
+def _herald_musik(lagu, artis):
+    q = " ".join(x for x in (lagu, artis) if x).strip()
+    if not q:
+        return None
+    try:
+        url = "https://itunes.apple.com/search?" + urllib.parse.urlencode({"term": q, "entity": "song", "country": "id", "limit": 1})
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "MCI-Herald"}), timeout=8) as r:
+            x = (json.loads(r.read().decode()).get("results") or [None])[0]
+        if x and x.get("trackViewUrl"):
+            return {"url": x["trackViewUrl"].replace("https://", "music://", 1).split("&uo=")[0], "web": x["trackViewUrl"].split("&uo=")[0],
+                    "judul": x.get("trackName", ""), "artis": x.get("artistName", "")}
+    except Exception as e:
+        log.info("pencarian Apple Music gagal: %s", e)
+    return {"url": "music://music.apple.com/id/search?term=" + urllib.parse.quote(q), "web": "https://music.apple.com/id/search?term=" + urllib.parse.quote(q),
+            "judul": lagu or q, "artis": artis}
+
+
+async def herald_pahami(teks):
+    skr = datetime.now(WIB)
+    p = (f"Sekarang {skr.strftime('%A %d %B %Y %H:%M')} WIB. Kamu MCI.Herald, asisten suara pribadi Bos Alvaro (CEO MCI). "
+         "Pahami perintah suara berbahasa Indonesia (boleh gaul) dan isi kolom:\n"
+         "- aksi: salah satu dari telpon (telepon WhatsApp), wa (kirim/balas chat WhatsApp), musik (putar lagu Apple Music), jawab (pertanyaan/obrolan lain).\n"
+         "- kontak: nama orang yang dituju persis seperti diucapkan (untuk telpon & wa), kosongkan selain itu.\n"
+         "- pesan: untuk wa, tulis pesan siap kirim atas nama Alvaro: bahasa santai sopan, singkat, tanpa tanda kutip, jangan menambah janji/fakta yang tidak diucapkan.\n"
+         "- lagu dan artis: untuk musik. Kalau cuma artis disebut, lagu kosong.\n"
+         "- ucap: satu kalimat pendek yang akan dibacakan ke Bos, panggil dia 'Bos' (contoh: 'Siap Bos, ini pesannya buat Nico.'). Untuk aksi jawab, isi jawabannya (maks 3 kalimat).\n"
+         f"Perintah: {teks}")
+    raw = await ask("herald", p, schema=HeraldAksi, act="Menjalankan perintah suara Bos", use_mcp=False, cache=False)
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        d = _json_dari(raw)
+    aksi = str(d.get("aksi") or "jawab").strip().lower()
+    if aksi not in ("telpon", "wa", "musik", "jawab"):
+        aksi = "jawab"
+    return {"aksi": aksi, "kontak": str(d.get("kontak") or "").strip()[:60], "pesan": str(d.get("pesan") or "").strip()[:1000],
+            "lagu": str(d.get("lagu") or "").strip()[:120], "artis": str(d.get("artis") or "").strip()[:120], "ucap": str(d.get("ucap") or "").strip()[:400]}
+
+
+@app.route("/api/herald/asisten", methods=["POST"])
+def api_herald_asisten():
+    if not _herald_cek_kunci():
+        return jsonify({"error": "Kunci Herald salah"}), 401
+    now = time.time()
+    _HERALD_PAKAI[:] = [t for t in _HERALD_PAKAI if now - t < 3600]
+    if len(_HERALD_PAKAI) >= 120:
+        return jsonify({"error": "Terlalu banyak perintah dalam satu jam", "aksi": "jawab", "ucap": "Bos, aku istirahat sebentar ya, perintahnya kebanyakan."}), 429
+    _HERALD_PAKAI.append(now)
+    d = request.get_json(silent=True) or {}
+    teks = str(d.get("teks") or request.form.get("teks") or "").strip()[:1500]
+    if len(teks) < 2:
+        return jsonify({"aksi": "jawab", "ucap": "Bos mau aku ngapain?", "kontak": "", "pesan": "", "url_musik": "", "judul": ""})
+    if not LOOP:
+        return jsonify({"aksi": "jawab", "ucap": "Mesin AI belum siap, Bos.", "kontak": "", "pesan": "", "url_musik": "", "judul": ""}), 503
+    try:
+        x = asyncio.run_coroutine_threadsafe(herald_pahami(teks), LOOP).result(60)
+    except Exception:
+        log.exception("Hey Herald gagal")
+        return jsonify({"aksi": "jawab", "ucap": "Maaf Bos, aku gagal memahami perintahnya. Coba ulangi.", "kontak": "", "pesan": "", "url_musik": "", "judul": ""}), 502
+    x["url_musik"] = x["judul"] = x["url_web"] = ""
+    if x["aksi"] == "musik":
+        m = _herald_musik(x["lagu"], x["artis"])
+        if m:
+            x["url_musik"], x["url_web"], x["judul"] = m["url"], m["web"], (m["judul"] + (" - " + m["artis"] if m["artis"] else ""))
+    if x["aksi"] in ("telpon", "wa") and not x["kontak"]:
+        x["aksi"], x["ucap"] = "jawab", "Bos, mau ke siapa? Sebutkan namanya ya."
+    if not x["ucap"]:
+        x["ucap"] = {"telpon": f"Siap Bos, telepon {x['kontak']}.", "wa": f"Siap Bos, ini pesannya buat {x['kontak']}.",
+                     "musik": f"Siap Bos, memutar {x['judul']}.", "jawab": "Siap Bos."}[x["aksi"]]
+    return jsonify(x)
+
+
+@app.route("/api/herald/kunci", methods=["GET", "POST"])
+def api_herald_kunci():
+    need("admin")
+    if request.method == "POST":   # kunci baru: tampil sekali, server hanya menyimpan sidiknya
+        k = "hrd_" + secrets.token_urlsafe(24)
+        SET["herald_kunci"] = hashlib.sha256(k.encode()).hexdigest()
+        set_save()
+        return jsonify({"kunci": k, "url": f"{SITE_URL}/api/herald/asisten"})
+    return jsonify({"ada": bool(SET.get("herald_kunci")), "url": f"{SITE_URL}/api/herald/asisten"})
 
 
 # ---------- ADU CATUR: mesin MCI main catur melawan mesin MCI lain, ditonton langsung + peringkat Elo (CEO 6 Des 2026) ----------
