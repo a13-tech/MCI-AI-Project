@@ -566,6 +566,10 @@ def db_init():
             sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
     except Exception:
         pass   # sudah ada
+    try:
+        _ck_tabel()   # MCI Cakra umum: akun, sesi, kuota
+    except Exception as e:
+        log.warning("tabel Cakra umum gagal: %s", e)
     with db() as c:   # Gambar Teknik: lembar A3 berkop ISO 7200 + berkas (gambar/STL, base64)
         sql(c, f"CREATE TABLE IF NOT EXISTS gambar_teknik (id {pk}, nomor TEXT UNIQUE NOT NULL, proyek TEXT NOT NULL, kode TEXT NOT NULL, urut INTEGER NOT NULL, "
                "rev TEXT NOT NULL DEFAULT 'A', judul TEXT NOT NULL, sub TEXT, skala TEXT, lembar TEXT, bahasa TEXT, tanggal TEXT, status TEXT NOT NULL DEFAULT 'draf', "
@@ -18156,10 +18160,195 @@ def _cakra_sisip_rujukan(teks, gm):
     return b.decode("utf-8", errors="ignore")
 
 
+# ---------- MCI CAKRA UMUM: akun, kuota harian, jadwal buka (CEO 6 Des 2026: buka 12.00 WIB) ----------
+CAKRA_BUKA = datetime(2026, 12, 6, 5, 0, tzinfo=timezone.utc)   # = 6 Des 2026 12.00 WIB
+CAKRA_KUOTA = {"tanya": 30, "adu": 10}          # per akun per hari (WIB); CEO tanpa batas. Rakit & Adu BPR: segera hadir untuk umum
+CAKRA_DAFTAR_IP_HARI = 3
+_CK_GAGAL = {}
+
+
+def cakra_terbuka():
+    paksa = SET.get("cakra_buka")   # CEO bisa memaksa: True = buka sekarang, False = tutup
+    if paksa is True or paksa is False:
+        return paksa
+    return datetime.now(WIB) >= CAKRA_BUKA
+
+
+def _ck_tabel():
+    pk = "SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    with db() as c:
+        sql(c, f"CREATE TABLE IF NOT EXISTS cakra_akun (id {pk}, nama TEXT UNIQUE NOT NULL, sandi TEXT NOT NULL, dibuat TEXT, ip TEXT, umur13 INTEGER, setuju INTEGER, blokir INTEGER NOT NULL DEFAULT 0, terakhir TEXT)")
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_sesi (token TEXT PRIMARY KEY, akun INTEGER NOT NULL, dibuat TEXT)")
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_kuota (kunci TEXT NOT NULL, tgl TEXT NOT NULL, jenis TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kunci, tgl, jenis))")
+
+
+def _ck_akun_sesi():
+    tok = request.cookies.get("cakra_sesi") or ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{30,80}", tok):
+        return None
+    h = hashlib.sha256(tok.encode()).hexdigest()
+    with db() as c:
+        x = sql(c, "SELECT a.id, a.nama, a.blokir FROM cakra_sesi s JOIN cakra_akun a ON a.id = s.akun WHERE s.token=?", (h,)).fetchone()
+    return {"id": int(x[0]), "nama": x[1], "blokir": bool(x[2])} if x else None
+
+
+def _ck_konteks():
+    """Siapa pemakai Cakra: CEO (tanpa batas), anggota MCI yang login web, atau akun Cakra umum. None = belum masuk."""
+    r = role()
+    if r and is_admin(r):
+        return {"ceo": True, "kunci": "ceo", "nama": GT_CEO_NAMA}
+    if not cakra_terbuka():
+        return None
+    if r and r != "viewer" and mid_of(r) is not None:
+        m = MEMBERS.get(mid_of(r)) or {}
+        return {"ceo": False, "kunci": f"m:{mid_of(r)}", "nama": m.get("nama") or "Anggota MCI"}
+    a = _ck_akun_sesi()
+    if a and not a["blokir"]:
+        return {"ceo": False, "kunci": f"a:{a['id']}", "nama": a["nama"]}
+    return None
+
+
+def _ck_pakai(kunci, jenis):
+    with db() as c:
+        x = sql(c, "SELECT n FROM cakra_kuota WHERE kunci=? AND tgl=? AND jenis=?", (kunci, today(), jenis)).fetchone()
+    return int(x[0]) if x else 0
+
+
+def _ck_tambah(kunci, jenis, d=1):
+    with db() as c:
+        if sql(c, "SELECT 1 FROM cakra_kuota WHERE kunci=? AND tgl=? AND jenis=?", (kunci, today(), jenis)).fetchone():
+            sql(c, "UPDATE cakra_kuota SET n = n + ? WHERE kunci=? AND tgl=? AND jenis=?", (d, kunci, today(), jenis))
+        else:
+            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,?)", (kunci, today(), jenis, max(0, d)))
+
+
+def _ck(jenis=None):
+    """Gerbang endpoint Cakra. jenis = kuota yang dipakai (dipotong di muka; _ck_balik kalau gagal)."""
+    k = _ck_konteks()
+    if not k:
+        abort(make_response(jsonify({"error": "Masuk dulu untuk memakai MCI Cakra", "masuk": False}), 401))
+    if jenis and not k["ceo"]:
+        if _ck_pakai(k["kunci"], jenis) >= CAKRA_KUOTA[jenis]:
+            abort(make_response(jsonify({"error": f"Kuota {jenis} hari ini sudah habis ({CAKRA_KUOTA[jenis]}/hari). Coba lagi besok, atau pakai kunci API / AI lokal milikmu."}), 429))
+        _ck_tambah(k["kunci"], jenis)
+    return k
+
+
+def _ck_balik(k, jenis):
+    if k and not k["ceo"]:
+        try:
+            _ck_tambah(k["kunci"], jenis, -1)
+        except Exception:
+            pass
+
+
+def _ck_kuota_out(k):
+    if not k or k["ceo"]:
+        return None
+    return {j: {"pakai": _ck_pakai(k["kunci"], j), "batas": b} for j, b in CAKRA_KUOTA.items()}
+
+
+def _ck_set_sesi(resp, akun_id):
+    tok = secrets.token_urlsafe(32)
+    with db() as c:
+        sql(c, "INSERT INTO cakra_sesi (token,akun,dibuat) VALUES (?,?,?)", (hashlib.sha256(tok.encode()).hexdigest(), akun_id, _now()))
+        sql(c, "UPDATE cakra_akun SET terakhir=? WHERE id=?", (_now(), akun_id))
+    resp.set_cookie("cakra_sesi", tok, max_age=60 * 60 * 24 * 60, httponly=True, samesite="Lax", secure=request.is_secure or bool(os.getenv("RENDER")), path="/")
+    return resp
+
+
+@app.route("/api/cakra/saya")
+def api_cakra_saya():
+    k = _ck_konteks()
+    return jsonify({"masuk": bool(k), "ceo": bool(k and k["ceo"]), "nama": k["nama"] if k else "", "kuota": _ck_kuota_out(k),
+                    "buka": cakra_terbuka(), "anggota": bool(k and str(k["kunci"]).startswith("m:"))})
+
+
+@app.route("/api/cakra/daftar", methods=["POST"])
+def api_cakra_daftar():
+    if not cakra_terbuka():
+        return jsonify({"error": "MCI Cakra belum dibuka"}), 403
+    d = request.get_json(silent=True) or {}
+    nama = str(d.get("nama") or "").strip().lower()
+    sandi = str(d.get("sandi") or "")
+    if not re.fullmatch(r"[a-z0-9_.]{3,20}", nama):
+        return jsonify({"error": "Nama pengguna 3-20 huruf kecil, angka, titik, atau garis bawah"}), 400
+    if len(sandi) < 8 or len(sandi) > 128:
+        return jsonify({"error": "Kata sandi minimal 8 karakter"}), 400
+    if not d.get("umur13"):
+        return jsonify({"error": "MCI Cakra hanya untuk pengguna berumur 13 tahun ke atas"}), 400
+    if not d.get("setuju"):
+        return jsonify({"error": "Setujui syarat & kebijakan privasi dulu"}), 400
+    ip = client_ip()
+    from werkzeug.security import generate_password_hash
+    with db() as c:
+        n_ip = sql(c, "SELECT COUNT(*) FROM cakra_akun WHERE ip=? AND dibuat LIKE ?", (ip, today() + "%")).fetchone()[0]
+        if int(n_ip) >= CAKRA_DAFTAR_IP_HARI:
+            return jsonify({"error": "Terlalu banyak akun dibuat dari jaringan ini hari ini. Coba lagi besok."}), 429
+        if sql(c, "SELECT 1 FROM cakra_akun WHERE nama=?", (nama,)).fetchone():
+            return jsonify({"error": "Nama pengguna sudah dipakai"}), 409
+        sql(c, "INSERT INTO cakra_akun (nama,sandi,dibuat,ip,umur13,setuju) VALUES (?,?,?,?,1,1)", (nama, generate_password_hash(sandi), _now(), ip))
+        aid = int(sql(c, "SELECT id FROM cakra_akun WHERE nama=?", (nama,)).fetchone()[0])
+    return _ck_set_sesi(jsonify({"ok": True, "nama": nama}), aid)
+
+
+@app.route("/api/cakra/masuk", methods=["POST"])
+def api_cakra_masuk():
+    if not cakra_terbuka():
+        return jsonify({"error": "MCI Cakra belum dibuka"}), 403
+    ip, now = client_ip(), time.time()
+    L = [t for t in _CK_GAGAL.get(ip, []) if now - t < 600]
+    if len(L) >= 10:
+        return jsonify({"error": "Terlalu banyak percobaan. Tunggu 10 menit."}), 429
+    d = request.get_json(silent=True) or {}
+    nama = str(d.get("nama") or "").strip().lower()[:20]
+    sandi = str(d.get("sandi") or "")[:128]
+    from werkzeug.security import check_password_hash
+    with db() as c:
+        x = sql(c, "SELECT id, sandi, blokir FROM cakra_akun WHERE nama=?", (nama,)).fetchone()
+    if not x or not check_password_hash(x[1], sandi):
+        L.append(now)
+        _CK_GAGAL[ip] = L
+        return jsonify({"error": "Nama pengguna atau kata sandi salah"}), 401
+    if x[2]:
+        return jsonify({"error": "Akun ini diblokir"}), 403
+    return _ck_set_sesi(jsonify({"ok": True, "nama": nama}), int(x[0]))
+
+
+@app.route("/api/cakra/keluar", methods=["POST"])
+def api_cakra_keluar():
+    tok = request.cookies.get("cakra_sesi") or ""
+    if tok:
+        with db() as c:
+            sql(c, "DELETE FROM cakra_sesi WHERE token=?", (hashlib.sha256(tok.encode()).hexdigest(),))
+    resp = jsonify({"ok": True})
+    resp.delete_cookie("cakra_sesi", path="/")
+    return resp
+
+
+@app.route("/cakra/syarat")
+def cakra_syarat():
+    return Response(CAKRA_SYARAT_HTML, mimetype="text/html", headers={"Cache-Control": "public, max-age=600"})
+
+
+CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syarat & Privasi · MCI Cakra</title>
+<style>body{margin:0;background:#081428;color:#F1E8D6;font:16px/1.65 system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:32px 18px 60px}h1{font:600 30px Georgia,serif}h2{font-size:18px;margin-top:28px}a{color:#38D6FF}li{margin:6px 0}</style></head>
+<body><main><h1>Syarat & Kebijakan Privasi MCI Cakra</h1><p>Berlaku sejak 6 Desember 2026. MCI Cakra dikelola Mahardika Cakrawala Indonesia (MCI).</p>
+<h2>Siapa yang boleh memakai</h2><ul><li>Pengguna berumur 13 tahun ke atas. Kalau kamu belum 18 tahun, pakai Cakra dengan sepengetahuan orang tua atau wali.</li><li>Satu orang boleh punya akun untuk dirinya sendiri. Jangan bagikan kata sandimu.</li></ul>
+<h2>Pemakaian yang dilarang</h2><ul><li>Meminta konten yang melanggar hukum, membahayakan orang lain, atau melecehkan.</li><li>Membuat banyak akun untuk menghindari kuota, atau mengganggu layanan.</li><li>MCI boleh memblokir akun yang melanggar.</li></ul>
+<h2>Jawaban AI</h2><ul><li>Jawaban dibuat mesin AI dan bisa keliru. Periksa sumbernya sebelum dipakai untuk keputusan penting, tugas, atau rangkaian listrik.</li></ul>
+<h2>Data yang kami simpan</h2><ul><li>Akun: nama pengguna dan kata sandi (disimpan teracak, tidak bisa dibaca siapa pun), serta waktu masuk terakhir.</li>
+<li>Pemakaian mesin MCI: pertanyaan dan jawaban disimpan <b>tanpa nama akunmu</b> untuk riset dan pengembangan AI MCI.</li>
+<li>Kunci API dan AI lokal milikmu dipanggil langsung dari browsermu dan tidak lewat server MCI.</li>
+<li>Kuota harian: jumlah pemakaian per akun per hari.</li></ul>
+<h2>Kuota gratis</h2><ul><li>30 pertanyaan riset dan 10 Adu Model per hari. Paket kuota lebih segera hadir.</li></ul>
+<h2>Kontak</h2><p>Email: mci.corp.indonesia@gmail.com</p><p><a href="/cakra">Kembali ke MCI Cakra</a></p></main></body></html>"""
+
+
 @app.route("/cakra")
 def cakra_halaman():
     r = role()
-    if not r or not is_admin(r):   # tahap uji: app hanya CEO; selain itu lihat halaman rilis publik
+    if not (r and is_admin(r)) and not cakra_terbuka():   # sebelum jadwal buka: selain CEO lihat halaman rilis
         raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra-rilis.html"), "rb").read()
         resp = Response(raw, mimetype="text/html")
         resp.headers["Cache-Control"] = "no-cache"
@@ -18173,11 +18362,23 @@ def cakra_halaman():
 
 @app.route("/api/cakra/tanya", methods=["POST"])
 def api_cakra_tanya():
-    need_ceo()
     d = request.get_json(silent=True) or {}
     pesan = str(d.get("pesan") or "").strip()[:4000]
     if len(pesan) < 2:
         return jsonify({"error": "Tulis pertanyaannya dulu"}), 400
+    ck = _ck("tanya")
+    try:
+        resp = _cakra_tanya_jalan(d, pesan)
+    except Exception:
+        _ck_balik(ck, "tanya")
+        raise
+    kode = resp[1] if isinstance(resp, tuple) else 200
+    if kode >= 400:
+        _ck_balik(ck, "tanya")
+    return resp
+
+
+def _cakra_tanya_jalan(d, pesan):
     riwayat = [h for h in (d.get("riwayat") or []) if isinstance(h, dict)][-12:]
     dalam = bool(d.get("dalam", True))
     kh = kunci_hydrogen()   # aturan CEO 27 Nov 2026: Cakra memakai model gratis dulu (7.5 Cipher)
@@ -18243,7 +18444,7 @@ def api_cakra_tanya():
 @app.route("/api/cakra/soal")
 def api_cakra_soal():
     """Ambil soal acak dari bank soal RnD (rnd/bank_soal.json) untuk Adu Model."""
-    need_ceo()
+    _ck()
     if not _CAKRA_BANK:
         try:
             _CAKRA_BANK.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rnd", "bank_soal.json"), encoding="utf-8")))
@@ -18316,20 +18517,24 @@ def _cakra_bersih(teks):
 
 @app.route("/api/cakra/mesin")
 def api_cakra_mesin():
-    need_ceo()
+    _ck()
     return jsonify({"mesin": [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN], "skor": SET.get("cakra_skor") or {}})
 
 
 @app.route("/api/cakra/adu", methods=["POST"])
 def api_cakra_adu():
     """Adu Model MCI Cakra. Skor & hasil terpisah dari Adu Model MCI HQ."""
-    need_ceo()
     d = request.get_json(silent=True) or {}
     skor = SET.get("cakra_skor") or {}
     if d.get("pilih"):
+        k = _ck()
         a = str(d["pilih"])
         if a not in _CAKRA_ASLI:
             return jsonify({"error": "Mesin tidak dikenal"}), 400
+        if not k["ceo"]:   # satu suara per adu yang sudah dijalankan hari ini
+            if _ck_pakai(k["kunci"], "pilih") >= _ck_pakai(k["kunci"], "adu"):
+                return jsonify({"skor": skor})
+            _ck_tambah(k["kunci"], "pilih")
         skor[a] = int(skor.get(a, 0)) + 1
         SET["cakra_skor"] = skor
         set_save()
@@ -18337,7 +18542,9 @@ def api_cakra_adu():
     prompt = str(d.get("prompt") or "").strip()[:3000]
     pilih = [a for a in dict.fromkeys(d.get("mesin") or []) if a in _CAKRA_ASLI and adu_siap(_CAKRA_ASLI[a])][:5]
     if not prompt or len(pilih) < (1 if d.get("satu") else 2):
+        _ck()
         return jsonify({"error": "Tulis soal dan pilih minimal 2 mesin yang siap"}), 400
+    ck = _ck("adu")
     from concurrent.futures import ThreadPoolExecutor
 
     def kerja(a):
@@ -18351,6 +18558,8 @@ def api_cakra_adu():
     for h in hasil:
         if h["ok"]:
             _cakra_catat("adu", prompt, h["teks"], None, h["mesin"], h["detik"] or 0)
+    if not any(h["ok"] for h in hasil):
+        _ck_balik(ck, "adu")
     return jsonify({"hasil": hasil, "skor": skor})
 
 

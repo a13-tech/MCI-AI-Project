@@ -149,6 +149,15 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .paket .harga{font-family:"MCI Serif",serif;font-size:32px}
 .paket ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:14.5px;line-height:1.5;flex:1}
 .paket .data{margin:0;padding:12px 14px;border-radius:10px;background:var(--hi);font-size:13.5px;line-height:1.5}
+.akunw{position:fixed;inset:0;z-index:20;background:rgba(4,10,24,.72);display:none;align-items:center;justify-content:center;padding:16px}
+.akunw.on{display:flex}.akun{width:100%;max-width:400px;background:var(--panel,#0F1F3B);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:24px}
+.akun h2{margin:0 0 4px;font-size:22px}.akun p{margin:0 0 14px;font-size:14px;color:var(--mute)}.akun label{display:flex;flex-direction:column;gap:6px;font-size:14px;margin:0 0 12px}
+.akun input[type=text],.akun input[type=password]{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+.akun .cb{flex-direction:row;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.45}.akun .cb input{margin-top:3px}
+.akun .tab{display:flex;gap:6px;margin-bottom:16px}.akun .tab button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.akun .tab button[aria-pressed=true]{background:var(--accent);color:#061229;border-color:var(--accent)}.akun .kirim{width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#061229;font:inherit;font-weight:700;cursor:pointer}
+.akun .galat{color:#FF8A7A;font-size:13.5px;min-height:1.2em;margin:8px 0 0}.akun a{color:var(--accent)}
+.kuotaku{font-size:12.5px;color:var(--sideMute);line-height:1.5}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:9;display:none}
 @media (max-width:800px){
   .side{max-width:none;min-height:auto;flex-basis:100%;border-right:0;border-bottom:1px solid var(--sideLine)}
@@ -174,7 +183,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px">Riwayat di perangkat ini</div>
       <ul class="riw" id="riw"></ul>
     </div>
-    <div class="kaki">Tahap uji: hanya akun CEO yang bisa membuka Cakra.<br><a href="/">Kembali ke MCI HQ</a></div>
+    <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/syarat">Syarat & privasi</a></div>
   </aside>
 
   <div class="utama">
@@ -338,7 +347,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 
     <!-- PAKET -->
     <section class="view hal" id="v-paket" aria-label="Paket dan kuota">
-      <div><h1>Paket dan kuota</h1><p class="lead">Pakai mesin AI MCI dengan masuk akun, atau bawa mesinmu sendiri. Ini rancangan untuk versi umum; selama tahap uji, kuota belum berlaku untuk akun CEO.</p></div>
+      <div><h1>Paket dan kuota</h1><p class="lead">Pakai mesin AI MCI dengan masuk akun, atau bawa mesinmu sendiri. Kuota gratis dihitung ulang setiap hari (WIB).</p></div>
       <div class="paket">
         <article><div><h2 style="margin:0 0 6px;font-size:19px">Gratis</h2><div class="harga">Rp0</div><div class="mute" style="font-size:13.5px">Wajib masuk akun</div></div>
           <ul><li>Chat riset dengan mesin MCI</li><li>Riset mendalam terbatas per hari</li><li>Buku Panduan Rakit terbatas per hari</li><li>Uji Adu Model terbatas per hari</li></ul>
@@ -346,15 +355,25 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
         <article><div><h2 style="margin:0 0 6px;font-size:19px">Bawa mesin sendiri</h2><div class="harga">Rp0</div><div class="mute" style="font-size:13.5px">Kunci API atau AI lokal milikmu</div></div>
           <ul><li>Adu Model tanpa batas dengan mesinmu</li><li>Kunci disimpan di perangkat atau terenkripsi di akun</li><li>AI lokal lewat browser atau terowongan</li><li>Tetap bisa memakai kuota Gratis</li></ul>
           <p class="data"><b>Data:</b> tidak dipakai MCI, kecuali kamu sendiri mengizinkannya.</p></article>
-        <article><div><h2 style="margin:0 0 6px;font-size:19px">Dapatkan kuota lebih</h2><div class="harga">Rp25.000</div><div class="mute" style="font-size:13.5px">per bulan</div>
+        <article><div><h2 style="margin:0 0 6px;font-size:19px">Dapatkan kuota lebih</h2><div class="harga">Rp25.000</div><div class="mute" style="font-size:13.5px">per bulan · segera hadir</div>
           <p style="margin:10px 0 0;font-size:14.5px;line-height:1.5">Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p></div>
           <ul><li>Riset mendalam jauh lebih banyak</li><li>Buku Panduan Rakit lebih banyak</li><li>Adu BPR untuk semua mesin</li><li>Antrean lebih cepat saat ramai</li></ul>
+          <button type="button" class="btn" disabled aria-disabled="true" style="opacity:.6;cursor:not-allowed">Segera hadir</button>
           <p class="data"><b>Data:</b> soal dan hasil dari mesin MCI dipakai MCI untuk riset, tanpa nama dan email.</p></article>
       </div>
     </section>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div class="akunw" id="akunW" role="dialog" aria-modal="true" aria-labelledby="akunJ"><form class="akun" id="akunF" autocomplete="on">
+  <h2 id="akunJ">Masuk ke MCI Cakra</h2><p>Gratis: 30 pertanyaan riset dan 10 Adu Model per hari.</p>
+  <div class="tab"><button type="button" data-tab="masuk" aria-pressed="true">Masuk</button><button type="button" data-tab="daftar" aria-pressed="false">Daftar</button></div>
+  <label>Nama pengguna<input type="text" name="nama" autocomplete="username" maxlength="20" required placeholder="huruf kecil, angka, titik, _"></label>
+  <label>Kata sandi<input type="password" name="sandi" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="minimal 8 karakter"></label>
+  <div id="akunDaftar" hidden><label class="cb"><input type="checkbox" name="umur13">Umur saya 13 tahun ke atas</label>
+  <label class="cb"><input type="checkbox" name="setuju">Saya setuju dengan <a href="/cakra/syarat" target="_blank" rel="noopener">syarat & kebijakan privasi</a>, termasuk soal dan jawaban dari mesin MCI dipakai untuk riset tanpa nama akun.</label></div>
+  <button type="submit" class="kirim" id="akunKirim">Masuk</button><p class="galat" id="akunGalat" role="alert"></p>
+</form></div>
 
 <script>
 "use strict";
@@ -367,8 +386,8 @@ async function api(path, opt = {}) {
   const o = { credentials: "same-origin", headers: { "X-MCI": "1" }, ...opt };
   if (opt.body && typeof opt.body !== "string") { o.body = JSON.stringify(opt.body); o.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, o);
-  if (r.status === 401) { location.href = "/login"; throw new Error("Perlu masuk lagi"); }
   let d = {}; try { d = await r.json(); } catch (e) {}
+  if (r.status === 401) { akunBuka(); throw new Error(d.error || "Masuk dulu untuk memakai MCI Cakra"); }
   if (!r.ok) throw new Error(d.error || ("Galat " + r.status));
   return d;
 }
@@ -538,7 +557,7 @@ $$("[data-mode]")[0].click();
 async function aduMuat() {
   if (ADU.dimuat) return; ADU.dimuat = true;
   try { const d = await api("/api/cakra/mesin"); ADU.mesin = d.mesin || []; ADU.skor = d.skor || {}; } catch (e) { $("#mesinL").innerHTML = `<span class="galat">${esc(e.message)}</span>`; }
-  try { const c = await api("/api/cakra/cek"); ADU.cek = c.items || []; } catch (e) {}
+  if (SAYA && SAYA.ceo) try { const c = await api("/api/cakra/cek"); ADU.cek = c.items || []; } catch (e) {}
   try { const s = await api("/api/cakra/soal"); $("#aduKat").innerHTML = `<option value="">Semua kategori</option>` + (s.kategori || []).map(k => `<option value="${esc(k.split(".")[0])}">${esc(k)}</option>`).join(""); } catch (e) {}
   renderMesin(); renderCek(); renderPeringkat();
 }
@@ -744,8 +763,33 @@ function rkTampil(p) {
   };
 }
 
+/* ---------- akun ---------- */
+let SAYA = null, AKUN_TAB = "masuk";
+function akunBuka() { $("#akunW").classList.add("on"); setTimeout(() => $("#akunF").nama.focus(), 50); }
+function akunTab(t) { AKUN_TAB = t; $$("#akunF [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === t)); $("#akunDaftar").hidden = t !== "daftar";
+  $("#akunJ").textContent = t === "daftar" ? "Daftar akun MCI Cakra" : "Masuk ke MCI Cakra"; $("#akunKirim").textContent = t === "daftar" ? "Daftar" : "Masuk";
+  $("#akunF").sandi.autocomplete = t === "daftar" ? "new-password" : "current-password"; $("#akunGalat").textContent = ""; }
+$$("#akunF [data-tab]").forEach(b => b.onclick = () => akunTab(b.dataset.tab));
+$("#akunF").onsubmit = async e => { e.preventDefault(); const f = $("#akunF"), btn = $("#akunKirim"); btn.disabled = true; $("#akunGalat").textContent = "";
+  try { await api("/api/cakra/" + AKUN_TAB, { method: "POST", body: { nama: f.nama.value, sandi: f.sandi.value, umur13: f.umur13.checked, setuju: f.setuju.checked } }); location.reload(); }
+  catch (er) { $("#akunGalat").textContent = er.message; } btn.disabled = false; };
+$("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { method: "POST" }); } catch (e) {} location.reload(); };
+function kuotaTampil(k) { $("#kuotaku").textContent = k ? `Kuota hari ini: tanya ${k.tanya.pakai}/${k.tanya.batas} · adu ${k.adu.pakai}/${k.adu.batas}` : ""; }
+async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", { credentials: "same-origin" })).json(); } catch (e) { SAYA = { masuk: false }; }
+  $("#akunNama").textContent = SAYA.nama || ""; kuotaTampil(SAYA.kuota);
+  if (!SAYA.masuk) { akunBuka(); return; }
+  $("#akunBox").hidden = false;
+  if (!SAYA.ceo) {   // umum: Rakit & Adu BPR segera hadir, tabel checklist khusus CEO
+    const n = $('.nav a[data-v="rakit"]'); if (n) n.remove();
+    const b = $('[data-mode="bpr"]'); if (b) b.remove();
+    const k = $("#aduKiri"); if (k) k.style.display = "none"; const bp = $("#btnPanel"); if (bp) bp.style.display = "none";
+    if (SAYA.anggota) $("#btnKeluar").hidden = true;
+  } }
+const _apiAsli = api;
+api = async (path, opt) => { const d = await _apiAsli(path, opt); if (/\/api\/cakra\/(tanya|adu)$/.test(path) && SAYA && !SAYA.ceo) sayaMuat(); return d; };
+
 /* ---------- mulai ---------- */
-renderRiw(); renderObrol(); buka();
+sayaMuat().then(() => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); });
 </script>
 </body>
 </html>
