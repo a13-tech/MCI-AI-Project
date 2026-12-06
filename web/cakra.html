@@ -176,6 +176,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
     <nav class="nav" aria-label="Halaman">
       <a href="#tanya" data-v="tanya">Tanya</a>
       <a href="#adu" data-v="adu">Adu Model</a>
+      <a href="#catur" data-v="catur">Adu Catur</a>
       <a href="#rakit" data-v="rakit">Rakit</a>
       <a href="#paket" data-v="paket">Paket dan kuota</a>
     </nav>
@@ -331,6 +332,20 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
     </section>
 
     <!-- RAKIT -->
+    <section class="view hal" id="v-catur" aria-label="Adu Catur">
+      <div><h1>Adu Catur</h1><p class="lead">Dua AI main catur, kamu tonton langkah demi langkah. Wasit MCI memastikan setiap langkah sah.</p></div>
+      <div class="kotak" style="padding:16px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end">
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">♔ Putih<select id="ctkPutih" style="min-height:42px;border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"></select></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:14px">♚ Hitam<select id="ctkHitam" style="min-height:42px;border-radius:10px;padding:0 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line)"></select></label>
+        <button type="button" class="btn utama-b" id="ctkMulai">Mulai partai</button>
+        <p class="mute" id="ctkInfo" style="margin:0;flex-basis:100%;font-size:14px"></p>
+      </div>
+      <div id="ctkGrid" style="display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:18px;align-items:start">
+        <div class="kotak" style="padding:16px"><div id="ctkJudul" style="margin-bottom:10px"></div><div id="ctkPapan"></div></div>
+        <div style="display:flex;flex-direction:column;gap:14px"><div class="kotak" style="padding:16px" id="ctkElo"></div><div class="kotak" style="padding:16px"><h2 style="font-size:18px;margin:0 0 8px">Partai</h2><div id="ctkRiw"></div></div></div>
+      </div>
+      <style>@media (max-width:900px){#ctkGrid{grid-template-columns:1fr!important}}#ctkElo:empty{display:none}</style>
+    </section>
     <section class="view hal" id="v-rakit" aria-label="Rakit">
       <div class="rakitkiri">
         <div><h1>Rakit dengan Cakra</h1><p class="lead">Ceritakan proyekmu. 7.5 Cipher menyusun Buku Panduan Rakit, lalu mesin pemeriksa MCI mengecek kabel dan kodenya sebelum sampai ke kamu.</p></div>
@@ -429,7 +444,7 @@ pasangTema(ambil("cakra_tema", null) || (matchMedia("(prefers-color-scheme: ligh
 $("#btnTema").onclick = () => pasangTema(document.documentElement.dataset.tema === "gelap" ? "terang" : "gelap");
 
 /* ---------- navigasi ---------- */
-const VIEWS = ["tanya", "sumber", "adu", "rakit", "paket"];
+const VIEWS = ["tanya", "sumber", "adu", "catur", "rakit", "paket"];
 function buka() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tanya";
   $$(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + v));
@@ -437,7 +452,8 @@ function buka() {
   if (v === "sumber") renderSumberHal();
   if (v === "adu") aduMuat();
   if (v === "rakit") rkMuat();
-  document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
+  if (v === "catur") ctkMuat();
+  document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
 }
 addEventListener("hashchange", buka);
 
@@ -579,15 +595,15 @@ function renderMesin() {
   $("#mesinInfo").textContent = bpr ? "" : (MILIK.length ? "" : "Tambahkan kunci API atau AI lokal milikmu untuk ikut diadu.");
 }
 $("#mesinL").onclick = e => { const b = e.target.closest("[data-buang]"); if (!b) return; e.preventDefault(); MILIK.splice(+b.dataset.buang, 1); simpan("cakra_mesin", MILIK); renderMesin(); };
-async function panggilMilik(m, prompt) {
+async function panggilMilik(m, prompt, sistem = SIS_ADU) {
   const t0 = performance.now();
   if (m.jenis === "lokal") {
-    const r = await fetch(m.base.replace(/\/$/, "") + "/api/chat", { method: "POST", body: JSON.stringify({ model: m.model, stream: false, messages: [{ role: "system", content: SIS_ADU }, { role: "user", content: prompt }] }) });
+    const r = await fetch(m.base.replace(/\/$/, "") + "/api/chat", { method: "POST", body: JSON.stringify({ model: m.model, stream: false, messages: [{ role: "system", content: sistem }, { role: "user", content: prompt }] }) });
     if (!r.ok) throw new Error("AI lokal menjawab " + r.status);
     const j = await r.json(); return { teks: (j.message && j.message.content) || "", detik: ((performance.now() - t0) / 1000).toFixed(1) };
   }
   const r = await fetch(m.base.replace(/\/$/, "") + "/chat/completions", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + m.kunci },
-    body: JSON.stringify({ model: m.model, max_tokens: 1500, messages: [{ role: "system", content: SIS_ADU }, { role: "user", content: prompt }] }) });
+    body: JSON.stringify({ model: m.model, max_tokens: 1500, messages: [{ role: "system", content: sistem }, { role: "user", content: prompt }] }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j.error && (j.error.message || j.error)) || ("Penyedia menjawab " + r.status));
   return { teks: (((j.choices || [])[0] || {}).message || {}).content || "", detik: ((performance.now() - t0) / 1000).toFixed(1) };
@@ -798,6 +814,85 @@ async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", {
 const _apiAsli = api;
 api = async (path, opt) => { const d = await _apiAsli(path, opt); if (/\/api\/cakra\/(tanya|adu)$/.test(path) && SAYA && !SAYA.ceo) sayaMuat(); return d; };
 
+/* ---------- adu catur ---------- */
+const CTK = { srv: null, lok: ambil("cakra_catur", []), id: null, timer: null, putar: null, jalan: false, henti: false };
+function ctkMesinOpsi() {
+  const srv = (CTK.srv ? CTK.srv.mesin : []).map(m => `<option value="s:${esc(m.id)}" ${m.siap ? "" : "disabled"}>${esc(m.nama)} (MCI${m.siap ? "" : ", tidak siap"})</option>`).join("");
+  const mil = MILIK.map((m, i) => `<option value="m:${i}">${esc(m.nama)} (${m.jenis === "lokal" ? "laptop kamu" : "kunci kamu"})</option>`).join("");
+  return srv + mil;
+}
+async function ctkMuat() {
+  if (SAYA && (SAYA.ceo || SAYA.anggota)) { try { CTK.srv = await api("/api/catur"); } catch (e) { CTK.srv = null; } }
+  const o = ctkMesinOpsi();
+  $("#ctkPutih").innerHTML = o || `<option value="">Belum ada mesin</option>`; $("#ctkHitam").innerHTML = o || `<option value="">Belum ada mesin</option>`;
+  const ops = [...$("#ctkPutih").options].filter(x => !x.disabled && x.value); if (ops[1]) $("#ctkHitam").value = ops[1].value;
+  $("#ctkInfo").textContent = CTK.srv ? (CTK.srv.sisa == null ? "" : `Sisa partai mesin MCI hari ini: ${CTK.srv.sisa}.`)
+    : (MILIK.length ? "Main catur memakai AI milikmu. Tambah kunci API atau AI lokal di halaman Adu Model." : "Adu Catur untuk umum memakai AI milikmu sendiri. Tambahkan dulu kunci API atau AI lokal di halaman Adu Model.");
+  $("#ctkElo").innerHTML = CTK.srv ? `<h2 style="font-size:18px;margin:0 0 8px">Peringkat Elo mesin MCI</h2><ol style="margin:0;padding-left:20px;line-height:1.8">${CTK.srv.elo.map(x => `<li><b>${esc(x.nama)}</b> ${x.elo} <span class="mute">(${x.menang}M ${x.seri}S ${x.kalah}K)</span></li>`).join("")}</ol>` : "";
+  ctkDaftar();
+  if (!CTK.putar) { const p = CTK.srv && CTK.srv.partai[0]; if (p) ctkBukaSrv(p.id); else if (CTK.lok[0]) ctkBukaLok(0); else CTK.putar = MCICatur.pemutar($("#ctkPapan"), []); }
+}
+function ctkDaftar() {
+  const s = (CTK.srv ? CTK.srv.partai : []).map(p => `<button type="button" class="btn kecil" data-ctks="${p.id}" style="width:100%;justify-content:space-between;margin-bottom:6px"><span>${esc(p.putih_nama)} vs ${esc(p.hitam_nama)}</span><span class="mute">${p.status === "jalan" ? "main…" : p.status === "selesai" ? esc(p.hasil) : esc(p.status)}</span></button>`).join("");
+  const l = CTK.lok.map((g, i) => `<button type="button" class="btn kecil" data-ctkl="${i}" style="width:100%;justify-content:space-between;margin-bottom:6px"><span>${esc(g.putih)} vs ${esc(g.hitam)}</span><span class="mute">${esc(g.hasil || "berhenti")} · perangkat ini</span></button>`).join("");
+  $("#ctkRiw").innerHTML = s + l || `<p class="mute">Belum ada partai.</p>`;
+  $$("[data-ctks]").forEach(b => b.onclick = () => ctkBukaSrv(+b.dataset.ctks)); $$("[data-ctkl]").forEach(b => b.onclick = () => ctkBukaLok(+b.dataset.ctkl));
+}
+function ctkPasang(key, langkah) {
+  if (CTK.putar && CTK.putar.key === key) CTK.putar.perbarui(langkah);
+  else { if (CTK.putar && CTK.putar.berhenti) CTK.putar.berhenti(); CTK.putar = MCICatur.pemutar($("#ctkPapan"), langkah); CTK.putar.key = key; }
+}
+async function ctkBukaSrv(id) {
+  CTK.id = id; clearTimeout(CTK.timer);
+  let d; try { d = (await api("/api/catur/" + id)).partai; } catch (e) { $("#ctkJudul").textContent = e.message; return; }
+  $("#ctkJudul").innerHTML = `<b>♔ ${esc(d.putih_nama)}</b> <span class="mute">vs</span> <b>♚ ${esc(d.hitam_nama)}</b><div class="mute" style="font-size:14px">${esc(d.status === "jalan" ? "Sedang main…" : d.status === "selesai" ? `Hasil ${d.hasil} (${d.alasan})` : `Berhenti: ${d.alasan || d.status}`)}</div>`;
+  ctkPasang("s" + id, d.langkah);
+  if (d.status === "jalan") CTK.timer = setTimeout(() => { if (CTK.id === id && location.hash === "#catur") ctkBukaSrv(id); }, 2000);
+}
+function ctkBukaLok(i) {
+  const g = CTK.lok[i]; if (!g) return; CTK.id = null; clearTimeout(CTK.timer);
+  $("#ctkJudul").innerHTML = `<b>♔ ${esc(g.putih)}</b> <span class="mute">vs</span> <b>♚ ${esc(g.hitam)}</b><div class="mute" style="font-size:14px">${esc(g.hasil ? `Hasil ${g.hasil} (${g.alasan})` : "Partai dihentikan")} · AI milikmu, tidak masuk peringkat</div>`;
+  ctkPasang("l" + i + g.t, g.langkah);
+}
+async function ctkWasit(langkah, teks) {
+  const r = await fetch("/api/catur/aturan", { method: "POST", credentials: "same-origin", headers: { "X-MCI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ langkah, teks }) });
+  const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Wasit catur gagal"); return d;
+}
+async function ctkLokal(mp, mh) {
+  const g = { t: Date.now(), putih: mp.nama, hitam: mh.nama, langkah: [], hasil: null, alasan: "" };
+  CTK.jalan = true; CTK.henti = false; $("#ctkMulai").textContent = "Hentikan"; CTK.id = null; clearTimeout(CTK.timer);
+  $("#ctkJudul").innerHTML = `<b>♔ ${esc(g.putih)}</b> <span class="mute">vs</span> <b>♚ ${esc(g.hitam)}</b><div class="mute" style="font-size:14px" id="ctkStatus">Mulai…</div>`;
+  ctkPasang("baru" + g.t, []);
+  try {
+    let d = await ctkWasit([]);
+    while (!d.hasil && !CTK.henti) {
+      const m = d.giliran === "w" ? mp : mh, uci = g.langkah.map(x => x.uci); let w = null;
+      $("#ctkStatus").textContent = `Giliran ${d.giliran === "w" ? "putih" : "hitam"} (${m.nama}) berpikir…`;
+      for (let coba = 0; coba < 3 && !w; coba++) {
+        try { const r = await panggilMilik(m, d.prompt + (coba ? "\nJawaban sebelumnya tidak sah. Pilih persis salah satu dari daftar." : ""), d.sistem); const x = await ctkWasit(uci, r.teks); if (x.baru) w = x; }
+        catch (e) { $("#ctkStatus").textContent = `${m.nama} gagal menjawab: ${e.message}`; await new Promise(z => setTimeout(z, 1500)); }
+      }
+      let acak = false; if (!w) { w = await ctkWasit(uci, d.acak); acak = true; }
+      g.langkah = w.langkah.map((x, i) => Object.assign(x, { acak: i < g.langkah.length ? g.langkah[i].acak : acak }));
+      ctkPasang("baru" + g.t, g.langkah); d = w;
+    }
+    g.hasil = d.hasil; g.alasan = d.alasan || (CTK.henti ? "dihentikan" : "");
+    $("#ctkStatus").textContent = d.hasil ? `Hasil ${d.hasil} (${d.alasan})` : "Partai dihentikan.";
+  } catch (e) { $("#ctkStatus").textContent = e.message; }
+  CTK.lok.unshift(g); CTK.lok = CTK.lok.slice(0, 10); simpan("cakra_catur", CTK.lok); ctkDaftar();
+  CTK.jalan = false; $("#ctkMulai").textContent = "Mulai partai";
+}
+$("#ctkMulai").onclick = async () => {
+  if (CTK.jalan) { CTK.henti = true; $("#ctkMulai").textContent = "Menghentikan…"; return; }
+  const a = $("#ctkPutih").value, b = $("#ctkHitam").value;
+  if (!a || !b) return toast("Tambahkan mesin dulu di halaman Adu Model.");
+  if (a === b) return toast("Pilih dua mesin yang berbeda.");
+  if (a[0] !== b[0]) return toast("Mesin MCI hanya bisa melawan mesin MCI, dan AI milikmu melawan AI milikmu.");
+  if (a[0] === "m") return ctkLokal(MILIK[+a.slice(2)], MILIK[+b.slice(2)]);
+  try { const d = await api("/api/catur", { method: "POST", body: { putih: a.slice(2), hitam: b.slice(2) } }); CTK.putar = null; await ctkMuat(); ctkBukaSrv(d.id); }
+  catch (e) { toast(e.message); }
+};
+
 /* ---------- lapor bug ---------- */
 let BUG_DARI_AKUN = false;
 $$("[data-lapor]").forEach(b => b.onclick = () => { BUG_DARI_AKUN = $("#akunW").classList.contains("on"); $("#akunW").classList.remove("on"); $("#bugGalat").textContent = ""; $("#bugW").classList.add("on"); setTimeout(() => $("#bugF").judul.focus(), 50); });
@@ -813,5 +908,6 @@ $("#bugF").onsubmit = async e => { e.preventDefault(); const f = $("#bugF"), b =
 /* ---------- mulai ---------- */
 sayaMuat().then(() => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); });
 </script>
+<script src="/aset/catur.js?v=4"></script>
 </body>
 </html>

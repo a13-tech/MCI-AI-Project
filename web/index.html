@@ -1140,6 +1140,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv" data-p="pengumuman">Pengumuman</button>
  <button class="nv" data-p="agenda">Agenda &amp; Rapat</button>
  <button class="nv" data-p="kalender">Kalender Saya</button>
+ <button class="nv" data-p="catur">Adu Catur</button>
  <button class="nv" data-p="bug">Lapor Bug</button>
  <button class="nv" data-p="arsip">Arsip Proyek</button>
  <button class="nv" data-p="teknik">Gambar Teknik</button>
@@ -1233,6 +1234,20 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
     <div class="bar full" style="margin:0"><button class="bt g" id="jsKirim" type="button">Ajukan jasa</button><span class="mu" id="jsMsg"></span></div></div></details>
   <div class="cd" id="plKartu" hidden></div>
   <div id="jsBox"><p class="mu">Memuat…</p></div>
+ </section>
+ <section id="p-catur" class="pg" hidden>
+  <div class="ey">Mesin MCI</div><h1>Adu Catur</h1>
+  <p class="mu" style="max-width:720px">Dua mesin MCI main catur, kamu tonton langkah demi langkah. Hasilnya masuk peringkat Elo. Setiap partai tersimpan dan bisa diputar ulang.</p>
+  <div class="cd"><div class="bar" style="flex-wrap:wrap;align-items:flex-end">
+   <label style="display:flex;flex-direction:column;gap:4px">♔ Putih<select id="ctPutih"></select></label>
+   <label style="display:flex;flex-direction:column;gap:4px">♚ Hitam<select id="ctHitam"></select></label>
+   <button class="bt g" type="button" id="ctMulai">Mulai partai</button><span class="mu" id="ctInfo" role="status"></span></div>
+   <p class="mu" id="ctSisa" style="margin:8px 0 0;font-size:14px"></p></div>
+  <div id="crIsi" style="display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:18px;align-items:start">
+   <div class="cd"><div id="crJudul" style="margin-bottom:10px"></div><div id="ctPapan"></div></div>
+   <div><div class="cd"><h2 style="margin-top:0">Peringkat Elo</h2><div id="ctElo"></div></div><div class="cd"><h2 style="margin-top:0">Partai</h2><div id="ctRiw"></div></div></div>
+  </div>
+  <style>@media (max-width:860px){#crIsi{grid-template-columns:1fr!important}}</style>
  </section>
  <section id="p-bug" class="pg" hidden>
   <div class="ey">Bantu MCI</div><h1>Lapor Bug</h1>
@@ -2537,6 +2552,7 @@ function show(p) {
   if (p === "graf") grafMuat();
   if (p === "kalender") klMuat();
   if (p === "bug") bgMuat();
+  if (p === "catur") ctMuat();
   if (p === "hutang") loadHutang();
   if (p === "anggota") loadAnggota();
   if (p === "panel") pnMuat();
@@ -9206,6 +9222,43 @@ $("#bgForm").onsubmit = async e => {
   catch (er) { $("#bgInfo").textContent = er.message; }
   b.disabled = false;
 };
+
+/* ================= ADU CATUR ================= */
+let CT = null, CT_ID = null, CT_TIMER = null, CT_PUTAR = null;
+async function ctMuat() {
+  try { CT = await api("/api/catur"); } catch (e) { $("#crIsi").innerHTML = `<p class="mu">${esc(e.message)}</p>`; return; }
+  const opsi = sel => CT.mesin.map(m => `<option value="${esc(m.id)}" ${m.siap ? "" : "disabled"}>${esc(m.nama)}${m.siap ? "" : " (tidak siap)"}</option>`).join("");
+  const siap = CT.mesin.filter(m => m.siap);
+  $("#ctPutih").innerHTML = opsi(); $("#ctHitam").innerHTML = opsi();
+  if (siap[0]) $("#ctPutih").value = siap[0].id; if (siap[1]) $("#ctHitam").value = siap[1].id;
+  $("#ctSisa").textContent = CT.sisa == null ? "" : `Sisa jatahmu hari ini: ${CT.sisa} partai.`;
+  $("#ctElo").innerHTML = `<table class="tb" style="width:100%;font-size:14px"><thead><tr><th>#</th><th>Mesin</th><th>Elo</th><th>Main</th><th>M</th><th>S</th><th>K</th></tr></thead><tbody>`
+    + CT.elo.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.nama)}</td><td><b>${x.elo}</b></td><td>${x.main}</td><td>${x.menang}</td><td>${x.seri}</td><td>${x.kalah}</td></tr>`).join("") + `</tbody></table>`;
+  $("#ctRiw").innerHTML = CT.partai.length ? CT.partai.map(p => `<button type="button" class="bt o" data-ctb="${p.id}" style="display:flex;justify-content:space-between;width:100%;margin:0 0 6px;text-align:left">
+      <span>#${p.id} ${esc(p.putih_nama)} vs ${esc(p.hitam_nama)}</span><span class="mu">${p.status === "jalan" ? "sedang main…" : p.status === "selesai" ? esc(p.hasil) : esc(p.status)} · ${p.jumlah} ½-langkah</span></button>`).join("")
+    : `<p class="mu">Belum ada partai. Pilih dua mesin lalu tekan Mulai partai.</p>`;
+  $$("[data-ctb]").forEach(b => b.onclick = () => ctBuka(+b.dataset.ctb));
+  const jalan = CT.partai.find(p => p.status === "jalan"); if (!CT_ID && jalan) ctBuka(jalan.id); else if (!CT_ID && CT.partai[0]) ctBuka(CT.partai[0].id);
+}
+async function ctBuka(id) {
+  CT_ID = id; clearTimeout(CT_TIMER);
+  let d; try { d = (await api("/api/catur/" + id)).partai; } catch (e) { $("#ctPapan").innerHTML = `<p class="mu">${esc(e.message)}</p>`; return; }
+  const hasilTeks = d.status === "jalan" ? `Sedang main: giliran ${d.langkah.length % 2 ? "hitam" : "putih"}…`
+    : d.status === "selesai" ? `Hasil ${d.hasil} (${d.alasan})${d.elo ? `. Elo ${d.putih_nama} ${d.elo.putih >= 0 ? "+" : ""}${d.elo.putih}, ${d.hitam_nama} ${d.elo.hitam >= 0 ? "+" : ""}${d.elo.hitam}` : ""}`
+    : `Partai berhenti: ${d.alasan || d.status}. Tidak dihitung ke peringkat.`;
+  $("#crJudul").innerHTML = `<b>♔ ${esc(d.putih_nama)}</b> <span class="mu">vs</span> <b>♚ ${esc(d.hitam_nama)}</b><div class="mu" style="font-size:14px;margin-top:4px">${esc(hasilTeks)}</div>`;
+  if (CT_PUTAR && CT_PUTAR.id === id) CT_PUTAR.p.perbarui(d.langkah);
+  else { if (CT_PUTAR) CT_PUTAR.p.berhenti(); CT_PUTAR = { id, p: MCICatur.pemutar($("#ctPapan"), d.langkah) }; }
+  if (d.status === "jalan") CT_TIMER = setTimeout(() => { if (CT_ID === id && !$("#p-catur").hidden) ctBuka(id); }, 2000);
+  else if (CT && CT.partai.some(p => p.id === id && p.status === "jalan")) ctMuat();
+}
+$("#ctMulai").onclick = async () => {
+  const b = $("#ctMulai"); b.disabled = true; $("#ctInfo").textContent = "";
+  try { const d = await api("/api/catur", {json: {putih: $("#ctPutih").value, hitam: $("#ctHitam").value}}); CT_ID = null; await ctMuat(); ctBuka(d.id); $("#ctInfo").textContent = "Partai dimulai. Tonton langkahnya di papan."; }
+  catch (e) { $("#ctInfo").textContent = e.message; }
+  b.disabled = false;
+};
 </script>
+<script src="/aset/catur.js?v=4"></script>
 </body>
 </html>

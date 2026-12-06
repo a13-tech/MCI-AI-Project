@@ -13,6 +13,7 @@ Studio Gambar: Cloudflare Workers AI (FLUX schnell + img2img), gratis 10.000 neu
 import studio3d
 import panduan as rakit
 import gambar_teknik as gt
+import catur as ct
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -566,6 +567,10 @@ def db_init():
             sql(c, "ALTER TABLE surat ADD COLUMN data TEXT")
     except Exception:
         pass   # sudah ada
+    try:
+        _catur_tabel()   # Adu Catur
+    except Exception as e:
+        log.warning("tabel catur gagal: %s", e)
     try:
         _bug_tabel()   # Lapor bug
     except Exception as e:
@@ -3335,9 +3340,9 @@ ASET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "aset
 @app.route("/aset/<path:f>")
 def aset(f):
     """Logo, ikon, dan font MCI Serif (publik, dipakai juga di halaman login). Cache 7 hari; font 1 tahun."""
-    if not re.fullmatch(r"[a-z0-9-]+\.(webp|png|ico|mp4|woff|txt)", f):
+    if not re.fullmatch(r"[a-z0-9-]+\.(webp|png|ico|mp4|woff|txt|js)", f):   # js: qr.js (QR TTE) dan catur.js
         abort(404)
-    tipe = {"woff": "font/woff", "txt": "text/plain"}.get(f.rsplit(".", 1)[1])
+    tipe = {"woff": "font/woff", "txt": "text/plain", "js": "text/javascript"}.get(f.rsplit(".", 1)[1])
     r = send_from_directory(ASET_DIR, f, mimetype=tipe) if tipe else send_from_directory(ASET_DIR, f)
     r.headers["Cache-Control"] = "public, max-age=31536000, immutable" if f.endswith(".woff") else "public, max-age=604800"
     return r
@@ -18611,6 +18616,222 @@ def kal_pengingat_loop():
 
 
 threading.Thread(target=kal_pengingat_loop, daemon=True, name="pengingat-kalender").start()
+
+
+# ---------- ADU CATUR: mesin MCI main catur melawan mesin MCI lain, ditonton langsung + peringkat Elo (CEO 6 Des 2026) ----------
+# Siapa: CEO tanpa batas, anggota MCI 3 partai/hari. Pengguna umum Cakra hanya boleh dengan AI miliknya sendiri
+# (dijalankan di browser; server cuma jadi wasit lewat /api/catur/aturan, tanpa memanggil AI).
+CATUR_ANGGOTA_HARI = 3
+CATUR_JALAN_MAKS = 2          # partai mesin MCI yang boleh berjalan bersamaan (menjaga jatah gratis)
+CATUR_BATAS = 160             # setengah langkah (= 80 langkah penuh), lewat dari ini seri
+CATUR_ELO_AWAL, CATUR_K = 1200, 32
+CATUR_SISTEM = ("Kamu pemain catur kuat. Pilih SATU langkah terbaik dari daftar langkah sah yang diberikan. "
+                "Jawab hanya langkahnya dalam format UCI (contoh: e2e4, g1f3, e7e8q), tanpa penjelasan.")
+_CATUR_KUNCI = threading.Lock()
+_CATUR_ATURAN_IP = {}
+
+
+def _catur_tabel():
+    pk = "SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    with db() as c:
+        sql(c, f"CREATE TABLE IF NOT EXISTS catur (id {pk}, dibuat TEXT, oleh TEXT, putih TEXT NOT NULL, hitam TEXT NOT NULL, status TEXT NOT NULL, "
+               "hasil TEXT, alasan TEXT, langkah TEXT, elo TEXT, selesai TEXT)")
+        sql(c, "UPDATE catur SET status='terputus', alasan='server dimulai ulang saat partai berjalan', selesai=? WHERE status='jalan'", (_now(),))
+
+
+def _catur_akses():
+    r = role()
+    if r and is_admin(r):
+        return {"ceo": True, "kunci": "ceo"}
+    if r and r != "viewer" and mid_of(r) is not None:
+        return {"ceo": False, "kunci": f"m:{mid_of(r)}"}
+    if r or _ck_akun_sesi():
+        abort(make_response(jsonify({"error": "Adu Catur dengan mesin MCI khusus anggota MCI. Kamu tetap bisa main catur memakai AI milikmu sendiri."}), 403))
+    abort(401)
+
+
+def _catur_mesin():
+    return [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN]
+
+
+def _catur_elo():
+    e = SET.get("catur_elo") or {}
+    out = []
+    for a, _, n in CAKRA_MESIN:
+        x = e.get(a) or {}
+        out.append({"id": a, "nama": n, "elo": round(x.get("elo", CATUR_ELO_AWAL)), "main": x.get("main", 0), "menang": x.get("menang", 0),
+                    "seri": x.get("seri", 0), "kalah": x.get("kalah", 0)})
+    return sorted(out, key=lambda x: (-x["elo"], -x["main"]))
+
+
+def _catur_elo_catat(putih, hitam, hasil):
+    e = dict(SET.get("catur_elo") or {})
+    a, b = dict(e.get(putih) or {}), dict(e.get(hitam) or {})
+    ra, rb = a.get("elo", CATUR_ELO_AWAL), b.get("elo", CATUR_ELO_AWAL)
+    sa = {"1-0": 1.0, "0-1": 0.0}.get(hasil, 0.5)
+    ea = 1 / (1 + 10 ** ((rb - ra) / 400))
+    da = CATUR_K * (sa - ea)
+    a["elo"], b["elo"] = ra + da, rb - da
+    for x, skor in ((a, sa), (b, 1 - sa)):
+        x["main"] = x.get("main", 0) + 1
+        kunci = "menang" if skor == 1 else "kalah" if skor == 0 else "seri"
+        x[kunci] = x.get(kunci, 0) + 1
+    e[putih], e[hitam] = a, b
+    SET["catur_elo"] = e
+    set_save()
+    return {"putih": round(da), "hitam": round(-da)}
+
+
+def _catur_out(x, ringkas=False):
+    nama = _CAKRA_NAMA
+    d = {"id": int(x[0]), "dibuat": x[1], "putih": x[3], "hitam": x[4], "putih_nama": nama.get(x[3], x[3]), "hitam_nama": nama.get(x[4], x[4]),
+         "status": x[5], "hasil": x[6], "alasan": x[7], "elo": json.loads(x[9]) if x[9] else None, "selesai": x[10]}
+    L = json.loads(x[8] or "[]")
+    d["jumlah"] = len(L)
+    if not ringkas:
+        d["langkah"] = L
+        d["awal"] = ct.AWAL
+    return d
+
+
+_CATUR_KOLOM = "id,dibuat,oleh,putih,hitam,status,hasil,alasan,langkah,elo,selesai"
+
+
+def _catur_simpan(gid, **kv):
+    kol = ", ".join(f"{k}=?" for k in kv)
+    with db() as c:
+        sql(c, f"UPDATE catur SET {kol} WHERE id=?", tuple(json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v for v in kv.values()) + (gid,))
+
+
+def _catur_prompt(pos, riwayat, semua):
+    warna = "Putih" if pos.giliran == "w" else "Hitam"
+    san = " ".join((f"{i // 2 + 1}. " if i % 2 == 0 else "") + x["san"] for i, x in enumerate(riwayat[-30:]))
+    return (f"Kamu bermain sebagai {warna}.\nFEN: {pos.fen()}\nPapan (huruf besar = putih, kecil = hitam):\n{ct.papan_teks(pos)}\n"
+            f"Langkah terakhir: {san or '(belum ada, ini langkah pertama)'}\n"
+            f"Langkah sah ({len(semua)}): {' '.join(ct.Posisi.uci(x) for x in semua)}\n"
+            "Jawab hanya satu langkah UCI dari daftar di atas.")
+
+
+def _catur_jalan(gid, putih, hitam):
+    P = ct.Partai(batas_langkah=CATUR_BATAS)
+    gagal = {"w": 0, "b": 0}
+    try:
+        while True:
+            hasil, alasan = P.hasil()
+            if hasil:
+                break
+            sisi = P.pos.giliran
+            alias = putih if sisi == "w" else hitam
+            semua = P.pos.sah()
+            lk, acak, t0, galat = None, False, time.time(), ""
+            for coba in range(3):
+                r = adu_satu(_CAKRA_ASLI[alias], _catur_prompt(P.pos, P.langkah, semua) + ("" if not coba else "\nJawaban sebelumnya tidak sah. Pilih persis salah satu dari daftar."),
+                             CATUR_SISTEM)
+                if not r["ok"]:
+                    galat = r["teks"]
+                    time.sleep(2 + coba * 3)
+                    continue
+                lk = ct.baca_langkah(r["teks"], P.pos, semua)
+                if lk:
+                    break
+            if not lk:
+                if galat:
+                    gagal[sisi] += 1
+                if gagal[sisi] >= 3:
+                    hasil, alasan = None, f"{_CAKRA_NAMA.get(alias, alias)} berhenti menjawab ({_cakra_galat(galat)})"
+                    break
+                lk, acak = ct.acak(P.pos), True
+            else:
+                gagal[sisi] = 0
+            P.main(lk)
+            P.langkah[-1].update({"acak": acak, "detik": round(time.time() - t0, 1)})
+            _catur_simpan(gid, langkah=P.langkah)
+            time.sleep(0.4)
+        if hasil:
+            elo = _catur_elo_catat(putih, hitam, hasil)
+            _catur_simpan(gid, status="selesai", hasil=hasil, alasan=alasan, langkah=P.langkah, elo=elo, selesai=_now())
+        else:
+            _catur_simpan(gid, status="gagal", alasan=alasan, langkah=P.langkah, selesai=_now())
+    except Exception as e:
+        log.exception("Adu Catur %s gagal", gid)
+        _catur_simpan(gid, status="gagal", alasan="kesalahan server: " + str(e)[:120], langkah=P.langkah, selesai=_now())
+
+
+@app.route("/api/catur", methods=["GET", "POST"])
+def api_catur():
+    k = _catur_akses()
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        putih, hitam = str(d.get("putih") or ""), str(d.get("hitam") or "")
+        if putih not in _CAKRA_ASLI or hitam not in _CAKRA_ASLI:
+            return jsonify({"error": "Pilih mesin putih dan hitam"}), 400
+        if putih == hitam:
+            return jsonify({"error": "Pilih dua mesin yang berbeda"}), 400
+        if not adu_siap(_CAKRA_ASLI[putih]) or not adu_siap(_CAKRA_ASLI[hitam]):
+            return jsonify({"error": "Salah satu mesin belum siap"}), 400
+        with _CATUR_KUNCI:
+            with db() as c:
+                jalan = int(sql(c, "SELECT COUNT(*) FROM catur WHERE status='jalan'").fetchone()[0])
+                hari = int(sql(c, "SELECT COUNT(*) FROM catur WHERE oleh=? AND dibuat LIKE ?", (k["kunci"], today() + "%")).fetchone()[0])
+                if jalan >= CATUR_JALAN_MAKS:
+                    return jsonify({"error": f"Sudah ada {jalan} partai berjalan. Tunggu salah satu selesai."}), 429
+                if not k["ceo"] and hari >= CATUR_ANGGOTA_HARI:
+                    return jsonify({"error": f"Jatah Adu Catur hari ini habis ({CATUR_ANGGOTA_HARI} partai). Coba lagi besok."}), 429
+                sql(c, "INSERT INTO catur (dibuat,oleh,putih,hitam,status,langkah) VALUES (?,?,?,?,'jalan','[]')", (_now(), k["kunci"], putih, hitam))
+                gid = int(sql(c, "SELECT MAX(id) FROM catur WHERE oleh=?", (k["kunci"],)).fetchone()[0])
+        threading.Thread(target=_catur_jalan, args=(gid, putih, hitam), daemon=True, name=f"catur-{gid}").start()
+        return jsonify({"id": gid})
+    with db() as c:
+        rows = sql(c, f"SELECT {_CATUR_KOLOM} FROM catur ORDER BY id DESC LIMIT 40").fetchall()
+        hari = int(sql(c, "SELECT COUNT(*) FROM catur WHERE oleh=? AND dibuat LIKE ?", (k["kunci"], today() + "%")).fetchone()[0])
+    return jsonify({"mesin": _catur_mesin(), "elo": _catur_elo(), "partai": [_catur_out(x, True) for x in rows],
+                    "sisa": None if k["ceo"] else max(0, CATUR_ANGGOTA_HARI - hari), "batas": CATUR_BATAS})
+
+
+@app.route("/api/catur/<int:gid>")
+def api_catur_satu(gid):
+    _catur_akses()
+    with db() as c:
+        x = sql(c, f"SELECT {_CATUR_KOLOM} FROM catur WHERE id=?", (gid,)).fetchone()
+    if not x:
+        return jsonify({"error": "Partai tidak ditemukan"}), 404
+    return jsonify({"partai": _catur_out(x)})
+
+
+@app.route("/api/catur/aturan", methods=["POST"])
+def api_catur_aturan():
+    """Wasit catur tanpa AI, untuk partai dengan AI milik pengguna sendiri (di browser): periksa langkah, beri langkah sah & hasil."""
+    ip, now = client_ip(), time.time()
+    L = [t for t in _CATUR_ATURAN_IP.get(ip, []) if now - t < 3600]
+    if len(L) >= 1500:
+        return jsonify({"error": "Terlalu banyak permintaan, coba lagi nanti"}), 429
+    L.append(now)
+    _CATUR_ATURAN_IP[ip] = L
+    if len(_CATUR_ATURAN_IP) > 5000:
+        _CATUR_ATURAN_IP.clear()
+    d = request.get_json(silent=True) or {}
+    riwayat = [str(u)[:5] for u in (d.get("langkah") if isinstance(d.get("langkah"), list) else [])][:CATUR_BATAS]
+    P = ct.Partai(batas_langkah=CATUR_BATAS)
+    try:
+        for u in riwayat:
+            lk = ct.baca_langkah(u, P.pos)
+            if not lk or ct.Posisi.uci(lk) != u.lower():
+                raise ValueError(u)
+            P.main(lk)
+    except ValueError as e:
+        return jsonify({"error": f"Riwayat langkah tidak sah di {e}"}), 400
+    baru = None
+    if d.get("teks") is not None and not P.hasil()[0]:   # jawaban AI: cari langkahnya
+        semua = P.pos.sah()
+        lk = ct.baca_langkah(str(d.get("teks"))[:4000], P.pos, semua)
+        if lk:
+            P.main(lk)
+            baru = P.langkah[-1]
+    hasil, alasan = P.hasil()
+    semua = P.pos.sah()
+    return jsonify({"fen": P.pos.fen(), "langkah": P.langkah, "baru": baru, "hasil": hasil, "alasan": alasan, "giliran": P.pos.giliran,
+                    "sah": [ct.Posisi.uci(x) for x in semua], "prompt": _catur_prompt(P.pos, P.langkah, semua) if not hasil else "",
+                    "sistem": CATUR_SISTEM, "acak": ct.Posisi.uci(ct.acak(P.pos)) if semua and not hasil else ""})
 
 
 # ---------- LAPOR BUG: dari pengguna Cakra, anggota MCI, dan pengunjung tanpa login (CEO 6 Des 2026) ----------
