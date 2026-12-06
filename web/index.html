@@ -4307,7 +4307,7 @@ async function inboxBadge(n) {
   const b = $("#nbInbox"); b.textContent = n > 99 ? "99+" : n; b.hidden = !n;
 }
 let IBD = {items: []};
-const IB_IKON = {absen: "📋", proyek: "🧩", tugas: "📌", pengumuman: "📣", agenda: "🗓️", sidang: "⚖️", sp: "⚠️", bayar_kas: "💸", bayar_ok: "✅", bayar_tolak: "⛔", info: "📢", tanya_produk: "🛒", jasa: "🛠️", invoice_bayar: "🧾"};
+const IB_IKON = {absen: "📋", proyek: "🧩", tugas: "📌", pengumuman: "📣", agenda: "🗓️", kalender: "🗓️", sidang: "⚖️", sp: "⚠️", bayar_kas: "💸", bayar_ok: "✅", bayar_tolak: "⛔", info: "📢", tanya_produk: "🛒", jasa: "🛠️", invoice_bayar: "🧾"};
 async function bayarAksi(id, aksi) {
   let alasan = "";
   if (aksi === "tolak") { alasan = prompt("Alasan ditolak (opsional, dikirim ke anggota):", "Foto bukti tidak jelas"); if (alasan === null) return false; }
@@ -4323,7 +4323,7 @@ function renderInbox() {
     return `<div class="cd ib${x.dibaca ? "" : " baru"}" data-ibr="${x.id}"><div class="ibh"><span class="ibi" aria-hidden="true">${IB_IKON[x.jenis] || "🔔"}</span><div style="flex:1;min-width:0"><b>${esc(x.judul)}</b><div class="mu" style="font-size:12.5px">${relW(x.dibuat)} ${st}</div></div><button class="bt o ibx" data-ibd="${x.id}" aria-label="Hapus notifikasi">×</button></div>
       ${x.isi ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(x.isi)}</div>` : ""}
       ${x.jenis === "bayar_kas" && x.ref && x.bayar_status !== "dihapus" && kf ? `<div class="bar" style="margin:10px 0 0"><a href="/api/iuran/${x.ref}/foto" target="_blank" rel="noopener"><img class="ibf" src="/api/iuran/${x.ref}/foto" alt="Foto bukti bayar" loading="lazy"></a>${tunggu ? `<button class="bt g" data-ibt="${x.ref}">Terima</button><button class="bt o" data-ibn="${x.ref}">Tolak</button>` : ""}</div>` : ""}
-      ${x.jenis.startsWith("bayar") ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="bayarkas">Buka Bayar Kas</button></div>' : x.jenis === "tanya_produk" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="produk">Balas di halaman Produk</button></div>' : x.jenis === "invoice_bayar" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="invoice">Buka halaman Invoice</button></div>' : x.jenis === "sp" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="sp">Buka halaman SP</button></div>' : ["tugas", "pengumuman", "agenda", "sidang"].includes(x.jenis) ? `<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="${x.jenis}">Buka ${{tugas: "Tugas", pengumuman: "Pengumuman", agenda: "Agenda", sidang: "Pelanggaran & Sidang"}[x.jenis]}</button></div>` : ""}</div>`;
+      ${x.jenis.startsWith("bayar") ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="bayarkas">Buka Bayar Kas</button></div>' : x.jenis === "tanya_produk" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="produk">Balas di halaman Produk</button></div>' : x.jenis === "invoice_bayar" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="invoice">Buka halaman Invoice</button></div>' : x.jenis === "sp" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="sp">Buka halaman SP</button></div>' : ["tugas", "pengumuman", "agenda", "sidang", "kalender"].includes(x.jenis) ? `<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="${x.jenis}">Buka ${{tugas: "Tugas", pengumuman: "Pengumuman", agenda: "Agenda", sidang: "Pelanggaran & Sidang", kalender: "Kalender Saya"}[x.jenis]}</button></div>` : ""}</div>`;
   }).join("") || '<p class="mu">Inbox kosong. Notifikasi baru akan muncul di sini.</p>';
   $$("[data-ibr]").forEach(e => e.onclick = async ev => { if (ev.target.closest("button,a")) return; const x = it.find(y => y.id == e.dataset.ibr); if (x && !x.dibaca) { IBD = await api("/api/inbox/baca", {json: {id: x.id}}); renderInbox(); inboxBadge(IBD.belum); } });
   $$("[data-ibd]").forEach(b => b.onclick = async () => { IBD = await api("/api/inbox/" + b.dataset.ibd, {method: "DELETE"}); renderInbox(); inboxBadge(IBD.belum); });
@@ -9094,8 +9094,8 @@ function klRender() {
   const hi = KL.hari_ini, akan = KL.acara.filter(a => a.tanggal >= hi), lalu = KL.acara.filter(a => a.tanggal < hi).reverse();
   const tok = KL.link.https.split("/kal/")[1].replace(".ics", "");
   const kartu = a => `<article class="cd" style="margin:0 0 10px"><div style="display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap">
-    <div><b>${esc(a.judul)}</b><div class="mu" style="font-size:14px">${klTgl(a.tanggal)} · ${a.jam_mulai ? esc(a.jam_mulai.replace(":", ".")) + (a.jam_selesai ? "–" + esc(a.jam_selesai.replace(":", ".")) : "") : "seharian"}${a.lokasi ? " · " + esc(a.lokasi) : ""}</div>${a.catatan ? `<div style="font-size:14px;margin-top:4px">${esc(a.catatan)}</div>` : ""}</div>
-    <div class="bar" style="margin:0"><a class="bt o" href="/kal/${tok}/${a.id}.ics">Tambah ke Kalender</a><button class="bt o" type="button" data-klu="${a.id}">Ubah</button><button class="bt o" type="button" data-kld="${a.id}">Hapus</button></div></div></article>`;
+    <div><b>${esc(a.judul)}</b><div class="mu" style="font-size:14px">${klTgl(a.tanggal)} · ${a.jam_mulai ? esc(a.jam_mulai.replace(":", ".")) + (a.jam_selesai ? "–" + esc(a.jam_selesai.replace(":", ".")) : "") : "seharian"}${a.lokasi ? " · " + esc(a.lokasi) : ""}</div>${a.peserta && a.peserta.length ? `<div style="font-size:13.5px;margin-top:3px">👥 ${a.milik ? "" : "Dari " + esc(a.pemilik_nama) + " · "}Bersama ${esc([a.pemilik_nama].concat(a.peserta_nama).filter(n => n).join(", "))}</div>` : ""}${a.catatan ? `<div style="font-size:14px;margin-top:4px">${esc(a.catatan)}</div>` : ""}</div>
+    <div class="bar" style="margin:0"><a class="bt o" href="/kal/${tok}/${a.id}.ics">Tambah ke Kalender</a>${a.milik ? `<button class="bt o" type="button" data-klu="${a.id}">Ubah</button><button class="bt o" type="button" data-kld="${a.id}">Hapus</button>` : ""}</div></div></article>`;
   $("#klDaftar").innerHTML = `<h2>Jadwal mendatang</h2>${akan.length ? akan.map(kartu).join("") : `<p class="mu">Belum ada jadwal. Coba bilang ke Herald: "besok jam 7 pagi upacara".</p>`}`
     + (lalu.length ? `<details style="margin-top:12px"><summary style="cursor:pointer">Sudah lewat (${lalu.length})</summary><div style="margin-top:10px">${lalu.map(kartu).join("")}</div></details>` : "");
   $$("[data-kld]").forEach(b => b.onclick = async () => { const a = KL.acara.find(x => x.id == b.dataset.kld); if (!confirm(`Hapus "${a.judul}" dari kalender?`)) return;
@@ -9110,7 +9110,9 @@ function klBaris(a, i) {
     <label>Jam mulai<input type="time" data-k="jam_mulai" value="${esc(a.jam_mulai || "")}"></label>
     <label>Jam selesai<input type="time" data-k="jam_selesai" value="${esc(a.jam_selesai || "")}"></label>
     <label>Lokasi<input data-k="lokasi" maxlength="160" value="${esc(a.lokasi || "")}"></label>
-    <label class="full">Catatan<input data-k="catatan" maxlength="600" value="${esc(a.catatan || "")}"></label></div>`;
+    <label class="full">Catatan<input data-k="catatan" maxlength="600" value="${esc(a.catatan || "")}"></label>
+    ${KL && KL.anggota && KL.anggota.length ? `<fieldset class="full" style="border:0;padding:0;margin:0"><legend style="font-weight:700;font-size:14px;margin-bottom:6px">Bareng siapa? <span class="mu" style="font-weight:400">(dapat Inbox + masuk kalender mereka)</span></legend>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 14px">${KL.anggota.map(m => `<label style="flex-direction:row;align-items:center;gap:6px;font-weight:400"><input type="checkbox" data-klp="${m.id}" ${(a.peserta || []).includes(m.id) ? "checked" : ""}>${esc(m.nama)}</label>`).join("")}</div></fieldset>` : ""}</div>`;
 }
 function klUsulBuka(list, ubahId) {
   KL_USUL = list; $("#klUsul").hidden = false; $("#klUsul").dataset.ubah = ubahId || "";
@@ -9118,7 +9120,8 @@ function klUsulBuka(list, ubahId) {
   $("#klUsul").scrollIntoView({behavior: "smooth", block: "start"});
 }
 function klBacaUsul() {
-  return $$("#klUsulL [data-klr]").map(r => { const o = {}; r.querySelectorAll("[data-k]").forEach(e => o[e.dataset.k] = e.type === "checkbox" ? e.checked : e.value.trim()); return o; }).filter(o => o.pakai);
+  return $$("#klUsulL [data-klr]").map(r => { const o = {}; r.querySelectorAll("[data-k]").forEach(e => o[e.dataset.k] = e.type === "checkbox" ? e.checked : e.value.trim());
+    o.peserta = [...r.querySelectorAll("[data-klp]:checked")].map(e => +e.dataset.klp); return o; }).filter(o => o.pakai);
 }
 $("#klSimpan").onclick = async () => {
   const l = klBacaUsul(), ubah = $("#klUsul").dataset.ubah; if (!l.length) { alert("Centang minimal satu acara"); return; }
