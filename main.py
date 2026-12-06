@@ -9103,6 +9103,12 @@ def halaman_surat(token):
         sql(c, "UPDATE surat SET dilihat=dilihat+1 WHERE token=?", (token,))
     v = _surat_baris(x)
     t = tte_ambil("surat", v["id"])
+    if not t and x and v.get("data"):   # surat berkop baru yang belum bersegel (mis. dibuat langsung di database): segel saat pertama dibuka
+        try:
+            tte_buat("surat", v["id"], 1, v["ttd_nama"])
+            t = tte_ambil("surat", v["id"])
+        except Exception as e:
+            log.warning("segel surat %s saat dibuka gagal: %s", v["id"], e)
     v["tte"] = t if t and t["tampil"] else None
     url = request.host_url.rstrip("/").replace("http://", "https://", 1) + "/surat/" + token
     return Response(_surat_html(v, url), mimetype="text/html", headers={
