@@ -8696,8 +8696,8 @@ $("#pnGanti").onclick = async () => {
 
 
 /* ================= AI PLUS: meteran, cadangan, adu model ================= */
-const WRN = {gemini: "#3B6FD8", lite: "#7FA3EE", hydrogen: "#2BA39B", argon: "#8A5CD1", claude: "#C27C4E", groq: "#E0533D", mistral: "#E8A33A", nvidia: "#76B900", cloudflare: "#F38020", lain: "#9AA3B2"};
-const NMA = {gemini: "Gemini Flash", lite: "Flash Lite", hydrogen: "Hydrogen", argon: "Neon", claude: "Claude", groq: "Groq", mistral: "Mistral", nvidia: "NVIDIA", cloudflare: "Cloudflare", lain: "Lainnya"};
+const WRN = {gemini: "#3B6FD8", lite: "#7FA3EE", hydrogen: "#2BA39B", argon: "#8A5CD1", claude: "#C27C4E", groq: "#E0533D", mistral: "#E8A33A", cloudflare: "#F38020", lain: "#9AA3B2"};
+const NMA = {gemini: "Gemini Flash", lite: "Flash Lite", hydrogen: "Hydrogen", argon: "Neon", claude: "Claude", groq: "Groq", mistral: "Mistral", cloudflare: "Cloudflare", lain: "Lainnya"};
 const rpx = n => "Rp" + Math.round(n || 0).toLocaleString("id-ID");
 const tglPendek = t => { const d = new Date(t + "T00:00:00"); return isNaN(d) ? t : d.toLocaleDateString("id-ID", {day: "numeric", month: "short"}); };
 function svgBatang(data, kunci, o = {}) {   // diagram batang (bertumpuk bila kunci > 1). data: [{label, nilai:{k:n}}]

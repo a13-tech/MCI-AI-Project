@@ -6354,10 +6354,10 @@ MESIN_LAIN = {
     "cerebras": {"nama": "Cerebras", "url": "https://api.cerebras.ai/v1/chat/completions", "kunci": "CEREBRAS_API_KEY", "model": os.getenv("CEREBRAS_MODEL", "llama-3.3-70b")},
     "openrouter": {"nama": "OpenRouter", "url": "https://openrouter.ai/api/v1/chat/completions", "kunci": "OPENROUTER_API_KEY",
                    "model": os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free")},
-    "mistral": {"nama": "Mistral", "url": "https://api.mistral.ai/v1/chat/completions", "kunci": "MISTRAL_API_KEY", "model": os.getenv("MISTRAL_MODEL", "mistral-large-latest")},
-    # NVIDIA NIM (build.nvidia.com): gratis untuk anggota NVIDIA Developer Program, kunci diawali nvapi-
-    "nvidia": {"nama": "NVIDIA NIM", "url": "https://integrate.api.nvidia.com/v1/chat/completions", "kunci": "NVIDIA_API_KEY",
-               "model": os.getenv("NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")},
+    "mistral": {"nama": "Mistral", "url": "https://api.mistral.ai/v1/chat/completions", "kunci": "MISTRAL_API_KEY", "model": os.getenv("MISTRAL_MODEL", "mistral-small-latest")},
+    # Mistral besar: kunci sama, model besar. Menggantikan NVIDIA untuk mesin "7 Cipher" (CEO 6 Des 2026: semua produk NVIDIA dicabut dari MCI)
+    "mistral_besar": {"nama": "Mistral Large", "url": "https://api.mistral.ai/v1/chat/completions", "kunci": "MISTRAL_API_KEY",
+                      "model": os.getenv("MISTRAL_BESAR_MODEL", "mistral-large-latest")},
     # Cloudflare Workers AI (jatah gratis harian); alamatnya memakai CF_ACCOUNT_ID, diisi saat dipanggil
     "cloudflare": {"nama": "Cloudflare Workers AI", "url": "", "kunci": "CF_API_TOKEN", "model": os.getenv("CF_TEKS_MODEL", "@cf/meta/llama-3.3-70b-instruct-fp8-fast")},
 }
@@ -6545,7 +6545,6 @@ SPARE_DETEKSI = [   # (awalan kunci, nama, base URL kompatibel OpenAI, model baw
     ("sk-or-", "OpenRouter", "https://openrouter.ai/api/v1", "openrouter/free"),
     ("sk-ant-", "Claude", "https://api.anthropic.com/v1", "claude-sonnet-5-5"),
     ("gsk_", "Groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b"),
-    ("nvapi-", "NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "nvidia/nemotron-3-ultra-550b-a55b"),
     ("csk-", "Cerebras", "https://api.cerebras.ai/v1", "gpt-oss-120b"),
     ("xai-", "xAI", "https://api.x.ai/v1", ""),
     ("sk-proj-", "OpenAI", "https://api.openai.com/v1", ""),
@@ -6746,7 +6745,7 @@ def cadangan_groq(sysp, contents, schema):
             sysp += "\n\nFORMAT JAWABAN: keluarkan HANYA satu objek JSON valid yang sesuai JSON Schema ini:\n" + json.dumps(schema.model_json_schema(), ensure_ascii=False)
         except Exception:
             sysp += "\n\nFORMAT JAWABAN: keluarkan HANYA satu objek JSON valid."
-    out, k = cadangan_jalan(sysp, pesan, 4000, schema is not None)   # Groq -> Mistral -> NVIDIA -> Cloudflare (urutan dari Panel CEO)
+    out, k = cadangan_jalan(sysp, pesan, 4000, schema is not None)   # Groq -> Mistral -> Cloudflare (urutan dari Panel CEO)
     log.info("Jawaban cadangan dari %s", k)
     return out
 
@@ -6853,7 +6852,7 @@ async def _kode_paksa_sekali(m, sistem, prompt, act, schema, json_mode):
     if m == "claude":
         return await asyncio.to_thread(_claude, sistem, prompt, 16000, None, schema)
     k = router_mesin(m[3:]) if m.startswith("rf:") else m
-    return await asyncio.to_thread(_kompatibel, k, sistem, prompt, 12000, json_mode, None, None, 600)   # model besar (NVIDIA dll) bisa >4 menit
+    return await asyncio.to_thread(_kompatibel, k, sistem, prompt, 12000, json_mode, None, None, 600)   # model besar bisa >4 menit
 
 
 async def kode_ai(sistem, prompt, act, schema=None, parts=None):
@@ -15586,7 +15585,6 @@ KUNCI_DAFTAR = [   # (nama env, label, kelompok, cara uji). Token login, SECRET_
     ("GEMINI_PUSAT_INFO", "Pusat Info (tamu)", "Gemini", "gemini"),
     ("ANTHROPIC_API_KEY", "Claude (Sonnet / Opus)", "Lainnya", "claude"),
     ("GROQ_API_KEY", "Groq", "Lainnya", "groq"),
-    ("NVIDIA_API_KEY", "NVIDIA NIM", "Lainnya", "nvidia"),
     ("MISTRAL_API_KEY", "Mistral", "Lainnya", "mistral"),
     ("CF_ACCOUNT_ID", "Cloudflare: Account ID (gambar + cadangan)", "Studio Gambar", ""),
     ("CF_API_TOKEN", "Cloudflare: API Token", "Studio Gambar", "cloudflare"),
@@ -15604,7 +15602,7 @@ KUNCI_DAFTAR = [   # (nama env, label, kelompok, cara uji). Token login, SECRET_
     ("NODE_MODEL", "MCI Node: model Ollama cadangan, boleh banyak dipisah koma sesuai urutan (bawaan: gemma3:4b, qwen2.5:3b, qwen2.5-coder:3b, deepseek-safe:latest)", "MCI Node (HDD + Ollama markas)", ""),
     ("ROUTER_KEY", "AI Router: kunci API (mis. ClassAI Router sk_live_..., atau OpenRouter). Satu kunci untuk Lab Model, pilihan Copilot, dan cadangan", "AI Router (RnD)", "router"),
 ] + [(f"SPARE_{i}", f"Cadangan bebas {i}: kunci API apa saja. Ganti model: kunci|model. Penyedia lain: kunci|model|url", "Cadangan AI bebas", "spare") for i in range(1, SPARE_PANEL + 1)]
-TEKS_DAFTAR = [("ZOHO_DC", "Pusat data Zoho (com / in / eu, kosong = com)"), ("R2_BUCKET", "Nama bucket R2 (kosong = mci-dokumentasi)"), ("GROQ_MODEL", "ID model Groq"), ("NVIDIA_MODEL", "ID model NVIDIA"), ("MISTRAL_MODEL", "ID model Mistral"), ("ROUTER_URL", "AI Router: base URL (kosong = https://router.classai.id/v1)"),
+TEKS_DAFTAR = [("ZOHO_DC", "Pusat data Zoho (com / in / eu, kosong = com)"), ("R2_BUCKET", "Nama bucket R2 (kosong = mci-dokumentasi)"), ("GROQ_MODEL", "ID model Groq"), ("MISTRAL_BESAR_MODEL", "ID model Mistral besar (7 Cipher)"), ("MISTRAL_MODEL", "ID model Mistral"), ("ROUTER_URL", "AI Router: base URL (kosong = https://router.classai.id/v1)"),
                ("MODEL_TIER1", "Model Gemini tambahan untuk kunci tier 1 (berbayar), pisah koma. Kosong = gemini-4-carbon"),
                ("MODEL_FREE", "Model Gemini tambahan untuk kunci gratis, pisah koma")]   # bukan rahasia
 KUNCI_NAMA = {k for k, *_ in KUNCI_DAFTAR} | {k for k, _ in TEKS_DAFTAR}
@@ -15630,7 +15628,7 @@ MODEL_TUGAS = {   # pilihan model per tugas (tombol di panel)
     "studio": {"judul": "Studio 3D dan Panduan Rakit", "ket": "Tugas berat: menyusun resep model 3D dan panduan merakit.",
                "pilihan": [("argon", "Gemini 4 Neon", "$3/$15"), ("claude:claude-sonnet-5-5", "Claude Sonnet 5.5", "$2/$10"),
                            ("claude:claude-opus-5-5", "Claude Opus 5.5", "$4/$20"), ("gemini", "Gemini Flash", "gratis / sangat murah"),
-                           ("groq", "Groq", "gratis"), ("nvidia", "NVIDIA NIM", "gratis"), ("mistral", "Mistral", "gratis (data dipakai latihan)")]},
+                           ("groq", "Groq", "gratis"), ("mistral_besar", "Mistral Large", "gratis (data dipakai latihan)"), ("mistral", "Mistral", "gratis (data dipakai latihan)")]},
     "bpr": {"judul": "Buku Panduan Rakit (BPR)", "ket": "Menyusun rencana dan panduan rakit. Bawaan Hydrogen (gratis); kalau gagal otomatis pindah ke mesin cadangan.",
             "pilihan": [("hydrogen", "Gemini 4 Hydrogen", "gratis"), ("studio", "Ikut mesin Studio 3D", "sesuai pilihan Studio"), ("flash", "Gemini Flash", "sangat murah"),
                         ("argon", "Gemini 4 Neon", "$3/$15, mahal")]},
@@ -15735,7 +15733,7 @@ def kunci_terapkan():
     ARGON_AKTIF = bool(KUNCI_TIER1) or os.getenv("ARGON_AKTIF", "").strip() in ("1", "true", "ya")
     CF_ACCOUNT = os.getenv("CF_ACCOUNT_ID", "").strip()
     CF_TOKEN = os.getenv("CF_API_TOKEN", "").strip()
-    for nm, env in (("groq", "GROQ_MODEL"), ("nvidia", "NVIDIA_MODEL"), ("mistral", "MISTRAL_MODEL")):
+    for nm, env in (("groq", "GROQ_MODEL"), ("mistral", "MISTRAL_MODEL"), ("mistral_besar", "MISTRAL_BESAR_MODEL")):
         if os.getenv(env):
             MESIN_LAIN[nm]["model"] = os.getenv(env).strip()
     _cl.clear()
@@ -16093,7 +16091,7 @@ def api_panel():
 from array import array as _array
 
 # ---------- 1. Antrean cadangan berlapis: Gemini penuh -> penyedia gratis berikutnya (urutan diatur di Panel CEO) ----------
-CADANGAN_DASAR = [("groq", "Groq"), ("mistral", "Mistral"), ("nvidia", "NVIDIA NIM"), ("cloudflare", "Cloudflare Workers AI")]
+CADANGAN_DASAR = [("groq", "Groq"), ("mistral", "Mistral"), ("cloudflare", "Cloudflare Workers AI")]   # NVIDIA dicabut (CEO 6 Des 2026)
 
 
 NODE_MODEL_BAWAAN = "gemma3:4b, qwen2.5:3b, qwen2.5-coder:3b, deepseek-safe:latest"   # urutan bawaan: ringan dulu, deepseek-r1:7b sengaja tidak ikut (berat di RAM 8 GB)
@@ -16204,7 +16202,7 @@ def cadangan_jalan(sysp, pesan, maks=4000, json_mode=False, utamakan=None):
 # ---------- 5. Meteran kuota per penyedia (diagram batang di Panel CEO) ----------
 KUOTA_JENIS = [   # (id, nama, batas bawaan per hari = PERKIRAAN, bisa diubah di panel)
     ("gemini", "Gemini Flash", 250), ("lite", "Gemini Flash Lite", 1000), ("hydrogen", "Gemini 4 Hydrogen", 500),
-    ("groq", "Groq", 1000), ("mistral", "Mistral", 500), ("nvidia", "NVIDIA NIM", 1000), ("cloudflare", "Cloudflare", 300),
+    ("groq", "Groq", 1000), ("mistral", "Mistral", 500), ("cloudflare", "Cloudflare", 300),
 ]
 KUOTA_HDR = {}     # penyedia -> {"sisa", "batas", "t"} dari header rate limit (angka asli kalau penyedia mengirimnya)
 _KUOTA_PENUH = {}  # penyedia -> waktu terakhir ditolak karena batas
@@ -16212,8 +16210,8 @@ _KUOTA_PENUH = {}  # penyedia -> waktu terakhir ditolak karena batas
 
 def kuota_ember(model):
     m = str(model or "").lower()
-    for k in ("groq", "mistral", "nvidia", "cloudflare"):
-        if m.startswith(k + ":"):
+    for k in ("groq", "mistral", "cloudflare"):
+        if m.startswith(k + ":") or m.startswith(k + "_besar:"):
             return k
     if "argon" in m:
         return "argon"
@@ -16394,7 +16392,7 @@ def pi_cache_simpan(q, vec, jawab, ver):
 
 # ---------- 6. Adu model (A/B) di Panel CEO ----------
 ADU_MESIN = [("flash", "Gemini Flash"), ("lite", "Gemini Flash Lite"), ("hydrogen", "Gemini 4 Hydrogen"), ("argon", "Gemini 4 Neon"), ("claude", "Claude"),
-             ("groq", "Groq"), ("mistral", "Mistral"), ("nvidia", "NVIDIA NIM"), ("cloudflare", "Cloudflare")]
+             ("groq", "Groq"), ("mistral", "Mistral"), ("mistral_besar", "Mistral Large"), ("cloudflare", "Cloudflare")]
 ADU_SISTEM = "Kamu asisten AI MCI (Mahardika Cakrawala Indonesia). Jawab dalam Bahasa Indonesia yang jelas dan ringkas."
 
 
@@ -17254,7 +17252,7 @@ def harga_bawaan():
         R("token", "claude-fable-5-2", "Anthropic", "$8.00", "$40.00", "", "", "https://platform.claude.com/docs/en/about-claude/pricing"),
         R("token", "openai/gpt-oss-120b", "Groq · cadangan", "$0.15", "$0.60", "", "Dipakai lewat kunci gratis (kuota harian)", "https://groq.com/pricing"),
         R("token", "whisper-large-v3-turbo", "Groq · transkrip suara", "$0.04 per jam audio", "", "", "", "https://groq.com/pricing"),
-        R("token", "Mistral · NVIDIA · Cloudflare", "Cadangan", "gratis (kuota)", "", "", "Dipakai lewat jatah gratis masing-masing penyedia", ""),
+        R("token", "Mistral · Cloudflare", "Cadangan", "gratis (kuota)", "", "", "Dipakai lewat jatah gratis masing-masing penyedia", ""),
     ]
 
 
@@ -19033,7 +19031,7 @@ def api_cakra_cek():
 # Mesin MCI Cakra: hanya mesin GRATIS yang dipilih CEO (27 Nov 2026), tampil dengan nama MCI. Nama/penyedia asli tidak pernah dikirim ke browser.
 # (id tampilan, kunci mesin asli, nama MCI). Berbayar (sistem bayar sesuai pakai) menyusul.
 # Nama publik = seri AI MCI (CEO 2 Des 2026), urut dari yang terkuat. Id lama tetap dipakai di data (skor, BPR) supaya riwayat tidak putus.
-CAKRA_MESIN = [("zahravi", "hydrogen", "7.5 Cipher"), ("kairo", "nvidia", "7 Cipher"), ("aether", "groq", "4.9 Vertex"),
+CAKRA_MESIN = [("zahravi", "hydrogen", "7.5 Cipher"), ("kairo", "mistral_besar", "7 Cipher"), ("aether", "groq", "4.9 Vertex"),
                ("vortex", "mistral", "1 Genesis"), ("helix", "cloudflare", "1 Genesis Lite")]
 _CAKRA_ASLI = {a: m for a, m, _ in CAKRA_MESIN}
 _CAKRA_NAMA = {a: n for a, _, n in CAKRA_MESIN}
