@@ -1140,6 +1140,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv" data-p="pengumuman">Pengumuman</button>
  <button class="nv" data-p="agenda">Agenda &amp; Rapat</button>
  <button class="nv" data-p="kalender">Kalender Saya</button>
+ <button class="nv" data-p="bug">Lapor Bug</button>
  <button class="nv" data-p="arsip">Arsip Proyek</button>
  <button class="nv" data-p="teknik">Gambar Teknik</button>
  <button class="nv" data-p="alat">Peminjaman Alat</button>
@@ -1232,6 +1233,20 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
     <div class="bar full" style="margin:0"><button class="bt g" id="jsKirim" type="button">Ajukan jasa</button><span class="mu" id="jsMsg"></span></div></div></details>
   <div class="cd" id="plKartu" hidden></div>
   <div id="jsBox"><p class="mu">Memuat…</p></div>
+ </section>
+ <section id="p-bug" class="pg" hidden>
+  <div class="ey">Bantu MCI</div><h1>Lapor Bug</h1>
+  <p class="mu" style="max-width:720px">Nemu yang error di web MCI atau Cakra? Ceritakan di sini. Laporan langsung masuk ke CEO.</p>
+  <form class="cd" id="bgForm" autocomplete="off" style="max-width:760px">
+   <div class="fl">
+    <label class="full">Judul singkat<input name="judul" maxlength="120" required placeholder="contoh: tombol Simpan di Kalender tidak merespons"></label>
+    <label class="full">Apa yang terjadi?<textarea name="isi" rows="5" maxlength="3000" required placeholder="Apa yang kamu lakukan, apa yang terjadi, dan apa yang seharusnya terjadi"></textarea></label>
+    <label class="full">Halaman (boleh kosong)<input name="halaman" maxlength="200" placeholder="contoh: Kalender Saya"></label>
+   </div>
+   <input type="text" name="situs" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+   <div class="bar" style="margin-top:12px"><button class="bt g" type="submit" id="bgKirim">Kirim laporan</button><span class="mu" id="bgInfo" role="status"></span></div>
+  </form>
+  <div id="bgAdmin" hidden></div>
  </section>
  <section id="p-kalender" class="pg" hidden>
   <div class="ey">MCI.Herald</div><h1>Kalender Saya</h1>
@@ -2521,6 +2536,7 @@ function show(p) {
   if (p === "apex") { apxRender(); apxMuat(); if (ADM()) apxUsul(); setTimeout(() => { axTinggi(); $("#apxIn").focus(); }, 50); }
   if (p === "graf") grafMuat();
   if (p === "kalender") klMuat();
+  if (p === "bug") bgMuat();
   if (p === "hutang") loadHutang();
   if (p === "anggota") loadAnggota();
   if (p === "panel") pnMuat();
@@ -4307,7 +4323,7 @@ async function inboxBadge(n) {
   const b = $("#nbInbox"); b.textContent = n > 99 ? "99+" : n; b.hidden = !n;
 }
 let IBD = {items: []};
-const IB_IKON = {absen: "📋", proyek: "🧩", tugas: "📌", pengumuman: "📣", agenda: "🗓️", kalender: "🗓️", sidang: "⚖️", sp: "⚠️", bayar_kas: "💸", bayar_ok: "✅", bayar_tolak: "⛔", info: "📢", tanya_produk: "🛒", jasa: "🛠️", invoice_bayar: "🧾"};
+const IB_IKON = {absen: "📋", proyek: "🧩", tugas: "📌", pengumuman: "📣", agenda: "🗓️", kalender: "🗓️", bug: "🐞", sidang: "⚖️", sp: "⚠️", bayar_kas: "💸", bayar_ok: "✅", bayar_tolak: "⛔", info: "📢", tanya_produk: "🛒", jasa: "🛠️", invoice_bayar: "🧾"};
 async function bayarAksi(id, aksi) {
   let alasan = "";
   if (aksi === "tolak") { alasan = prompt("Alasan ditolak (opsional, dikirim ke anggota):", "Foto bukti tidak jelas"); if (alasan === null) return false; }
@@ -4323,7 +4339,7 @@ function renderInbox() {
     return `<div class="cd ib${x.dibaca ? "" : " baru"}" data-ibr="${x.id}"><div class="ibh"><span class="ibi" aria-hidden="true">${IB_IKON[x.jenis] || "🔔"}</span><div style="flex:1;min-width:0"><b>${esc(x.judul)}</b><div class="mu" style="font-size:12.5px">${relW(x.dibuat)} ${st}</div></div><button class="bt o ibx" data-ibd="${x.id}" aria-label="Hapus notifikasi">×</button></div>
       ${x.isi ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(x.isi)}</div>` : ""}
       ${x.jenis === "bayar_kas" && x.ref && x.bayar_status !== "dihapus" && kf ? `<div class="bar" style="margin:10px 0 0"><a href="/api/iuran/${x.ref}/foto" target="_blank" rel="noopener"><img class="ibf" src="/api/iuran/${x.ref}/foto" alt="Foto bukti bayar" loading="lazy"></a>${tunggu ? `<button class="bt g" data-ibt="${x.ref}">Terima</button><button class="bt o" data-ibn="${x.ref}">Tolak</button>` : ""}</div>` : ""}
-      ${x.jenis.startsWith("bayar") ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="bayarkas">Buka Bayar Kas</button></div>' : x.jenis === "tanya_produk" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="produk">Balas di halaman Produk</button></div>' : x.jenis === "invoice_bayar" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="invoice">Buka halaman Invoice</button></div>' : x.jenis === "sp" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="sp">Buka halaman SP</button></div>' : ["tugas", "pengumuman", "agenda", "sidang", "kalender"].includes(x.jenis) ? `<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="${x.jenis}">Buka ${{tugas: "Tugas", pengumuman: "Pengumuman", agenda: "Agenda", sidang: "Pelanggaran & Sidang", kalender: "Kalender Saya"}[x.jenis]}</button></div>` : ""}</div>`;
+      ${x.jenis.startsWith("bayar") ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="bayarkas">Buka Bayar Kas</button></div>' : x.jenis === "tanya_produk" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="produk">Balas di halaman Produk</button></div>' : x.jenis === "invoice_bayar" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="invoice">Buka halaman Invoice</button></div>' : x.jenis === "sp" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="sp">Buka halaman SP</button></div>' : ["tugas", "pengumuman", "agenda", "sidang", "kalender", "bug"].includes(x.jenis) ? `<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="${x.jenis}">Buka ${{tugas: "Tugas", pengumuman: "Pengumuman", agenda: "Agenda", sidang: "Pelanggaran & Sidang", kalender: "Kalender Saya", bug: "Laporan Bug"}[x.jenis]}</button></div>` : ""}</div>`;
   }).join("") || '<p class="mu">Inbox kosong. Notifikasi baru akan muncul di sini.</p>';
   $$("[data-ibr]").forEach(e => e.onclick = async ev => { if (ev.target.closest("button,a")) return; const x = it.find(y => y.id == e.dataset.ibr); if (x && !x.dibaca) { IBD = await api("/api/inbox/baca", {json: {id: x.id}}); renderInbox(); inboxBadge(IBD.belum); } });
   $$("[data-ibd]").forEach(b => b.onclick = async () => { IBD = await api("/api/inbox/" + b.dataset.ibd, {method: "DELETE"}); renderInbox(); inboxBadge(IBD.belum); });
@@ -9156,6 +9172,39 @@ $("#klBicara").onclick = () => {
   r.onerror = e => { $("#klInfo").textContent = e.error === "not-allowed" ? "Izinkan mikrofon untuk mci-ai.my.id di pengaturan Safari." : "Suara gagal ditangkap, coba lagi."; };
   r.onend = () => { KL_REK = null; b.setAttribute("aria-pressed", "false"); b.textContent = "🎙️ Bicara"; if ($("#klTeks").value.trim()) $("#klInfo").textContent = "Sudah. Tekan Catat dengan Herald."; };
   try { r.start(); } catch (e) { r.onend(); }
+};
+
+/* ================= LAPOR BUG ================= */
+let BG = null, BG_F = "";
+const BG_LABEL = {baru: "Baru", dicek: "Dicek", dikerjakan: "Dikerjakan", beres: "Beres", ditolak: "Ditolak"}, BG_SUMBER = {tamu: "Pengunjung", cakra: "Akun Cakra", hq: "MCI HQ"};
+async function bgMuat(d) {
+  if (!ADM()) { $("#bgAdmin").hidden = true; return; }
+  try { BG = d || await api("/api/bug"); } catch (e) { $("#bgAdmin").hidden = false; $("#bgAdmin").innerHTML = `<p class="mu">${esc(e.message)}</p>`; return; }
+  bgRender();
+}
+function bgRender() {
+  const el = $("#bgAdmin"); el.hidden = false;
+  const items = BG.items.filter(x => !BG_F || x.status === BG_F);
+  el.innerHTML = `<h2>Laporan masuk <span class="mu" style="font-weight:400;font-size:.7em">khusus CEO</span></h2>
+    <div class="bar" style="flex-wrap:wrap"><button class="bt ${BG_F ? "o" : "g"}" type="button" data-bgf="">Semua (${BG.items.length})</button>${BG.status.map(s => `<button class="bt ${BG_F === s ? "g" : "o"}" type="button" data-bgf="${s}">${BG_LABEL[s]} (${BG.hitung[s]})</button>`).join("")}</div>
+    ${items.length ? items.map(x => `<article class="cd" style="margin:10px 0">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>#${x.id} ${esc(x.judul)}</b><span class="mu" style="font-size:13px">${esc(BG_SUMBER[x.sumber] || x.sumber)}${x.pelapor ? ", " + esc(x.pelapor) : ""}, ${esc((x.dibuat || "").slice(0, 16).replace("T", " "))}</span></div>
+      <p style="white-space:pre-wrap;margin:8px 0">${esc(x.isi)}</p>
+      ${x.halaman ? `<div class="mu" style="font-size:13px">Halaman: ${esc(x.halaman)}</div>` : ""}<div class="mu" style="font-size:12px;word-break:break-all">${esc(x.perangkat || "")}</div>
+      <div class="bar" style="margin-top:10px;flex-wrap:wrap"><select data-bgs="${x.id}">${BG.status.map(s => `<option value="${s}" ${s === x.status ? "selected" : ""}>${BG_LABEL[s]}</option>`).join("")}</select>
+        <input data-bgc="${x.id}" maxlength="1000" placeholder="Catatan CEO (opsional)" value="${esc(x.catatan || "")}" style="flex:1;min-width:200px">
+        <button class="bt o" type="button" data-bgsv="${x.id}">Simpan</button><button class="bt o" type="button" data-bgd="${x.id}">Hapus</button></div></article>`).join("") : `<p class="mu">Belum ada laporan${BG_F ? " dengan status ini" : ""}.</p>`}`;
+  $$("[data-bgf]").forEach(b => b.onclick = () => { BG_F = b.dataset.bgf; bgRender(); });
+  $$("[data-bgsv]").forEach(b => b.onclick = async () => { const i = b.dataset.bgsv; b.disabled = true;
+    try { BG = await api("/api/bug/" + i, {json: {status: $(`[data-bgs="${i}"]`).value, catatan: $(`[data-bgc="${i}"]`).value}}); bgRender(); } catch (e) { alert(e.message); b.disabled = false; } });
+  $$("[data-bgd]").forEach(b => b.onclick = async () => { if (!confirm("Hapus laporan ini?")) return; try { BG = await api("/api/bug/" + b.dataset.bgd, {method: "DELETE"}); bgRender(); } catch (e) { alert(e.message); } });
+}
+$("#bgForm").onsubmit = async e => {
+  e.preventDefault(); const f = e.target, b = $("#bgKirim"); b.disabled = true; $("#bgInfo").textContent = "";
+  try { await api("/api/bug", {json: {judul: f.judul.value, isi: f.isi.value, halaman: f.halaman.value, situs: f.situs.value}});
+    f.reset(); $("#bgInfo").textContent = "Terima kasih! Laporanmu sudah masuk ke CEO."; if (ADM()) bgMuat(); }
+  catch (er) { $("#bgInfo").textContent = er.message; }
+  b.disabled = false;
 };
 </script>
 </body>

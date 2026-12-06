@@ -183,7 +183,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px">Riwayat di perangkat ini</div>
       <ul class="riw" id="riw"></ul>
     </div>
-    <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/syarat">Syarat & privasi</a></div>
+    <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
   </aside>
 
   <div class="utama">
@@ -373,6 +373,16 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   <div id="akunDaftar" hidden><label class="cb"><input type="checkbox" name="umur13">Umur saya 13 tahun ke atas</label>
   <label class="cb"><input type="checkbox" name="setuju">Saya setuju dengan <a href="/cakra/syarat" target="_blank" rel="noopener">syarat & kebijakan privasi</a>, termasuk soal dan jawaban dari mesin MCI dipakai untuk riset tanpa nama akun.</label></div>
   <button type="submit" class="kirim" id="akunKirim">Masuk</button><p class="galat" id="akunGalat" role="alert"></p>
+  <p style="margin:10px 0 0;font-size:13px">Ada yang error? <button type="button" class="link" data-lapor style="color:var(--accent)">Lapor bug</button></p>
+</form></div>
+<div class="akunw" id="bugW" role="dialog" aria-modal="true" aria-labelledby="bugJ"><form class="akun" id="bugF" autocomplete="off">
+  <h2 id="bugJ">Lapor bug</h2><p>Ceritakan apa yang error. Laporanmu langsung dibaca tim MCI.</p>
+  <label>Judul singkat<input type="text" name="judul" maxlength="120" required placeholder="contoh: tombol Mulai adu tidak bisa ditekan"></label>
+  <label>Apa yang terjadi?<textarea name="isi" rows="5" maxlength="3000" required placeholder="Apa yang kamu lakukan, apa yang terjadi, dan apa yang seharusnya terjadi" style="padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;resize:vertical"></textarea></label>
+  <input type="text" name="situs" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+  <button type="submit" class="kirim" id="bugKirim">Kirim laporan</button>
+  <button type="button" class="link" id="bugTutup" style="display:block;margin:12px auto 0;color:var(--mute)">Batal</button>
+  <p class="galat" id="bugGalat" role="alert"></p>
 </form></div>
 
 <script>
@@ -787,6 +797,18 @@ async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", {
   } }
 const _apiAsli = api;
 api = async (path, opt) => { const d = await _apiAsli(path, opt); if (/\/api\/cakra\/(tanya|adu)$/.test(path) && SAYA && !SAYA.ceo) sayaMuat(); return d; };
+
+/* ---------- lapor bug ---------- */
+let BUG_DARI_AKUN = false;
+$$("[data-lapor]").forEach(b => b.onclick = () => { BUG_DARI_AKUN = $("#akunW").classList.contains("on"); $("#akunW").classList.remove("on"); $("#bugGalat").textContent = ""; $("#bugW").classList.add("on"); setTimeout(() => $("#bugF").judul.focus(), 50); });
+$("#bugTutup").onclick = () => { $("#bugW").classList.remove("on"); if (BUG_DARI_AKUN) akunBuka(); };
+$("#bugF").onsubmit = async e => { e.preventDefault(); const f = $("#bugF"), b = $("#bugKirim"); b.disabled = true; $("#bugGalat").textContent = "";
+  try { const r = await fetch("/api/bug", { method: "POST", credentials: "same-origin", headers: { "X-MCI": "1", "Content-Type": "application/json" },
+      body: JSON.stringify({ judul: f.judul.value, isi: f.isi.value, situs: f.situs.value, halaman: "cakra " + location.hash }) });
+    const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "Gagal mengirim");
+    f.reset(); $("#bugW").classList.remove("on"); toast("Terima kasih! Laporanmu sudah kami terima."); if (BUG_DARI_AKUN) akunBuka(); }
+  catch (er) { $("#bugGalat").textContent = er.message; }
+  b.disabled = false; };
 
 /* ---------- mulai ---------- */
 sayaMuat().then(() => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); });

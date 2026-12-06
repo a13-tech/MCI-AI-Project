@@ -567,6 +567,10 @@ def db_init():
     except Exception:
         pass   # sudah ada
     try:
+        _bug_tabel()   # Lapor bug
+    except Exception as e:
+        log.warning("tabel lapor bug gagal: %s", e)
+    try:
         _kal_tabel()   # Kalender Herald
     except Exception as e:
         log.warning("tabel kalender gagal: %s", e)
@@ -3232,7 +3236,18 @@ def _setcookie(resp, token):
 
 
 def _ip():
-    return (request.headers.get("X-Forwarded-For", "").split(",")[0].strip() or request.remote_addr or "?")
+    """Alamat yang dilihat proxy Render. X-Forwarded-For ditambah dari kanan oleh tiap proxy, jadi entri paling KIRI bisa
+    dipalsukan pengunjung. Ambil dari kanan, lewati alamat jaringan internal (proxy Render sendiri)."""
+    import ipaddress
+    xs = [x.strip() for x in request.headers.get("X-Forwarded-For", "").split(",") if x.strip()]
+    for x in reversed(xs):
+        try:
+            a = ipaddress.ip_address(x)
+        except ValueError:
+            continue
+        if not (a.is_private or a.is_loopback or a.is_link_local):
+            return x
+    return (xs[0] if xs else None) or request.remote_addr or "?"
 
 
 def _try_login(token):
@@ -10915,13 +10930,34 @@ def jam_kerja(now=None):
 
 
 def client_ip():
-    """IP asli pengunjung. Render ada di belakang Cloudflare: True-Client-IP / CF-Connecting-IP ditimpa Cloudflare (tidak bisa dipalsukan),
-    sedangkan X-Forwarded-For bisa diisi sendiri oleh pengunjung, jadi hanya cadangan."""
-    for h in ("True-Client-IP", "CF-Connecting-IP"):
-        v = request.headers.get(h, "").strip()
-        if v:
-            return v[:64]
-    return _ip()[:64]
+    """IP asli pengunjung (audit 6 Des 2026). Header CF-Connecting-IP/True-Client-IP hanya dipercaya kalau permintaan
+    benar-benar datang lewat server Cloudflare; kalau tidak, siapa pun bisa mengisinya untuk lolos dari batas per-IP."""
+    peer = _ip()
+    if _ip_cloudflare(peer):
+        for h in ("CF-Connecting-IP", "True-Client-IP"):
+            v = request.headers.get(h, "").strip()
+            if v:
+                return v[:64]
+    return peer[:64]
+
+
+_CF_JARING = None
+
+
+def _ip_cloudflare(ip):
+    global _CF_JARING
+    import ipaddress
+    if _CF_JARING is None:
+        _CF_JARING = [ipaddress.ip_network(x) for x in (
+            "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18",
+            "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13",
+            "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22", "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32",
+            "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32")]
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(a in n for n in _CF_JARING)
 
 
 def _ip_hash(ip):
@@ -18579,6 +18615,93 @@ def kal_pengingat_loop():
 threading.Thread(target=kal_pengingat_loop, daemon=True, name="pengingat-kalender").start()
 
 
+# ---------- LAPOR BUG: dari pengguna Cakra, anggota MCI, dan pengunjung tanpa login (CEO 6 Des 2026) ----------
+BUG_STATUS = ("baru", "dicek", "dikerjakan", "beres", "ditolak")
+BUG_BATAS_HARI = {"tamu": 3, "cakra": 6, "hq": 10}
+
+
+def _bug_tabel():
+    pk = "SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    with db() as c:
+        sql(c, f"CREATE TABLE IF NOT EXISTS bug_lapor (id {pk}, dibuat TEXT, sumber TEXT, pelapor TEXT, pelapor_kunci TEXT, halaman TEXT, judul TEXT NOT NULL, "
+               "isi TEXT NOT NULL, perangkat TEXT, ip TEXT, status TEXT NOT NULL DEFAULT 'baru', catatan TEXT, ubah TEXT)")
+
+
+def _bug_pelapor():
+    """(sumber, nama, kunci) pelapor. Anggota/CEO dari login HQ, lalu akun Cakra, selain itu tamu."""
+    r = role()
+    if r and is_admin(r):
+        return "hq", GT_CEO_NAMA, "ceo"
+    if r and r != "viewer" and mid_of(r) is not None:
+        return "hq", (MEMBERS.get(mid_of(r)) or {}).get("nama") or "Anggota", f"m:{mid_of(r)}"
+    a = _ck_akun_sesi()
+    if a and not a["blokir"]:
+        return "cakra", a["nama"], f"a:{a['id']}"
+    return "tamu", "", ""
+
+
+@app.route("/api/bug", methods=["GET", "POST"])
+def api_bug():
+    if request.method == "GET":   # daftar laporan: khusus CEO
+        need("admin")
+        st = request.args.get("status", "")
+        with db() as c:
+            if st in BUG_STATUS:
+                rows = sql(c, "SELECT id,dibuat,sumber,pelapor,halaman,judul,isi,perangkat,status,catatan,ubah FROM bug_lapor WHERE status=? ORDER BY id DESC LIMIT 300", (st,)).fetchall()
+            else:
+                rows = sql(c, "SELECT id,dibuat,sumber,pelapor,halaman,judul,isi,perangkat,status,catatan,ubah FROM bug_lapor ORDER BY id DESC LIMIT 300").fetchall()
+            hit = dict(sql(c, "SELECT status, COUNT(*) FROM bug_lapor GROUP BY status").fetchall())
+        k = ("id", "dibuat", "sumber", "pelapor", "halaman", "judul", "isi", "perangkat", "status", "catatan", "ubah")
+        return jsonify({"items": [dict(zip(k, x)) for x in rows], "hitung": {s_: int(hit.get(s_, 0)) for s_ in BUG_STATUS}, "status": list(BUG_STATUS)})
+    d = request.get_json(silent=True) or {}
+    if str(d.get("situs") or "").strip():   # kolom jebakan: diisi otomatis oleh bot spam, manusia tidak melihatnya
+        return jsonify({"ok": True})
+    judul = re.sub(r"\s+", " ", str(d.get("judul") or "")).strip()[:120]
+    isi = str(d.get("isi") or "").strip()[:3000]
+    if len(judul) < 4:
+        return jsonify({"error": "Tulis judul singkat bug-nya (minimal 4 huruf)"}), 400
+    if len(isi) < 10:
+        return jsonify({"error": "Ceritakan bug-nya: apa yang kamu lakukan, apa yang terjadi, dan apa yang seharusnya terjadi"}), 400
+    sumber, nama, kunci = _bug_pelapor()
+    iph = _ip_hash(client_ip())
+    awal = today()
+    with db() as c:
+        n = sql(c, "SELECT COUNT(*) FROM bug_lapor WHERE (ip=? OR (pelapor_kunci<>'' AND pelapor_kunci=?)) AND dibuat LIKE ?", (iph, kunci, awal + "%")).fetchone()[0]
+        if kunci != "ceo" and int(n) >= BUG_BATAS_HARI[sumber]:
+            return jsonify({"error": "Kamu sudah mengirim banyak laporan hari ini. Terima kasih! Coba lagi besok."}), 429
+        sql(c, "INSERT INTO bug_lapor (dibuat,sumber,pelapor,pelapor_kunci,halaman,judul,isi,perangkat,ip,status) VALUES (?,?,?,?,?,?,?,?,?,'baru')",
+            (_now(), sumber, nama, kunci, str(d.get("halaman") or "")[:300], judul, isi, request.headers.get("User-Agent", "")[:300], iph))
+    try:
+        dari = {"tamu": "pengunjung tanpa login", "cakra": f"akun Cakra {nama}", "hq": nama}[sumber]
+        inbox_kirim([0], "bug", f"🐞 Laporan bug baru: {judul}", f"Dari {dari}.\n{isi[:400]}", tg=False)
+    except Exception:
+        log.exception("inbox laporan bug gagal")
+    return jsonify({"ok": True})
+
+
+@app.route("/api/bug/<int:i>", methods=["POST", "DELETE"])
+def api_bug_satu(i):
+    need("admin")
+    with db() as c:
+        if request.method == "DELETE":
+            sql(c, "DELETE FROM bug_lapor WHERE id=?", (i,))
+        else:
+            d = request.get_json(silent=True) or {}
+            st = d.get("status")
+            if st not in BUG_STATUS:
+                return jsonify({"error": "Status tidak dikenal"}), 400
+            sql(c, "UPDATE bug_lapor SET status=?, catatan=?, ubah=? WHERE id=?", (st, str(d.get("catatan") or "")[:1000], _now(), i))
+    return api_bug_daftar()
+
+
+def api_bug_daftar():
+    with db() as c:
+        rows = sql(c, "SELECT id,dibuat,sumber,pelapor,halaman,judul,isi,perangkat,status,catatan,ubah FROM bug_lapor ORDER BY id DESC LIMIT 300").fetchall()
+        hit = dict(sql(c, "SELECT status, COUNT(*) FROM bug_lapor GROUP BY status").fetchall())
+    k = ("id", "dibuat", "sumber", "pelapor", "halaman", "judul", "isi", "perangkat", "status", "catatan", "ubah")
+    return jsonify({"items": [dict(zip(k, x)) for x in rows], "hitung": {s_: int(hit.get(s_, 0)) for s_ in BUG_STATUS}, "status": list(BUG_STATUS)})
+
+
 # ---------- MCI CAKRA UMUM: akun, kuota harian, jadwal buka (CEO 6 Des 2026: buka 12.00 WIB) ----------
 CAKRA_BUKA = datetime(2026, 12, 6, 5, 0, tzinfo=timezone.utc)   # = 6 Des 2026 12.00 WIB
 CAKRA_KUOTA = {"tanya": 30, "adu": 10}          # per akun per hari (WIB); CEO tanpa batas. Rakit & Adu BPR: segera hadir untuk umum
@@ -18607,7 +18730,10 @@ def _ck_akun_sesi():
         return None
     h = hashlib.sha256(tok.encode()).hexdigest()
     with db() as c:
-        x = sql(c, "SELECT a.id, a.nama, a.blokir FROM cakra_sesi s JOIN cakra_akun a ON a.id = s.akun WHERE s.token=?", (h,)).fetchone()
+        x = sql(c, "SELECT a.id, a.nama, a.blokir, s.dibuat FROM cakra_sesi s JOIN cakra_akun a ON a.id = s.akun WHERE s.token=?", (h,)).fetchone()
+        if x and str(x[3] or "") < (datetime.now(WIB) - timedelta(days=60)).isoformat(timespec="seconds"):
+            sql(c, "DELETE FROM cakra_sesi WHERE token=?", (h,))   # sesi lebih dari 60 hari: wajib masuk lagi
+            return None
     return {"id": int(x[0]), "nama": x[1], "blokir": bool(x[2])} if x else None
 
 
@@ -18647,9 +18773,11 @@ def _ck(jenis=None):
     if not k:
         abort(make_response(jsonify({"error": "Masuk dulu untuk memakai MCI Cakra", "masuk": False}), 401))
     if jenis and not k["ceo"]:
-        if _ck_pakai(k["kunci"], jenis) >= CAKRA_KUOTA[jenis]:
+        with db() as c:   # satu UPDATE bersyarat: dua permintaan serentak tidak bisa sama-sama lolos di sisa kuota terakhir
+            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (k["kunci"], today(), jenis))
+            ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], today(), jenis, CAKRA_KUOTA[jenis])).rowcount
+        if not ok:
             abort(make_response(jsonify({"error": f"Kuota {jenis} hari ini sudah habis ({CAKRA_KUOTA[jenis]}/hari). Coba lagi besok, atau pakai kunci API / AI lokal milikmu."}), 429))
-        _ck_tambah(k["kunci"], jenis)
     return k
 
 
@@ -18798,7 +18926,7 @@ def api_cakra_tanya():
 
 
 def _cakra_tanya_jalan(d, pesan):
-    riwayat = [h for h in (d.get("riwayat") or []) if isinstance(h, dict)][-12:]
+    riwayat = [{"role": h.get("role"), "text": str(h.get("text") or "")[:4000]} for h in (d.get("riwayat") if isinstance(d.get("riwayat"), list) else []) if isinstance(h, dict)][-12:]
     dalam = bool(d.get("dalam", True))
     kh = kunci_hydrogen()   # aturan CEO 27 Nov 2026: Cakra memakai model gratis dulu (7.5 Cipher)
     cl, model = (client_kunci(kh), HYDROGEN_MODEL) if kh else (client("canvas"), MODEL)
@@ -18819,13 +18947,15 @@ def _cakra_tanya_jalan(d, pesan):
         res = jalan(dalam)
     except Exception as e:
         if not dalam:
-            return jsonify({"error": f"Cakra gagal menjawab: {str(e)[:200]}"}), 502
+            log.warning("Cakra gagal menjawab: %s", e)
+            return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e))}), 502
         log.warning("Cakra: penelusuran gagal, jawab tanpa penelusuran: %s", e)
         dicari, catatan = False, "Penelusuran web sedang tidak tersedia, jadi jawaban ini tanpa sumber."
         try:
             res = jalan(False)
         except Exception as e2:
-            return jsonify({"error": f"Cakra gagal menjawab: {str(e2)[:200]}"}), 502
+            log.warning("Cakra gagal menjawab: %s", e2)
+            return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e2))}), 502
     try:
         u = res.usage_metadata
         usage_add(model, int(getattr(u, "prompt_token_count", 0) or 0), int(getattr(u, "candidates_token_count", 0) or 0), int(getattr(u, "thoughts_token_count", 0) or 0))
@@ -18840,7 +18970,7 @@ def _cakra_tanya_jalan(d, pesan):
     if gm:
         for ch in (getattr(gm, "grounding_chunks", None) or [])[:12]:
             w = getattr(ch, "web", None)
-            if w and getattr(w, "uri", None):
+            if w and getattr(w, "uri", None) and str(w.uri).lower().startswith(("https://", "http://")):   # tolak javascript:/data: di tautan sumber
                 judul = str(getattr(w, "title", "") or "")[:160]
                 sumber.append({"judul": judul or "Sumber web", "url": str(w.uri), "domain": judul if "." in judul and " " not in judul else ""})
         kueri = [str(q)[:120] for q in (getattr(gm, "web_search_queries", None) or [])][:6]
