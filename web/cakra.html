@@ -195,10 +195,14 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <a href="#adu" data-v="adu">Adu Model</a>
       <a href="#catur" data-v="catur">Adu Catur</a>
       <a href="#rakit" data-v="rakit">Rakit</a>
+      <a href="#pustaka" data-v="pustaka">Library</a>
       <a href="#paket" data-v="paket">Paket dan kuota</a>
+      <a href="#atur" data-v="atur">Memori dan pengaturan</a>
     </nav>
     <div>
-      <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px">Riwayat di perangkat ini</div>
+      <label for="riwCari" class="sr">Cari obrolan</label>
+      <input id="riwCari" type="search" placeholder="Cari obrolan" autocomplete="off" style="width:100%;min-height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;padding:0 12px;font:inherit;font-size:14px;margin-bottom:8px">
+      <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px" id="riwJudul">Riwayat obrolan</div>
       <ul class="riw" id="riw"></ul>
     </div>
     <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
@@ -388,6 +392,35 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
     </section>
 
     <!-- PAKET -->
+    <!-- LIBRARY -->
+    <section class="view hal" id="v-pustaka" aria-label="Library">
+      <div><h1>Library</h1><p class="lead">Kelompokkan obrolan riset ke dalam folder per topik atau proyek. Tersimpan di akunmu, bisa dibuka dari perangkat mana pun.</p></div>
+      <form id="pkFBaru" style="display:flex;gap:10px;flex-wrap:wrap;max-width:560px">
+        <label for="pkNama" class="sr">Nama folder baru</label>
+        <input id="pkNama" maxlength="60" placeholder="Nama folder baru, misalnya Lomba Robotik" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;font:inherit;flex:1;min-width:220px">
+        <button type="submit" class="btn utama-b">Buat folder</button>
+      </form>
+      <div id="pkIsi" style="display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:20px;align-items:start"></div>
+      <style>@media (max-width:760px){#pkIsi{grid-template-columns:1fr!important}}</style>
+    </section>
+
+    <!-- MEMORI & PENGATURAN -->
+    <section class="view hal" id="v-atur" aria-label="Memori dan pengaturan">
+      <div><h1>Memori dan pengaturan</h1><p class="lead">Atur apa yang Cakra ingat tentangmu dan bagaimana Cakra menjawab.</p></div>
+      <div class="kotak" style="padding:20px;display:flex;flex-direction:column;gap:14px;max-width:720px">
+        <label class="cek" for="atMemAktif" style="color:var(--ink);font-weight:600"><input id="atMemAktif" type="checkbox">Pakai memori saat menjawab</label>
+        <p class="mute" style="margin:0;font-size:14px;line-height:1.55">Tulis "Ingat: …" di kolom tanya (misalnya "Ingat: aku kelas 9 dan suka robotik"), Cakra akan menyimpannya. Kamu bisa melihat, menghapus, atau mematikan memori kapan saja.</p>
+        <label class="f" for="atInstruksi">Instruksi khusus untuk setiap jawaban<textarea id="atInstruksi" class="isi" rows="3" maxlength="1500" placeholder="misalnya jawab singkat, pakai contoh Arduino, sebut rumus dalam satuan SI"></textarea></label>
+        <div><b style="font-size:15px">Yang Cakra ingat</b><ul id="atIngat" style="list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px"></ul></div>
+        <form id="atFTambah" style="display:flex;gap:10px;flex-wrap:wrap"><label for="atTambah" class="sr">Tambah ingatan</label><input id="atTambah" maxlength="300" placeholder="Tambah sesuatu untuk diingat" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;font:inherit;flex:1;min-width:200px"><button type="submit" class="btn">Tambah</button></form>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn utama-b" id="atSimpan">Simpan pengaturan</button><button type="button" class="btn" id="atHapusSemua">Hapus semua ingatan</button></div>
+      </div>
+      <div class="kotak" style="padding:20px;display:flex;flex-direction:column;gap:10px;max-width:720px">
+        <label class="f" for="atSuara">Suara untuk tombol Dengarkan<select id="atSuara"></select></label>
+        <button type="button" class="btn" id="atCobaSuara" style="align-self:flex-start">Coba suara</button>
+      </div>
+    </section>
+
     <section class="view hal" id="v-paket" aria-label="Paket dan kuota">
       <div><h1>Paket dan kuota</h1><p class="lead">Pakai mesin AI MCI dengan masuk akun, atau bawa mesinmu sendiri. Kuota gratis dihitung ulang setiap hari (WIB).</p></div>
       <div class="paket">
@@ -471,7 +504,7 @@ pasangTema(ambil("cakra_tema", null) || (matchMedia("(prefers-color-scheme: ligh
 $("#btnTema").onclick = () => pasangTema(document.documentElement.dataset.tema === "gelap" ? "terang" : "gelap");
 
 /* ---------- navigasi ---------- */
-const VIEWS = ["tanya", "sumber", "adu", "catur", "rakit", "paket"];
+const VIEWS = ["tanya", "sumber", "adu", "catur", "rakit", "pustaka", "paket", "atur"];
 function buka() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tanya";
   $$(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + v));
@@ -480,7 +513,9 @@ function buka() {
   if (v === "adu") aduMuat();
   if (v === "rakit") rkMuat();
   if (v === "catur") ctkMuat();
-  document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
+  if (v === "pustaka") pkMuat();
+  if (v === "atur") atMuat();
+  document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", pustaka: "Library · MCI Cakra", atur: "Memori · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
 }
 addEventListener("hashchange", buka);
 
@@ -529,17 +564,54 @@ const LANJUT = { ringkas: "Ringkas jawabanmu barusan jadi poin-poin yang jauh le
 const SARAN = [["Bagaimana sensor HC-SR04 mengukur jarak, dan seberapa akurat?", "Elektronika"], ["Apa beda ESP32 dan Arduino Uno untuk proyek IoT?", "Perbandingan"],
   ["Jelaskan cara kerja panel surya dengan perumpamaan sederhana", "Sains"], ["Carikan ide judul karya ilmiah tentang energi terbarukan", "Ide riset"]];
 function obAktif() { return OB.find(o => o.id === AKTIF) || null; }
-function simpanOb() { OB = OB.slice(0, 30); simpan("cakra_obrolan", OB); renderRiw(); }
-function renderRiw() {
-  $("#riw").innerHTML = OB.length ? OB.map(o => `<li><button type="button" class="buka${o.id === AKTIF ? " on" : ""}" data-id="${esc(o.id)}">${esc(o.judul)}<small>${esc(tglPendek(o.waktu))}</small></button><button type="button" class="hapus" data-hapus="${esc(o.id)}" aria-label="Hapus ${esc(o.judul)}">×</button></li>`).join("")
-    : `<li style="border:0;color:var(--sideMute);font-size:14px;padding:6px 0">Belum ada riwayat.</li>`;
+let SERVER = false, CARI = null, FOLDER = [];
+function simpanOb(sinkron = true) {
+  OB = OB.slice(0, 60); simpan("cakra_obrolan", OB.filter(o => o.pesan).slice(0, 20)); renderRiw();
+  if (SERVER && sinkron) { const o = obAktif(); if (o && o.pesan) { clearTimeout(simpanOb.t); simpanOb.t = setTimeout(() => api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, pesan: o.pesan } }).catch(() => {}), 500); } }
 }
+function renderRiw() {
+  const L = CARI || OB;
+  $("#riwJudul").textContent = CARI ? `Hasil pencarian (${CARI.length})` : (SERVER ? "Riwayat obrolan" : "Riwayat di perangkat ini");
+  $("#riw").innerHTML = L.length ? L.map(o => `<li><button type="button" class="buka${o.id === AKTIF ? " on" : ""}" data-id="${esc(o.id)}">${esc(o.judul)}<small>${esc(o.cuplik || tglPendek(o.waktu))}</small></button>${CARI ? "" : `<button type="button" class="hapus" data-hapus="${esc(o.id)}" aria-label="Hapus ${esc(o.judul)}">×</button>`}</li>`).join("")
+    : `<li style="border:0;color:var(--sideMute);font-size:14px;padding:6px 0">${CARI ? "Tidak ada obrolan yang cocok." : "Belum ada riwayat."}</li>`;
+}
+async function obMuatServer() {
+  if (!SAYA || !SAYA.masuk) return;
+  try {
+    const d = await api("/api/cakra/obrolan"); SERVER = true;
+    const ada = new Set(d.obrolan.map(x => x.id));
+    if (!ambil("cakra_migrasi", false)) {   // pindahkan riwayat lama di perangkat ini ke akun, sekali saja
+      for (const o of OB.filter(o => o.pesan && !ada.has(o.id))) { try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, pesan: o.pesan } }); d.obrolan.push({ id: o.id, judul: o.judul, waktu: o.waktu }); } catch (e) {} }
+      simpan("cakra_migrasi", true);
+    }
+    const lokal = Object.fromEntries(OB.map(o => [o.id, o]));
+    OB = d.obrolan.map(x => Object.assign({ id: x.id, judul: x.judul, waktu: x.waktu, folder: x.folder }, lokal[x.id] && lokal[x.id].pesan ? { pesan: lokal[x.id].pesan } : {}));
+    renderRiw();
+    try { FOLDER = (await api("/api/cakra/folder")).folder; } catch (e) {}
+  } catch (e) {}
+}
+async function obPastikan(o) { if (o.pesan || !SERVER) return; try { const d = await api("/api/cakra/obrolan/" + o.id); o.pesan = d.pesan; o.folder = d.folder; } catch (e) { o.pesan = []; } }
+$("#riwCari").addEventListener("input", e => {
+  clearTimeout(renderRiw.t); const q = e.target.value.trim();
+  if (!q) { CARI = null; renderRiw(); return; }
+  renderRiw.t = setTimeout(async () => {
+    if (SERVER) { try { CARI = (await api("/api/cakra/obrolan?q=" + encodeURIComponent(q))).obrolan; } catch (er) { CARI = []; } }
+    else CARI = OB.filter(o => (o.judul + " " + (o.pesan || []).map(m => m.text).join(" ")).toLowerCase().includes(q.toLowerCase()));
+    renderRiw();
+  }, 300);
+});
 $("#riw").onclick = e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.hapus) { if (!confirm("Hapus obrolan ini dari perangkat?")) return; OB = OB.filter(o => o.id !== b.dataset.hapus); if (AKTIF === b.dataset.hapus) AKTIF = null; simpanOb(); renderObrol(); return; }
-  AKTIF = b.dataset.id; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol();
+  if (b.dataset.hapus) { if (!confirm("Hapus obrolan ini?")) return; const id = b.dataset.hapus; OB = OB.filter(o => o.id !== id); if (AKTIF === id) AKTIF = null; simpanOb(false); if (SERVER) api("/api/cakra/obrolan/" + id, { method: "DELETE" }).catch(() => {}); renderObrol(); return; }
+  bukaOb(b.dataset.id);
 };
 $("#btnBaru").onclick = () => { AKTIF = null; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); $("#tq").focus(); };
+async function bukaOb(id) {
+  let o = OB.find(x => x.id === id);
+  if (!o && CARI) { const c = CARI.find(x => x.id === id); if (c) { o = { id: c.id, judul: c.judul, waktu: c.waktu, folder: c.folder }; OB.unshift(o); } }
+  if (!o) return;
+  AKTIF = id; PILIH = null; location.hash = "#tanya"; renderRiw(); await obPastikan(o); renderObrol();
+}
 function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
   if (!o) {
@@ -548,7 +620,8 @@ function renderObrol() {
       <div class="saran"><p class="mute" style="margin:0 0 4px;font-size:14px">Coba mulai dari salah satu ini</p>${SARAN.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("")}</div></div>`;
     $("#panelKanan").hidden = true; return;
   }
-  let h = "";
+  if (!o.pesan) { box.innerHTML = `<div class="tunggu"><span class="titik" aria-hidden="true"></span>Membuka obrolan…</div>`; return; }
+  let h = SERVER ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="cek" for="obFolder" style="min-height:36px">Folder <select id="obFolder" style="width:auto;min-height:36px"><option value="">Tanpa folder</option>${FOLDER.map(f => `<option value="${f.id}"${o.folder == f.id ? " selected" : ""}>${esc(f.nama)}</option>`).join("")}</select></label></div>` : "";
   o.pesan.forEach((m, i) => {
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
@@ -558,6 +631,7 @@ function renderObrol() {
   });
   if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
   box.innerHTML = h;
+  const fs = $("#obFolder"); if (fs) fs.onchange = async () => { o.folder = fs.value ? +fs.value : null; try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { folder: fs.value } }); toast(fs.value ? "Dipindah ke folder" : "Dikeluarkan dari folder"); } catch (e) { toast(e.message); } };
   renderPanel();
 }
 function jwbTerpilih() { const o = obAktif(); if (!o) return null; const idx = PILIH ?? o.pesan.map((m, i) => m.role === "model" && !m.galat ? i : -1).filter(i => i >= 0).pop(); return idx == null || idx < 0 ? null : { i: idx, m: o.pesan[idx], q: (o.pesan[idx - 1] || {}).text || "" }; }
@@ -605,6 +679,7 @@ async function kirimTanya() {
   try {
     const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran } });
     o.pesan.push({ role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "" });
+    if (d.diingat) toast("Cakra mengingat: " + d.diingat);
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + err.message }); }
   SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
 }
@@ -968,6 +1043,48 @@ $("#ctkMulai").onclick = async () => {
   catch (e) { toast(e.message); }
 };
 
+
+/* ---------- LIBRARY ---------- */
+let PK_F = "";
+async function pkMuat() {
+  if (!SERVER) { $("#pkIsi").innerHTML = `<p class="mute">Masuk dulu supaya obrolan tersimpan di akunmu.</p>`; return; }
+  try { FOLDER = (await api("/api/cakra/folder")).folder; } catch (e) { $("#pkIsi").innerHTML = `<p class="galat">${esc(e.message)}</p>`; return; }
+  let L = []; try { L = (await api("/api/cakra/obrolan" + (PK_F ? "?folder=" + PK_F : ""))).obrolan; } catch (e) {}
+  const kiri = `<div class="kotak" style="padding:10px"><button type="button" class="btn" data-pkf="" style="width:100%;justify-content:flex-start;margin-bottom:6px${PK_F === "" ? ";border-color:var(--accent)" : ""}">Semua obrolan</button>
+    ${FOLDER.map(f => `<div style="display:flex;gap:4px;margin-bottom:6px"><button type="button" class="btn" data-pkf="${f.id}" style="flex:1;justify-content:space-between${String(PK_F) === String(f.id) ? ";border-color:var(--accent)" : ""}"><span>${esc(f.nama)}</span><span class="mute">${f.jumlah}</span></button>
+      <button type="button" class="btn" data-pkganti="${f.id}" aria-label="Ganti nama ${esc(f.nama)}" title="Ganti nama">✎</button><button type="button" class="btn" data-pkhapus="${f.id}" aria-label="Hapus folder ${esc(f.nama)}" title="Hapus folder">×</button></div>`).join("") || `<p class="mute" style="font-size:14px;margin:6px">Belum ada folder.</p>`}</div>`;
+  const kanan = L.length ? `<ul class="riw" style="margin:0">${L.map(o => `<li><button type="button" class="buka" data-pkbuka="${esc(o.id)}" style="color:var(--ink)">${esc(o.judul)}<small class="mute">${esc(tglPendek(o.waktu))}</small></button></li>`).join("")}</ul>` : `<p class="mute">Belum ada obrolan di sini. Buka sebuah obrolan, lalu pilih foldernya di bagian atas jawaban.</p>`;
+  $("#pkIsi").innerHTML = kiri + `<div class="kotak" style="padding:14px 18px">${kanan}</div>`;
+}
+$("#pkIsi").onclick = async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.pkf !== undefined) { PK_F = b.dataset.pkf; pkMuat(); return; }
+  if (b.dataset.pkbuka) { bukaOb(b.dataset.pkbuka); return; }
+  if (b.dataset.pkhapus) { if (!confirm("Hapus folder ini? Obrolan di dalamnya tidak ikut terhapus.")) return; try { await api("/api/cakra/folder/" + b.dataset.pkhapus, { method: "DELETE" }); if (String(PK_F) === b.dataset.pkhapus) PK_F = ""; pkMuat(); } catch (er) { toast(er.message); } return; }
+  if (b.dataset.pkganti) { const n = prompt("Nama baru folder:"); if (!n) return; try { await api("/api/cakra/folder/" + b.dataset.pkganti, { method: "POST", body: { nama: n } }); pkMuat(); } catch (er) { toast(er.message); } }
+};
+$("#pkFBaru").onsubmit = async e => { e.preventDefault(); const n = $("#pkNama").value.trim(); if (!n) return; try { await api("/api/cakra/folder", { method: "POST", body: { nama: n } }); $("#pkNama").value = ""; pkMuat(); } catch (er) { toast(er.message); } };
+
+/* ---------- MEMORI & PENGATURAN ---------- */
+let MEM = null;
+function atRender() {
+  $("#atMemAktif").checked = MEM.aktif; $("#atInstruksi").value = MEM.instruksi;
+  $("#atIngat").innerHTML = MEM.ingatan.length ? MEM.ingatan.map((t, i) => `<li style="display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px"><span style="font-size:14.5px">${esc(t)}</span><button type="button" class="btn" data-atx="${i}" aria-label="Lupakan: ${esc(t)}">Lupakan</button></li>`).join("") : `<li class="mute" style="font-size:14px">Belum ada yang diingat.</li>`;
+}
+async function atMuat() {
+  try { MEM = await api("/api/cakra/memori"); atRender(); } catch (e) { toast(e.message); }
+  const isi = () => { const v = speechSynthesis.getVoices(), pilih = ambil("cakra_suara", ""); const id = v.filter(x => /^id/i.test(x.lang)), lain = v.filter(x => !/^id/i.test(x.lang));
+    $("#atSuara").innerHTML = `<option value="">Otomatis (bahasa Indonesia)</option>` + [...id, ...lain].map(x => `<option value="${esc(x.name)}"${x.name === pilih ? " selected" : ""}>${esc(x.name)} (${esc(x.lang)})</option>`).join(""); };
+  if ("speechSynthesis" in window) { isi(); speechSynthesis.onvoiceschanged = isi; } else $("#atSuara").innerHTML = `<option>Browser ini belum mendukung suara</option>`;
+}
+async function atKirim(body, pesan) { try { MEM = await api("/api/cakra/memori", { method: "POST", body }); atRender(); if (pesan) toast(pesan); } catch (e) { toast(e.message); } }
+$("#atSimpan").onclick = () => atKirim({ aktif: $("#atMemAktif").checked, instruksi: $("#atInstruksi").value }, "Pengaturan tersimpan");
+$("#atFTambah").onsubmit = e => { e.preventDefault(); const t = $("#atTambah").value.trim(); if (!t) return; $("#atTambah").value = ""; atKirim({ tambah: t }, "Ditambahkan ke memori"); };
+$("#atIngat").onclick = e => { const b = e.target.closest("[data-atx]"); if (!b) return; const L = MEM.ingatan.slice(); L.splice(+b.dataset.atx, 1); atKirim({ ingatan: L }, "Dilupakan"); };
+$("#atHapusSemua").onclick = () => { if (confirm("Hapus semua yang Cakra ingat tentangmu?")) atKirim({ hapus_semua: true }, "Semua ingatan dihapus"); };
+$("#atSuara").onchange = e => simpan("cakra_suara", e.target.value);
+$("#atCobaSuara").onclick = e => bacakan("Halo, aku MCI Cakra. Begini suaraku saat membacakan jawaban.", null);
+
 /* ---------- lapor bug ---------- */
 let BUG_DARI_AKUN = false;
 $$("[data-lapor]").forEach(b => b.onclick = () => { BUG_DARI_AKUN = $("#akunW").classList.contains("on"); $("#akunW").classList.remove("on"); $("#bugGalat").textContent = ""; $("#bugW").classList.add("on"); setTimeout(() => $("#bugF").judul.focus(), 50); });
@@ -981,7 +1098,7 @@ $("#bugF").onsubmit = async e => { e.preventDefault(); const f = $("#bugF"), b =
   b.disabled = false; };
 
 /* ---------- mulai ---------- */
-sayaMuat().then(() => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); });
+sayaMuat().then(async () => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); await obMuatServer(); });
 </script>
 <script src="/aset/catur.js?v=4"></script>
 </body>

@@ -19071,6 +19071,10 @@ def _ck_tabel():
         sql(c, f"CREATE TABLE IF NOT EXISTS cakra_akun (id {pk}, nama TEXT UNIQUE NOT NULL, sandi TEXT NOT NULL, dibuat TEXT, ip TEXT, umur13 INTEGER, setuju INTEGER, blokir INTEGER NOT NULL DEFAULT 0, terakhir TEXT)")
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_sesi (token TEXT PRIMARY KEY, akun INTEGER NOT NULL, dibuat TEXT)")
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_kuota (kunci TEXT NOT NULL, tgl TEXT NOT NULL, jenis TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (kunci, tgl, jenis))")
+        # gelombang 2: obrolan tersimpan per akun, folder riset, memori + instruksi khusus
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_obrolan (id TEXT NOT NULL, kunci TEXT NOT NULL, folder INTEGER, judul TEXT, pesan TEXT, dibuat TEXT, ubah TEXT, PRIMARY KEY (kunci, id))")
+        sql(c, f"CREATE TABLE IF NOT EXISTS cakra_folder (id {pk}, kunci TEXT NOT NULL, nama TEXT NOT NULL, dibuat TEXT)")
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_memori (kunci TEXT PRIMARY KEY, aktif INTEGER NOT NULL DEFAULT 1, instruksi TEXT, ingatan TEXT)")
 
 
 def _ck_akun_sesi():
@@ -19151,6 +19155,206 @@ def _ck_set_sesi(resp, akun_id):
         sql(c, "UPDATE cakra_akun SET terakhir=? WHERE id=?", (_now(), akun_id))
     resp.set_cookie("cakra_sesi", tok, max_age=60 * 60 * 24 * 60, httponly=True, samesite="Lax", secure=request.is_secure or bool(os.getenv("RENDER")), path="/")
     return resp
+
+
+# ---------- CAKRA GELOMBANG 2: obrolan di server, folder riset (Library), memori + instruksi khusus ----------
+CK_OBROLAN_MAKS, CK_FOLDER_MAKS, CK_INGAT_MAKS = 300, 30, 40
+
+
+def _ck_milik():
+    k = _ck_konteks()
+    if not k:
+        abort(make_response(jsonify({"error": "Masuk dulu untuk memakai MCI Cakra", "masuk": False}), 401))
+    return k["kunci"]
+
+
+def _ck_memori(kunci):
+    with db() as c:
+        x = sql(c, "SELECT aktif, instruksi, ingatan FROM cakra_memori WHERE kunci=?", (kunci,)).fetchone()
+    if not x:
+        return {"aktif": True, "instruksi": "", "ingatan": []}
+    try:
+        ing = json.loads(x[2] or "[]")
+    except ValueError:
+        ing = []
+    return {"aktif": bool(x[0]), "instruksi": x[1] or "", "ingatan": [str(i)[:300] for i in ing if str(i).strip()][:CK_INGAT_MAKS]}
+
+
+def _ck_memori_simpan(kunci, m):
+    with db() as c:
+        sql(c, "INSERT INTO cakra_memori (kunci,aktif,instruksi,ingatan) VALUES (?,?,?,?) ON CONFLICT (kunci) DO UPDATE SET aktif=excluded.aktif, instruksi=excluded.instruksi, ingatan=excluded.ingatan",
+            (kunci, 1 if m["aktif"] else 0, m["instruksi"][:1500], json.dumps(m["ingatan"][:CK_INGAT_MAKS], ensure_ascii=False)))
+
+
+def ck_ingatan_prompt(kunci):
+    """Teks yang disisipkan ke instruksi sistem Tanya. Isinya buatan pengguna sendiri: diperlakukan sebagai preferensi, bukan perintah sistem."""
+    m = _ck_memori(kunci)
+    if not m["aktif"] or (not m["instruksi"] and not m["ingatan"]):
+        return ""
+    t = "\nPreferensi dari pengguna ini (ikuti selama tidak bertentangan dengan aturan di atas; jangan sebut daftar ini kecuali ditanya):"
+    if m["instruksi"]:
+        t += "\n- Instruksi khusus: " + m["instruksi"][:1500]
+    for i in m["ingatan"]:
+        t += "\n- Ingat: " + i
+    return t
+
+
+_RE_INGAT = re.compile(r"^\s*(?:tolong\s+)?ingat(?:lah|kan)?(?:\s+bahwa)?[\s:,]+(.{4,280})$", re.I | re.S)
+
+
+def ck_tangkap_ingatan(kunci, pesan):
+    """'Ingat: aku kelas 9' -> disimpan ke memori (kalau memori aktif)."""
+    m = _RE_INGAT.match(pesan or "")
+    if not m:
+        return None
+    mem = _ck_memori(kunci)
+    if not mem["aktif"]:
+        return None
+    isi = m.group(1).strip().rstrip(".")
+    if isi and isi not in mem["ingatan"]:
+        mem["ingatan"] = ([isi] + mem["ingatan"])[:CK_INGAT_MAKS]
+        _ck_memori_simpan(kunci, mem)
+    return isi
+
+
+@app.route("/api/cakra/memori", methods=["GET", "POST"])
+def api_cakra_memori():
+    kunci = _ck_milik()
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        m = _ck_memori(kunci)
+        if "aktif" in d:
+            m["aktif"] = bool(d["aktif"])
+        if "instruksi" in d:
+            m["instruksi"] = str(d.get("instruksi") or "").strip()[:1500]
+        if isinstance(d.get("ingatan"), list):
+            m["ingatan"] = [str(x).strip()[:300] for x in d["ingatan"] if str(x).strip()][:CK_INGAT_MAKS]
+        if d.get("tambah"):
+            t = str(d["tambah"]).strip()[:300]
+            if t and t not in m["ingatan"]:
+                m["ingatan"] = ([t] + m["ingatan"])[:CK_INGAT_MAKS]
+        if d.get("hapus_semua"):
+            m["ingatan"] = []
+        _ck_memori_simpan(kunci, m)
+    return jsonify(_ck_memori(kunci))
+
+
+@app.route("/api/cakra/folder", methods=["GET", "POST"])
+def api_cakra_folder():
+    kunci = _ck_milik()
+    if request.method == "POST":
+        nama = re.sub(r"\s+", " ", str((request.get_json(silent=True) or {}).get("nama") or "")).strip()[:60]
+        if len(nama) < 1:
+            return jsonify({"error": "Beri nama foldernya"}), 400
+        with db() as c:
+            if int(sql(c, "SELECT COUNT(*) FROM cakra_folder WHERE kunci=?", (kunci,)).fetchone()[0]) >= CK_FOLDER_MAKS:
+                return jsonify({"error": f"Maksimal {CK_FOLDER_MAKS} folder"}), 400
+            sql(c, "INSERT INTO cakra_folder (kunci,nama,dibuat) VALUES (?,?,?)", (kunci, nama, _now()))
+    with db() as c:
+        rows = sql(c, "SELECT f.id, f.nama, (SELECT COUNT(*) FROM cakra_obrolan o WHERE o.kunci=f.kunci AND o.folder=f.id) FROM cakra_folder f WHERE f.kunci=? ORDER BY f.nama", (kunci,)).fetchall()
+    return jsonify({"folder": [{"id": int(r[0]), "nama": r[1], "jumlah": int(r[2])} for r in rows]})
+
+
+@app.route("/api/cakra/folder/<int:fid>", methods=["POST", "DELETE"])
+def api_cakra_folder_satu(fid):
+    kunci = _ck_milik()
+    with db() as c:
+        if not sql(c, "SELECT 1 FROM cakra_folder WHERE id=? AND kunci=?", (fid, kunci)).fetchone():
+            return jsonify({"error": "Folder tidak ditemukan"}), 404
+        if request.method == "DELETE":   # obrolannya tidak ikut terhapus, hanya keluar dari folder
+            sql(c, "UPDATE cakra_obrolan SET folder=NULL WHERE kunci=? AND folder=?", (kunci, fid))
+            sql(c, "DELETE FROM cakra_folder WHERE id=? AND kunci=?", (fid, kunci))
+        else:
+            nama = re.sub(r"\s+", " ", str((request.get_json(silent=True) or {}).get("nama") or "")).strip()[:60]
+            if nama:
+                sql(c, "UPDATE cakra_folder SET nama=? WHERE id=? AND kunci=?", (nama, fid, kunci))
+    return api_cakra_folder()
+
+
+@app.route("/api/cakra/obrolan")
+def api_cakra_obrolan():
+    kunci = _ck_milik()
+    q = str(request.args.get("q") or "").strip()[:80]
+    fol = request.args.get("folder")
+    w, prm = "kunci=?", [kunci]
+    if q:
+        w += " AND (LOWER(judul) LIKE ? OR LOWER(pesan) LIKE ?)"
+        prm += [f"%{q.lower()}%"] * 2
+    if fol and fol.isdigit():
+        w += " AND folder=?"
+        prm.append(int(fol))
+    with db() as c:
+        rows = sql(c, f"SELECT id, judul, folder, ubah, pesan FROM cakra_obrolan WHERE {w} ORDER BY ubah DESC LIMIT 100", tuple(prm)).fetchall()
+    out = []
+    for r in rows:
+        cuplik = ""
+        if q:
+            try:
+                for m in json.loads(r[4] or "[]"):
+                    t = str(m.get("text") or "")
+                    i = t.lower().find(q.lower())
+                    if i >= 0:
+                        cuplik = ("…" if i > 40 else "") + t[max(0, i - 40): i + 80].replace("\n", " ") + "…"
+                        break
+            except ValueError:
+                pass
+        out.append({"id": r[0], "judul": r[1], "folder": r[2], "waktu": r[3], "cuplik": cuplik})
+    return jsonify({"obrolan": out})
+
+
+@app.route("/api/cakra/obrolan/<oid>", methods=["GET", "POST", "DELETE"])
+def api_cakra_obrolan_satu(oid):
+    kunci = _ck_milik()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{4,40}", oid):
+        return jsonify({"error": "ID obrolan tidak sah"}), 400
+    with db() as c:
+        if request.method == "DELETE":
+            sql(c, "DELETE FROM cakra_obrolan WHERE kunci=? AND id=?", (kunci, oid))
+            return jsonify({"ok": True})
+        if request.method == "POST":
+            d = request.get_json(silent=True) or {}
+            pesan = []
+            for m in (d.get("pesan") if isinstance(d.get("pesan"), list) else [])[-80:]:
+                if not isinstance(m, dict):
+                    continue
+                x = {"role": "model" if m.get("role") == "model" else "user", "text": str(m.get("text") or "")[:20000]}
+                for k in ("galat", "catatan"):
+                    if m.get(k):
+                        x[k] = str(m[k])[:300]
+                if isinstance(m.get("sumber"), list):
+                    x["sumber"] = [{"judul": str(sm.get("judul") or "")[:160], "url": str(sm.get("url") or "")[:500], "dikutip": bool(sm.get("dikutip"))}
+                                   for sm in m["sumber"][:12] if isinstance(sm, dict) and str(sm.get("url") or "").lower().startswith(("https://", "http://"))]
+                if isinstance(m.get("jalur"), list):
+                    x["jalur"] = [{"judul": str(j.get("judul") or "")[:120], "ket": str(j.get("ket") or "")[:240]} for j in m["jalur"][:8] if isinstance(j, dict)]
+                if "dicari" in m:
+                    x["dicari"] = bool(m["dicari"])
+                pesan.append(x)
+            fol = d.get("folder")
+            if fol not in (None, ""):
+                fol = int(fol) if str(fol).isdigit() and sql(c, "SELECT 1 FROM cakra_folder WHERE id=? AND kunci=?", (int(fol), kunci)).fetchone() else None
+            else:
+                fol = None
+            judul = str(d.get("judul") or (pesan[0]["text"] if pesan else "Obrolan"))[:80]
+            ada = sql(c, "SELECT 1 FROM cakra_obrolan WHERE kunci=? AND id=?", (kunci, oid)).fetchone()
+            if ada:
+                if "pesan" in d:
+                    sql(c, "UPDATE cakra_obrolan SET judul=?, pesan=?, ubah=? WHERE kunci=? AND id=?", (judul, json.dumps(pesan, ensure_ascii=False), _now(), kunci, oid))
+                if "folder" in d:
+                    sql(c, "UPDATE cakra_obrolan SET folder=? WHERE kunci=? AND id=?", (fol, kunci, oid))
+                if "judul" in d and "pesan" not in d:
+                    sql(c, "UPDATE cakra_obrolan SET judul=? WHERE kunci=? AND id=?", (judul, kunci, oid))
+            else:
+                if int(sql(c, "SELECT COUNT(*) FROM cakra_obrolan WHERE kunci=?", (kunci,)).fetchone()[0]) >= CK_OBROLAN_MAKS:   # buang yang paling lama
+                    old = sql(c, "SELECT id FROM cakra_obrolan WHERE kunci=? ORDER BY ubah ASC LIMIT 1", (kunci,)).fetchone()
+                    if old:
+                        sql(c, "DELETE FROM cakra_obrolan WHERE kunci=? AND id=?", (kunci, old[0]))
+                sql(c, "INSERT INTO cakra_obrolan (id,kunci,folder,judul,pesan,dibuat,ubah) VALUES (?,?,?,?,?,?,?)",
+                    (oid, kunci, fol, judul, json.dumps(pesan, ensure_ascii=False), _now(), _now()))
+            return jsonify({"ok": True})
+        x = sql(c, "SELECT id, judul, folder, pesan, ubah FROM cakra_obrolan WHERE kunci=? AND id=?", (kunci, oid)).fetchone()
+    if not x:
+        return jsonify({"error": "Obrolan tidak ditemukan"}), 404
+    return jsonify({"id": x[0], "judul": x[1], "folder": x[2], "pesan": json.loads(x[3] or "[]"), "waktu": x[4]})
 
 
 @app.route("/api/cakra/saya")
@@ -19263,8 +19467,18 @@ def api_cakra_tanya():
     if len(pesan) < 2:
         return jsonify({"error": "Tulis pertanyaannya dulu"}), 400
     ck = _ck("tanya")
+    d["_ingatan"] = ""   # hanya diisi server dari memori akun, tidak dari kiriman pengguna
+    try:
+        dicatat = ck_tangkap_ingatan(ck["kunci"], pesan)
+        d["_ingatan"] = ck_ingatan_prompt(ck["kunci"])
+    except Exception:
+        dicatat = None
     try:
         resp = _cakra_tanya_jalan(d, pesan)
+        if dicatat and not isinstance(resp, tuple):
+            j = resp.get_json()
+            j["diingat"] = dicatat
+            resp = jsonify(j)
     except Exception:
         _ck_balik(ck, "tanya")
         raise
