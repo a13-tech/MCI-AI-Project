@@ -3293,7 +3293,8 @@ def _tandai_aktor():
 @app.before_request
 def guard():
     if (request.method not in ("GET", "HEAD") and request.path != "/login" and request.headers.get("X-MCI") != "1"
-            and not (request.path == "/api/herald/asisten" and request.headers.get("X-Herald-Kunci"))):   # Pintasan Apple: masuk pakai kunci, bukan cookie
+            and not (request.path == "/api/herald/asisten" and request.headers.get("X-Herald-Kunci"))   # Pintasan Apple: masuk pakai kunci, bukan cookie
+            and not (request.path.startswith("/v1/") and request.headers.get("Authorization", "").startswith("Bearer sk-mci-"))):   # API developer Cakra
         abort(403)
 
 
@@ -19053,7 +19054,7 @@ def api_bug_daftar():
 
 # ---------- MCI CAKRA UMUM: akun, kuota harian, jadwal buka (CEO 6 Des 2026: buka 12.00 WIB) ----------
 CAKRA_BUKA = datetime(2026, 12, 6, 5, 0, tzinfo=timezone.utc)   # = 6 Des 2026 12.00 WIB
-CAKRA_KUOTA = {"tanya": 30, "adu": 10}          # per akun per hari (WIB); CEO tanpa batas. Rakit & Adu BPR: segera hadir untuk umum
+CAKRA_KUOTA = {"tanya": 30, "adu": 10, "gambar": 3, "api": 100}          # per akun per hari (WIB); CEO tanpa batas. Rakit & Adu BPR: segera hadir untuk umum
 CAKRA_DAFTAR_IP_HARI = 3
 _CK_GAGAL = {}
 
@@ -19075,6 +19076,8 @@ def _ck_tabel():
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_obrolan (id TEXT NOT NULL, kunci TEXT NOT NULL, folder INTEGER, judul TEXT, pesan TEXT, dibuat TEXT, ubah TEXT, PRIMARY KEY (kunci, id))")
         sql(c, f"CREATE TABLE IF NOT EXISTS cakra_folder (id {pk}, kunci TEXT NOT NULL, nama TEXT NOT NULL, dibuat TEXT)")
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_memori (kunci TEXT PRIMARY KEY, aktif INTEGER NOT NULL DEFAULT 1, instruksi TEXT, ingatan TEXT)")
+        # gelombang 3: kunci API developer (disimpan teracak, tampil sekali)
+        sql(c, f"CREATE TABLE IF NOT EXISTS cakra_api_kunci (id {pk}, pemilik TEXT NOT NULL, nama TEXT, hash TEXT UNIQUE NOT NULL, awalan TEXT, dibuat TEXT, terakhir TEXT, dipakai INTEGER NOT NULL DEFAULT 0)")
 
 
 def _ck_akun_sesi():
@@ -19357,6 +19360,179 @@ def api_cakra_obrolan_satu(oid):
     return jsonify({"id": x[0], "judul": x[1], "folder": x[2], "pesan": json.loads(x[3] or "[]"), "waktu": x[4]})
 
 
+# ---------- CAKRA GELOMBANG 3: buat gambar, API developer (OpenAI-compatible), halaman publik ----------
+_GBR_TOLAK = re.compile(r"\b(telanjang|bugil|porno?|bokep|seks|sex|nsfw|nude|naked|hentai|vulgar|payudara|kelamin|mesum|sange|lingerie|gore|mutilasi|"
+                        r"sadis|darah\s+muncrat|bunuh\s+diri|self\s*harm|terroris|bom\s+rakitan|swastika)\b", re.I)
+
+
+def _gbr_aman(prompt):
+    """Saring prompt gambar untuk pengguna 13+: kata terlarang + penilaian singkat mesin AI. Gagal menilai = ditolak (aman dulu)."""
+    if _GBR_TOLAK.search(prompt):
+        return False
+    kh = kunci_hydrogen()
+    cl, model = (client_kunci(kh), HYDROGEN_MODEL) if kh else (client("canvas"), MODEL)
+    if not cl:
+        return False
+    try:
+        r = cl.models.generate_content(model=model, contents=[types.Content(role="user", parts=[types.Part(text=
+            "Nilai permintaan gambar berikut untuk aplikasi pelajar berumur 13 tahun ke atas. Jawab TOLAK kalau berisi unsur seksual atau sugestif, "
+            "kekerasan atau darah, senjata untuk menyakiti, kebencian, narkoba, wajah atau nama orang nyata (tokoh, artis, teman), anak-anak dalam konteks tidak pantas, "
+            "atau tiruan logo/karakter berhak cipta. Selain itu jawab AMAN. Jawab satu kata saja.\n\nPermintaan: " + prompt[:600])])],
+            config=types.GenerateContentConfig(max_output_tokens=10))
+        return "AMAN" in (r.text or "").upper() and "TOLAK" not in (r.text or "").upper()
+    except Exception as e:
+        log.warning("penilaian prompt gambar gagal: %s", e)
+        return False
+
+
+@app.route("/api/cakra/gambar", methods=["POST"])
+def api_cakra_gambar():
+    d = request.get_json(silent=True) or {}
+    prompt = re.sub(r"\s+", " ", str(d.get("prompt") or "")).strip()[:600]
+    if len(prompt) < 4:
+        return jsonify({"error": "Ceritakan gambar yang ingin dibuat"}), 400
+    if not (CF_ACCOUNT and CF_TOKEN):
+        return jsonify({"error": "Pembuat gambar belum aktif"}), 503
+    if img_today() >= IMG_DAILY:
+        return jsonify({"error": "Kuota pembuat gambar MCI hari ini sudah habis. Coba lagi besok."}), 429
+    if not _gbr_aman(prompt):
+        return jsonify({"error": "Permintaan gambar ini tidak bisa dibuat. Coba gambarkan hal lain, misalnya alat, tempat, hewan, atau ilustrasi konsep."}), 400
+    ck = _ck("gambar")
+    if not LOOP:
+        _ck_balik(ck, "gambar")
+        return jsonify({"error": "Mesin belum siap"}), 503
+    try:
+        async def _jalan():
+            en = await img_prompt(prompt)
+            data, mime = await cf_run(CF_MODEL, {"prompt": en, "steps": 4})
+            await asyncio.to_thread(usage_add, CF_MODEL, 0, 0, 0)
+            return data, mime
+        data, mime = asyncio.run_coroutine_threadsafe(_jalan(), LOOP).result(150)
+    except Exception as e:
+        _ck_balik(ck, "gambar")
+        log.warning("Cakra gambar gagal: %s", e)
+        return jsonify({"error": "Gambar gagal dibuat, coba lagi sebentar."}), 502
+    _cakra_catat("gambar", prompt, "[gambar]", None, "studio", 0)
+    return jsonify({"gambar": f"data:{mime};base64," + base64.b64encode(data).decode(), "prompt": prompt, "kuota": _ck_kuota_out(ck)})
+
+
+# --- API developer ---
+CK_API_MODEL = {"mci-7.5-cipher": "zahravi", "mci-7-cipher": "kairo", "mci-4.9-vertex": "aether", "mci-1-genesis": "vortex", "mci-1-genesis-lite": "helix"}
+CK_API_KUNCI_MAKS = 2
+_CK_API_MENIT = {}
+
+
+@app.route("/api/cakra/apikey", methods=["GET", "POST"])
+def api_cakra_apikey():
+    pemilik = _ck_milik()
+    if request.method == "POST":
+        nama = re.sub(r"\s+", " ", str((request.get_json(silent=True) or {}).get("nama") or "Kunci saya")).strip()[:40]
+        with db() as c:
+            if int(sql(c, "SELECT COUNT(*) FROM cakra_api_kunci WHERE pemilik=?", (pemilik,)).fetchone()[0]) >= CK_API_KUNCI_MAKS:
+                return jsonify({"error": f"Maksimal {CK_API_KUNCI_MAKS} kunci per akun. Hapus satu dulu."}), 400
+            k = "sk-mci-" + secrets.token_urlsafe(30)
+            sql(c, "INSERT INTO cakra_api_kunci (pemilik,nama,hash,awalan,dibuat) VALUES (?,?,?,?,?)",
+                (pemilik, nama, hashlib.sha256(k.encode()).hexdigest(), k[:12], _now()))
+        out = api_cakra_apikey_daftar(pemilik)
+        out["kunci_baru"] = k
+        return jsonify(out)
+    return jsonify(api_cakra_apikey_daftar(pemilik))
+
+
+def api_cakra_apikey_daftar(pemilik):
+    with db() as c:
+        rows = sql(c, "SELECT id,nama,awalan,dibuat,terakhir,dipakai FROM cakra_api_kunci WHERE pemilik=? ORDER BY id", (pemilik,)).fetchall()
+    return {"kunci": [{"id": int(r[0]), "nama": r[1], "awalan": r[2] + "…", "dibuat": r[3], "terakhir": r[4], "dipakai": int(r[5] or 0)} for r in rows],
+            "batas_harian": CAKRA_KUOTA["api"], "pakai_hari_ini": _ck_pakai(pemilik, "api"), "model": list(CK_API_MODEL)}
+
+
+@app.route("/api/cakra/apikey/<int:kid>", methods=["DELETE"])
+def api_cakra_apikey_hapus(kid):
+    pemilik = _ck_milik()
+    with db() as c:
+        sql(c, "DELETE FROM cakra_api_kunci WHERE id=? AND pemilik=?", (kid, pemilik))
+    return jsonify(api_cakra_apikey_daftar(pemilik))
+
+
+def _v1_galat(pesan, kode, jenis="invalid_request_error"):
+    return jsonify({"error": {"message": pesan, "type": jenis, "code": kode}}), kode
+
+
+def _v1_pemilik():
+    tok = request.headers.get("Authorization", "")[7:].strip()
+    if not tok.startswith("sk-mci-"):
+        return None
+    with db() as c:
+        x = sql(c, "SELECT id, pemilik FROM cakra_api_kunci WHERE hash=?", (hashlib.sha256(tok.encode()).hexdigest(),)).fetchone()
+        if x:
+            sql(c, "UPDATE cakra_api_kunci SET terakhir=?, dipakai=dipakai+1 WHERE id=?", (_now(), x[0]))
+    return (int(x[0]), x[1]) if x else None
+
+
+@app.route("/v1/models")
+def v1_models():
+    if not _v1_pemilik():
+        return _v1_galat("Kunci API tidak sah", 401, "authentication_error")
+    return jsonify({"object": "list", "data": [{"id": m, "object": "model", "owned_by": "mci", "name": _CAKRA_NAMA[a]} for m, a in CK_API_MODEL.items()]})
+
+
+@app.route("/v1/chat/completions", methods=["POST"])
+def v1_chat():
+    pk = _v1_pemilik()
+    if not pk:
+        return _v1_galat("Kunci API tidak sah. Buat kunci di MCI Cakra → Memori dan pengaturan.", 401, "authentication_error")
+    kid, pemilik = pk
+    now = time.time()
+    L = [t for t in _CK_API_MENIT.get(kid, []) if now - t < 60]
+    if len(L) >= 20:
+        return _v1_galat("Terlalu banyak permintaan: maksimal 20 per menit per kunci", 429, "rate_limit_error")
+    L.append(now)
+    _CK_API_MENIT[kid] = L
+    d = request.get_json(silent=True) or {}
+    model = str(d.get("model") or "mci-7.5-cipher")
+    if model not in CK_API_MODEL:
+        return _v1_galat(f"Model tidak dikenal. Pilihan: {', '.join(CK_API_MODEL)}", 400)
+    msgs = [m for m in (d.get("messages") if isinstance(d.get("messages"), list) else []) if isinstance(m, dict)][-20:]
+    if not msgs:
+        return _v1_galat("messages wajib diisi", 400)
+    def teks(m):
+        c = m.get("content")
+        if isinstance(c, list):
+            return " ".join(str(x.get("text") or "") for x in c if isinstance(x, dict))
+        return str(c or "")
+    sistem = CAKRA_SISTEM + "".join("\n" + teks(m)[:2000] for m in msgs if m.get("role") == "system")
+    percakapan = "\n\n".join(("Pengguna: " if m.get("role") != "assistant" else "Asisten: ") + teks(m)[:6000] for m in msgs if m.get("role") != "system")
+    alias = CK_API_MODEL[model]
+    if not adu_siap(_CAKRA_ASLI[alias]):
+        return _v1_galat("Model sedang tidak tersedia", 503, "server_error")
+    if pemilik != "ceo":
+        with db() as c:
+            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (pemilik, today(), "api"))
+            ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (pemilik, today(), "api", CAKRA_KUOTA["api"])).rowcount
+        if not ok:
+            return _v1_galat(f"Kuota API harian habis ({CAKRA_KUOTA['api']} permintaan/hari)", 429, "rate_limit_error")
+    r = adu_satu(_CAKRA_ASLI[alias], percakapan + ("\n\nAsisten:" if len(msgs) > 1 else ""), sistem)
+    if not r["ok"]:
+        if pemilik != "ceo":
+            _ck_tambah(pemilik, "api", -1)
+        return _v1_galat("Model gagal menjawab: " + _cakra_galat(r["teks"]), 502, "server_error")
+    jawab = r["teks"]
+    rid, dibuat = "chatcmpl-mci" + secrets.token_hex(8), int(time.time())
+    _cakra_catat("api", percakapan[-2000:], jawab, None, alias, r.get("detik") or 0)
+    if d.get("stream"):
+        def aliran():
+            for i in range(0, len(jawab), 60):
+                yield "data: " + json.dumps({"id": rid, "object": "chat.completion.chunk", "created": dibuat, "model": model,
+                                             "choices": [{"index": 0, "delta": {"content": jawab[i:i + 60]}, "finish_reason": None}]}, ensure_ascii=False) + "\n\n"
+            yield "data: " + json.dumps({"id": rid, "object": "chat.completion.chunk", "created": dibuat, "model": model,
+                                         "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return Response(aliran(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache"})
+    return jsonify({"id": rid, "object": "chat.completion", "created": dibuat, "model": model,
+                    "choices": [{"index": 0, "message": {"role": "assistant", "content": jawab}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": len(percakapan) // 4, "completion_tokens": len(jawab) // 4, "total_tokens": (len(percakapan) + len(jawab)) // 4}})
+
+
 @app.route("/api/cakra/saya")
 def api_cakra_saya():
     k = _ck_konteks()
@@ -19443,6 +19619,98 @@ CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8
 <li>Kuota harian: jumlah pemakaian per akun per hari.</li></ul>
 <h2>Kuota gratis</h2><ul><li>30 pertanyaan riset dan 10 Adu Model per hari. Paket kuota lebih segera hadir.</li></ul>
 <h2>Kontak</h2><p>Email: mci.corp.indonesia@gmail.com</p><p><a href="/cakra">Kembali ke MCI Cakra</a></p></main></body></html>"""
+
+
+# --- halaman publik Cakra: Kemampuan, Model, Harga, Dokumentasi API, Changelog ---
+CK_HAL_NAV = [("kemampuan", "Kemampuan"), ("model", "Model"), ("harga", "Harga"), ("dokumentasi", "Dokumentasi API"), ("changelog", "Changelog")]
+CK_HAL_ISI = {
+"kemampuan": ("Kemampuan MCI Cakra", """
+<p class="lead">Asisten riset AI buatan Mahardika Cakrawala Indonesia. Jawabannya bersumber, bisa diadu, dan dirancang untuk pelajar serta perakit elektronika.</p>
+<div class="grid">
+<section><h2>Riset bersumber</h2><p>Setiap klaim penting diberi nomor rujukan. Buka panel Sumber untuk memeriksa tautannya, atau Jalur riset untuk melihat langkah Cakra.</p></section>
+<section><h2>Kilat, Seimbang, Mendalam</h2><p>Pilih kedalaman nalar: jawaban cepat tanpa penelusuran, telusuri secukupnya, atau bandingkan banyak sumber.</p></section>
+<section><h2>Gaya jawaban</h2><p>Chip Riset, Belajar, Rakit, Kode, dan Gambar mengubah cara Cakra menjawab: seperti guru, seperti teknisi, atau seperti programmer.</p></section>
+<section><h2>Tindak lanjut sekali tekan</h2><p>Ringkas lebih pendek, jelaskan lebih sederhana, bandingkan sumber, atau minta contoh.</p></section>
+<section><h2>Suara</h2><p>Dikte pertanyaan dengan mikrofon dan dengarkan jawaban dibacakan dalam bahasa Indonesia.</p></section>
+<section><h2>Lampiran</h2><p>Kirim foto rangkaian, soal, atau PDF (maksimal 3 berkas), lalu tanyakan isinya.</p></section>
+<section><h2>Library dan memori</h2><p>Riwayat tersimpan di akun dan bisa dicari. Kelompokkan ke folder riset. Cakra bisa mengingat preferensimu, dan semuanya bisa kamu lihat, hapus, atau matikan.</p></section>
+<section><h2>Adu Model dan Adu Catur</h2><p>Satu soal dijawab beberapa mesin seri MCI, kamu yang menilai. Atau tonton mereka bertanding catur.</p></section>
+<section><h2>Unduh PDF</h2><p>Simpan jawaban riset sebagai dokumen berkop MCI Cakra lengkap dengan daftar sumber.</p></section>
+<section><h2>API developer</h2><p>Pakai mesin seri MCI di aplikasimu sendiri dengan format yang kompatibel dengan OpenAI.</p></section>
+</div>
+<p class="catat">Cakra bisa keliru. Periksa sumber sebelum dipakai untuk tugas, keputusan penting, atau rangkaian listrik.</p>"""),
+"model": ("Mesin seri MCI", """
+<p class="lead">Cakra memakai lima mesin. Namanya mengikuti seri sistem AI MCI: nomor dulu, lalu nama sistem.</p>
+<table><thead><tr><th>Mesin</th><th>ID API</th><th>Cocok untuk</th></tr></thead><tbody>
+<tr><td><b>7.5 Cipher</b></td><td><code>mci-7.5-cipher</code></td><td>Mesin utama Tanya. Riset bersumber, penalaran panjang, lampiran foto dan PDF.</td></tr>
+<tr><td><b>7 Cipher</b></td><td><code>mci-7-cipher</code></td><td>Jawaban rinci dan rapi untuk penjelasan panjang.</td></tr>
+<tr><td><b>4.9 Vertex</b></td><td><code>mci-4.9-vertex</code></td><td>Sangat cepat, untuk tanya jawab singkat dan obrolan.</td></tr>
+<tr><td><b>1 Genesis</b></td><td><code>mci-1-genesis</code></td><td>Ringan dan hemat untuk tugas sehari-hari.</td></tr>
+<tr><td><b>1 Genesis Lite</b></td><td><code>mci-1-genesis-lite</code></td><td>Paling ringan, untuk percobaan dan perbandingan di Adu Model.</td></tr>
+</tbody></table>
+<h2>Batasan</h2><ul><li>Jawaban bisa keliru atau tertinggal dari berita terbaru, terutama tanpa penelusuran web.</li><li>Dialek daerah dan istilah sangat khusus belum selalu dipahami dengan baik.</li><li>Pembuat gambar menolak permintaan yang tidak pantas untuk pengguna 13 tahun ke atas.</li></ul>
+<p class="catat">Data pemakaian mesin MCI dipakai untuk riset pengembangan AI MCI tanpa nama akunmu. Lihat <a href="/cakra/syarat">syarat dan privasi</a>.</p>"""),
+"harga": ("Harga", """
+<p class="lead">Mulai gratis. Paket kuota lebih sedang disiapkan.</p>
+<div class="grid dua">
+<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>30 pertanyaan riset per hari</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
+<section class="paket utama"><h2>Dapatkan kuota lebih</h2><p class="hrg">Rp25.000 <small>per bulan</small></p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul><li>Riset mendalam jauh lebih banyak</li><li>Buku Panduan Rakit lebih banyak</li><li>Adu BPR untuk semua mesin</li><li>Antrean lebih cepat saat ramai</li></ul><span class="btn mati" aria-disabled="true">Segera hadir</span></section>
+</div>
+<p class="catat">Kuota dihitung ulang setiap hari pukul 00.00 WIB.</p>"""),
+"dokumentasi": ("Dokumentasi API", """
+<p class="lead">API Cakra mengikuti format chat completions yang sama dengan OpenAI, jadi pustaka OpenAI bisa langsung dipakai.</p>
+<h2>1. Buat kunci</h2><p>Masuk ke <a href="/cakra#atur">MCI Cakra → Memori dan pengaturan</a>, bagian Kunci API. Kunci diawali <code>sk-mci-</code>, hanya ditampilkan sekali, dan disimpan teracak. Maksimal 2 kunci per akun.</p>
+<h2>2. Panggil</h2>
+<pre><code>curl https://mci-ai.my.id/v1/chat/completions \\
+  -H "Authorization: Bearer sk-mci-KUNCIMU" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "mci-7.5-cipher",
+       "messages": [{"role": "user", "content": "Jelaskan hukum Ohm singkat"}]}'</code></pre>
+<pre><code>from openai import OpenAI
+klien = OpenAI(base_url="https://mci-ai.my.id/v1", api_key="sk-mci-KUNCIMU")
+jawab = klien.chat.completions.create(model="mci-4.9-vertex",
+    messages=[{"role": "user", "content": "Apa itu PWM?"}])
+print(jawab.choices[0].message.content)</code></pre>
+<h2>Endpoint</h2><table><thead><tr><th>Metode</th><th>Alamat</th><th>Fungsi</th></tr></thead><tbody>
+<tr><td>GET</td><td><code>/v1/models</code></td><td>Daftar mesin seri MCI</td></tr>
+<tr><td>POST</td><td><code>/v1/chat/completions</code></td><td>Kirim percakapan, terima jawaban. <code>"stream": true</code> untuk aliran SSE</td></tr></tbody></table>
+<h2>Batas</h2><ul><li>100 permintaan per hari per akun dan 20 per menit per kunci.</li><li>API tidak menelusuri web; untuk jawaban bersumber pakai aplikasi Cakra.</li><li>Galat memakai format OpenAI: <code>{"error": {"message", "type", "code"}}</code>.</li></ul>"""),
+"changelog": ("Changelog", """
+<p class="lead">Perubahan terbaru MCI Cakra.</p>
+<article><h2>8 Desember 2026: Cakra Update</h2><ul><li>Kedalaman nalar Kilat, Seimbang, Mendalam.</li><li>Chip gaya Riset, Belajar, Rakit, Kode, dan Gambar.</li><li>Tombol tindak lanjut: ringkas, sederhanakan, bandingkan sumber, beri contoh.</li><li>Dikte suara dan tombol Dengarkan.</li><li>Lampiran foto dan PDF.</li><li>Riwayat tersimpan di akun, pencarian obrolan, dan Library folder riset.</li><li>Memori dan instruksi khusus.</li><li>Unduh jawaban sebagai PDF berkop MCI.</li><li>Pembuat gambar dari teks.</li><li>API developer dengan kunci <code>sk-mci-</code>.</li><li>Halaman Kemampuan, Model, Harga, Dokumentasi, dan Changelog.</li></ul></article>
+<article><h2>7 Desember 2026</h2><ul><li>Adu Catur: mesin MCI bertanding catur dengan peringkat Elo.</li><li>Tombol Lapor bug.</li><li>Penguatan keamanan akun dan kuota.</li></ul></article>
+<article><h2>6 Desember 2026: Rilis umum</h2><ul><li>MCI Cakra dibuka untuk umum dengan akun gratis untuk umur 13 tahun ke atas.</li><li>Tanya bersumber, Adu Model lima mesin seri MCI, dan AI milik sendiri.</li></ul></article>"""),
+}
+CK_HAL_CSS = """<style>
+@font-face{font-family:"MCI Serif";src:url(/aset/mci-serif-roman.woff) format("woff");font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#F1E8D6,#081428);--ink:light-dark(#081428,#F1E8D6);--mute:light-dark(#4A5873,#A9B4C8);--line:light-dark(#D9CFBC,#1F3358);--panel:light-dark(#FBF7EF,#0F1F3B);--acc:#19E3FF;--acc2:light-dark(#1F4FE0,#19E3FF)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Instrument Sans",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:16px max(5vw,18px);border-bottom:1px solid var(--line)}
+header a{color:var(--ink);text-decoration:none;font-size:15px}header a.on{color:var(--acc2);font-weight:600}header .merek{font:600 22px "MCI Serif",Georgia,serif;margin-right:auto}
+header .coba{background:var(--acc);color:#041029;font-weight:700;padding:9px 16px;border-radius:999px}
+main{max-width:980px;margin:0 auto;padding:40px max(5vw,18px) 70px}h1{font:500 clamp(34px,6vw,52px)/1.05 "MCI Serif",Georgia,serif;margin:0 0 12px}
+h2{font:600 22px/1.25 "MCI Serif",Georgia,serif;margin:28px 0 8px}.lead{font-size:19px;color:var(--mute);max-width:62ch;margin:0 0 26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.grid section,.paket,article{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.grid section h2,.paket h2,article h2{margin-top:0}.paket.utama{border-color:var(--acc2)}.hrg{font:600 34px "MCI Serif",Georgia,serif;margin:0}.hrg small{font:15px system-ui;color:var(--mute)}
+.btn{display:inline-block;margin-top:10px;background:var(--acc);color:#041029;font-weight:700;padding:11px 18px;border-radius:999px;text-decoration:none}.btn.mati{opacity:.55}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+pre{background:#081428;color:#E6EEFF;padding:16px;border-radius:14px;overflow-x:auto;font-size:14px}code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}
+a{color:var(--acc2)}.catat{color:var(--mute);font-size:14.5px;margin-top:26px}article{margin-bottom:14px}
+footer{border-top:1px solid var(--line);padding:22px max(5vw,18px);color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px}
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:8px 6px}}</style>"""
+
+
+@app.route("/cakra/<hal>")
+def cakra_hal_publik(hal):
+    if hal not in CK_HAL_ISI:
+        abort(404)
+    judul, isi = CK_HAL_ISI[hal]
+    nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
+    h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+         f'<title>{judul} · MCI Cakra</title><meta name="description" content="{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia.">'
+         f'<link rel="icon" href="/aset/favicon.ico">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
+         f'<main><h1>{judul}</h1>{isi}</main><footer><span>Mahardika Cakrawala Indonesia</span><a href="/cakra/syarat">Syarat dan privasi</a><span>mci.corp.indonesia@gmail.com</span></footer></body></html>')
+    return Response(h, mimetype="text/html", headers={"Cache-Control": "public, max-age=600"})
 
 
 @app.route("/cakra")

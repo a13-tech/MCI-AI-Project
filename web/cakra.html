@@ -205,7 +205,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px" id="riwJudul">Riwayat obrolan</div>
       <ul class="riw" id="riw"></ul>
     </div>
-    <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
+    <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/kemampuan">Kemampuan</a> · <a href="/cakra/harga">Harga</a> · <a href="/cakra/dokumentasi">API</a> · <a href="/cakra/changelog">Changelog</a><br><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
   </aside>
 
   <div class="utama">
@@ -415,6 +415,14 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
         <form id="atFTambah" style="display:flex;gap:10px;flex-wrap:wrap"><label for="atTambah" class="sr">Tambah ingatan</label><input id="atTambah" maxlength="300" placeholder="Tambah sesuatu untuk diingat" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;font:inherit;flex:1;min-width:200px"><button type="submit" class="btn">Tambah</button></form>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn utama-b" id="atSimpan">Simpan pengaturan</button><button type="button" class="btn" id="atHapusSemua">Hapus semua ingatan</button></div>
       </div>
+      <div class="kotak" style="padding:20px;display:flex;flex-direction:column;gap:12px;max-width:720px" id="atApi">
+        <b style="font-size:16px">Kunci API developer</b>
+        <p class="mute" style="margin:0;font-size:14px;line-height:1.55">Pakai mesin seri MCI di aplikasimu sendiri. Formatnya sama dengan OpenAI. Baca <a href="/cakra/dokumentasi" target="_blank" rel="noopener">dokumentasi API</a>.</p>
+        <div id="atApiBaru" hidden style="border:1px solid var(--accent);border-radius:12px;padding:12px"><b>Salin sekarang, kunci ini hanya tampil sekali:</b><code id="atApiKunci" style="display:block;word-break:break-all;margin:8px 0;font-size:14px"></code><button type="button" class="btn" id="atApiSalin">Salin kunci</button></div>
+        <ul id="atApiDaftar" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px"></ul>
+        <form id="atApiF" style="display:flex;gap:10px;flex-wrap:wrap"><label for="atApiNama" class="sr">Nama kunci</label><input id="atApiNama" maxlength="40" placeholder="Nama kunci, misalnya Bot Telegram" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 12px;font:inherit;flex:1;min-width:200px"><button type="submit" class="btn utama-b">Buat kunci</button></form>
+        <p class="mute" id="atApiInfo" style="margin:0;font-size:13.5px"></p>
+      </div>
       <div class="kotak" style="padding:20px;display:flex;flex-direction:column;gap:10px;max-width:720px">
         <label class="f" for="atSuara">Suara untuk tombol Dengarkan<select id="atSuara"></select></label>
         <button type="button" class="btn" id="atCobaSuara" style="align-self:flex-start">Coba suara</button>
@@ -522,8 +530,8 @@ addEventListener("hashchange", buka);
 /* ---------- TANYA ---------- */
 let OB = ambil("cakra_obrolan", []), AKTIF = null, PILIH = null, SIBUK = false;
 let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [];
-const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode" };
-const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"]];
+const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar" };
+const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"], ["gambar", "Gambar", "Buat gambar dari teks (3 per hari)"]];
 function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
 $$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE);
 function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = "Gaya " + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); }
@@ -566,8 +574,8 @@ const SARAN = [["Bagaimana sensor HC-SR04 mengukur jarak, dan seberapa akurat?",
 function obAktif() { return OB.find(o => o.id === AKTIF) || null; }
 let SERVER = false, CARI = null, FOLDER = [];
 function simpanOb(sinkron = true) {
-  OB = OB.slice(0, 60); simpan("cakra_obrolan", OB.filter(o => o.pesan).slice(0, 20)); renderRiw();
-  if (SERVER && sinkron) { const o = obAktif(); if (o && o.pesan) { clearTimeout(simpanOb.t); simpanOb.t = setTimeout(() => api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, pesan: o.pesan } }).catch(() => {}), 500); } }
+  OB = OB.slice(0, 60); simpan("cakra_obrolan", OB.filter(o => o.pesan).slice(0, 20).map(o => Object.assign({}, o, { pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; return x; }) }))); renderRiw();
+  if (SERVER && sinkron) { const o = obAktif(); if (o && o.pesan) { clearTimeout(simpanOb.t); simpanOb.t = setTimeout(() => api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; return x; }) } }).catch(() => {}), 500); } }
 }
 function renderRiw() {
   const L = CARI || OB;
@@ -625,11 +633,13 @@ function renderObrol() {
   o.pesan.forEach((m, i) => {
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
+    else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
+      <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>
       ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
   });
-  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
+  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
   box.innerHTML = h;
   const fs = $("#obFolder"); if (fs) fs.onchange = async () => { o.folder = fs.value ? +fs.value : null; try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { folder: fs.value } }); toast(fs.value ? "Dipindah ke folder" : "Dikeluarkan dari folder"); } catch (e) { toast(e.message); } };
   renderPanel();
@@ -647,7 +657,7 @@ function renderPanel() {
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr]"); if (!a) return;
+  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf]"); if (!a) return;
   e.preventDefault();
   if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
   if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = LANJUT[a.dataset.lanjut]; kirimTanya(); return; }
@@ -662,6 +672,7 @@ $("#isiObrol").onclick = e => {
   if (a.dataset.salin) { const m = o.pesan[+a.dataset.salin]; salin(m.text + (m.sumber && m.sumber.length ? "\n\nSumber:\n" + m.sumber.map((s, i) => `[${i + 1}] ${s.judul} - ${s.url}`).join("\n") : "")); return; }
   if (a.dataset.sumber) { PILIH = +a.dataset.sumber; location.hash = "#sumber"; return; }
   if (a.dataset.dengar) { bacakan(o.pesan[+a.dataset.dengar].text, a); return; }
+  if (a.dataset.pdf) { cetakPdf(o.pesan[+a.dataset.pdf], (o.pesan[+a.dataset.pdf - 1] || {}).text || o.judul); return; }
   if (a.dataset.bpr) { const q = (o.pesan[+a.dataset.bpr - 1] || {}).text || ""; simpan("cakra_bpr_draf", q); location.hash = "#rakit"; toast("Pertanyaan disalin ke Rakit"); return; }
   if (a.dataset.ulang) { const i = +a.dataset.ulang; const q = (o.pesan[i - 1] || {}).text; if (!q || SIBUK) return; o.pesan.splice(i - 1); simpanOb(); $("#tq").value = q; kirimTanya(); }
 };
@@ -676,6 +687,11 @@ async function kirimTanya() {
   const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data }));
   o.pesan.push({ role: "user", text: q + (LAMP.length ? `  [${LAMP.length} lampiran: ${LAMP.map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; renderLamp();
   SIBUK = true; PILIH = null; $("#tqKirim").disabled = true; simpanOb(); renderObrol();
+  if (JENIS === "gambar") {
+    try { const d = await api("/api/cakra/gambar", { method: "POST", body: { prompt: q } }); o.pesan.push({ role: "model", jenis: "gambar", text: "[Gambar: " + q + "]", prompt: q, gambar: d.gambar }); if (d.kuota) kuotaTampil(d.kuota); }
+    catch (err) { o.pesan.push({ role: "model", text: "", galat: "Gambar gagal dibuat: " + err.message }); }
+    SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return;
+  }
   try {
     const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran } });
     o.pesan.push({ role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "" });
@@ -950,7 +966,7 @@ $("#akunF").onsubmit = async e => { e.preventDefault(); const f = $("#akunF"), b
   try { await api("/api/cakra/" + AKUN_TAB, { method: "POST", body: { nama: f.nama.value, sandi: f.sandi.value, umur13: f.umur13.checked, setuju: f.setuju.checked } }); location.reload(); }
   catch (er) { $("#akunGalat").textContent = er.message; } btn.disabled = false; };
 $("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { method: "POST" }); } catch (e) {} location.reload(); };
-function kuotaTampil(k) { $("#kuotaku").textContent = k ? `Kuota hari ini: tanya ${k.tanya.pakai}/${k.tanya.batas} · adu ${k.adu.pakai}/${k.adu.batas}` : ""; }
+function kuotaTampil(k) { $("#kuotaku").textContent = k ? `Kuota hari ini: tanya ${k.tanya.pakai}/${k.tanya.batas} · adu ${k.adu.pakai}/${k.adu.batas}` + (k.gambar ? ` · gambar ${k.gambar.pakai}/${k.gambar.batas}` : "") : ""; }
 async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", { credentials: "same-origin" })).json(); } catch (e) { SAYA = { masuk: false }; }
   $("#akunNama").textContent = SAYA.nama || ""; kuotaTampil(SAYA.kuota);
   if (!SAYA.masuk) { akunBuka(); return; }
@@ -1073,6 +1089,7 @@ function atRender() {
 }
 async function atMuat() {
   try { MEM = await api("/api/cakra/memori"); atRender(); } catch (e) { toast(e.message); }
+  $("#atApiBaru").hidden = true; apiMuat();
   const isi = () => { const v = speechSynthesis.getVoices(), pilih = ambil("cakra_suara", ""); const id = v.filter(x => /^id/i.test(x.lang)), lain = v.filter(x => !/^id/i.test(x.lang));
     $("#atSuara").innerHTML = `<option value="">Otomatis (bahasa Indonesia)</option>` + [...id, ...lain].map(x => `<option value="${esc(x.name)}"${x.name === pilih ? " selected" : ""}>${esc(x.name)} (${esc(x.lang)})</option>`).join(""); };
   if ("speechSynthesis" in window) { isi(); speechSynthesis.onvoiceschanged = isi; } else $("#atSuara").innerHTML = `<option>Browser ini belum mendukung suara</option>`;
@@ -1085,6 +1102,35 @@ $("#atHapusSemua").onclick = () => { if (confirm("Hapus semua yang Cakra ingat t
 $("#atSuara").onchange = e => simpan("cakra_suara", e.target.value);
 $("#atCobaSuara").onclick = e => bacakan("Halo, aku MCI Cakra. Begini suaraku saat membacakan jawaban.", null);
 
+
+/* ---------- UNDUH PDF ---------- */
+function cetakPdf(m, tanya) {
+  const w = window.open("", "_blank"); if (!w) { toast("Izinkan jendela baru (pop-up) untuk mengunduh PDF"); return; }
+  const S = m.sumber || [], tgl = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc((tanya || "Jawaban").slice(0, 60))} · MCI Cakra</title>
+  <style>@font-face{font-family:"MCI Serif";src:url(${location.origin}/aset/mci-serif-roman.woff) format("woff")}@page{size:A4;margin:18mm 18mm 20mm}
+  body{font:11.5pt/1.6 "Instrument Sans",system-ui,sans-serif;color:#0B1830;margin:0}header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #081428;padding-bottom:10px;margin-bottom:18px}
+  header img{width:46px;height:46px;border-radius:50%}header b{font:600 18pt "MCI Serif",Georgia,serif;display:block}header span{font-size:9.5pt;color:#4A5873}
+  h1{font:500 17pt/1.25 "MCI Serif",Georgia,serif;margin:0 0 4px}.meta{font-size:9.5pt;color:#4A5873;margin:0 0 16px}h3{font:600 13pt "MCI Serif",Georgia,serif;margin:14px 0 4px}
+  pre{background:#F1F4F9;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:9.5pt}sup a{color:#1F4FE0;text-decoration:none}ol.s{font-size:9.5pt;padding-left:18px}ol.s a{color:#1F4FE0;word-break:break-all}
+  footer{margin-top:22px;border-top:1px solid #C9D2E3;padding-top:8px;font-size:8.5pt;color:#4A5873}</style></head><body>
+  <header><img src="${location.origin}/aset/logo-mci-192.webp" alt=""><div><b>MCI Cakra</b><span>Asisten riset AI · Mahardika Cakrawala Indonesia · mci-ai.my.id/cakra</span></div></header>
+  <h1>${esc(tanya || "Jawaban riset")}</h1><p class="meta">Dibuat ${tgl}${SAYA && SAYA.nama ? " oleh " + esc(SAYA.nama) : ""}</p>
+  ${md(m.text)}${S.length ? `<h3>Sumber</h3><ol class="s">${S.map(s => `<li>${esc(s.judul)}<br><a href="${esc(s.url)}">${esc(s.url)}</a></li>`).join("")}</ol>` : ""}
+  <footer>Jawaban dibuat oleh mesin AI dan bisa keliru. Periksa sumber sebelum dipakai.</footer>
+  <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  w.document.close();
+}
+
+/* ---------- KUNCI API ---------- */
+async function apiMuat(d) {
+  try { d = d || await api("/api/cakra/apikey"); } catch (e) { $("#atApiInfo").textContent = e.message; return; }
+  $("#atApiDaftar").innerHTML = d.kunci.length ? d.kunci.map(k => `<li style="display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px"><span style="font-size:14.5px"><b>${esc(k.nama)}</b> <code>${esc(k.awalan)}</code><br><span class="mute" style="font-size:12.5px">Dipakai ${k.dipakai} kali${k.terakhir ? ", terakhir " + esc(tglPendek(k.terakhir)) : ""}</span></span><button type="button" class="btn" data-apix="${k.id}" aria-label="Hapus kunci ${esc(k.nama)}">Hapus</button></li>`).join("") : `<li class="mute" style="font-size:14px">Belum ada kunci.</li>`;
+  $("#atApiInfo").textContent = SAYA && SAYA.ceo ? "Akun CEO: tanpa batas harian." : `Pemakaian hari ini: ${d.pakai_hari_ini}/${d.batas_harian} permintaan. Model: ${d.model.join(", ")}`;
+}
+$("#atApiF").onsubmit = async e => { e.preventDefault(); try { const d = await api("/api/cakra/apikey", { method: "POST", body: { nama: $("#atApiNama").value } }); $("#atApiNama").value = ""; $("#atApiBaru").hidden = false; $("#atApiKunci").textContent = d.kunci_baru; apiMuat(d); } catch (er) { toast(er.message); } };
+$("#atApiSalin").onclick = () => salin($("#atApiKunci").textContent);
+$("#atApiDaftar").onclick = async e => { const b = e.target.closest("[data-apix]"); if (!b || !confirm("Hapus kunci ini? Aplikasi yang memakainya langsung berhenti bekerja.")) return; try { apiMuat(await api("/api/cakra/apikey/" + b.dataset.apix, { method: "DELETE" })); } catch (er) { toast(er.message); } };
 /* ---------- lapor bug ---------- */
 let BUG_DARI_AKUN = false;
 $$("[data-lapor]").forEach(b => b.onclick = () => { BUG_DARI_AKUN = $("#akunW").classList.contains("on"); $("#akunW").classList.remove("on"); $("#bugGalat").textContent = ""; $("#bugW").classList.add("on"); setTimeout(() => $("#bugF").judul.focus(), 50); });
