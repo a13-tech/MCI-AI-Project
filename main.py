@@ -18163,6 +18163,23 @@ Jawab dalam bahasa Indonesia yang jelas dan rapi. Utamakan fakta yang bisa diper
 Kalau tidak yakin atau sumbernya tidak ada, katakan terus terang, jangan mengarang angka, nama, atau kutipan.
 Susun jawaban: inti jawaban dulu dalam 1-2 kalimat, lalu penjelasan secukupnya. Pakai perumpamaan sederhana kalau membantu.
 Jangan menyebut nama model AI atau penyedia yang kamu pakai; kalau ditanya, jawab bahwa kamu MCI Cakra."""
+# Gelombang 1 (CEO 8 Des 2026, ATM dari asisten AI lain): kedalaman nalar, chip pintasan, lampiran
+CAKRA_MODE = {   # nama: (telusuri web, batas token jawaban, tambahan instruksi)
+    "kilat": (False, 1200, "Mode Kilat: jawab ringkas dan langsung, maksimal 3 paragraf pendek, tanpa penelusuran panjang."),
+    "seimbang": (True, 2500, ""),
+    "mendalam": (True, 6000, "Mode Mendalam: analisis bertahap dan menyeluruh. Bandingkan beberapa sumber, sebut di mana mereka sepakat dan berbeda, "
+                             "beri batasan/ketidakpastian, lalu tutup dengan kesimpulan dan langkah lanjut yang bisa dicoba."),
+}
+CAKRA_JENIS = {
+    "riset": "",
+    "belajar": "Gaya Belajar: jelaskan seperti guru yang sabar untuk pelajar SMP/SMA. Mulai dari konsep dasar, pakai perumpamaan sehari-hari, "
+               "beri contoh soal kecil, dan tutup dengan 2-3 pertanyaan latihan beserta kunci jawabannya.",
+    "rakit": "Gaya Rakit: fokus ke proyek elektronika yang bisa dirakit. Susun: tujuan, daftar komponen (jumlah dan perkiraan harga di Indonesia), "
+             "sambungan pin dalam tabel, kode lengkap siap salin, langkah uji, dan peringatan keselamatan.",
+    "kode": "Gaya Kode: berikan kode lengkap siap jalan (bukan potongan) dalam blok kode dengan bahasa yang tepat, lalu jelaskan singkat cara kerja, "
+            "cara menjalankan, dan kesalahan umum.",
+}
+CAKRA_LAMPIRAN_TIPE = {"image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf"}
 _CAKRA_BANK = {}
 _CAKRA_TABEL = {"siap": False}
 
@@ -19259,17 +19276,36 @@ def api_cakra_tanya():
 
 def _cakra_tanya_jalan(d, pesan):
     riwayat = [{"role": h.get("role"), "text": str(h.get("text") or "")[:4000]} for h in (d.get("riwayat") if isinstance(d.get("riwayat"), list) else []) if isinstance(h, dict)][-12:]
-    dalam = bool(d.get("dalam", True))
+    mode = str(d.get("mode") or "").lower()
+    if mode not in CAKRA_MODE:
+        mode = "seimbang" if d.get("dalam", True) else "kilat"
+    dalam, batas_token, tambah = CAKRA_MODE[mode]
+    jenis = str(d.get("jenis") or "riset").lower()
+    sistem = CAKRA_SISTEM + "".join("\n" + x for x in (tambah, CAKRA_JENIS.get(jenis, ""), str(d.get("_ingatan") or "")) if x)
+    lampiran = []   # foto/PDF yang dilampirkan (base64), maks 3 berkas, 8 MB total
+    total = 0
+    for f in (d.get("lampiran") if isinstance(d.get("lampiran"), list) else [])[:3]:
+        try:
+            tipe = str(f.get("tipe") or "")
+            data = base64.b64decode(str(f.get("data") or ""), validate=True)
+        except Exception:
+            return jsonify({"error": "Lampiran rusak, coba pilih ulang berkasnya"}), 400
+        if tipe not in CAKRA_LAMPIRAN_TIPE:
+            return jsonify({"error": "Lampiran harus foto (JPG/PNG/WEBP) atau PDF"}), 400
+        total += len(data)
+        if total > 8 * 1024 * 1024:
+            return jsonify({"error": "Total lampiran maksimal 8 MB"}), 400
+        lampiran.append(types.Part.from_bytes(data=data, mime_type=tipe))
     kh = kunci_hydrogen()   # aturan CEO 27 Nov 2026: Cakra memakai model gratis dulu (7.5 Cipher)
     cl, model = (client_kunci(kh), HYDROGEN_MODEL) if kh else (client("canvas"), MODEL)
     if not cl:
         return jsonify({"error": "Mesin AI belum siap"}), 503
     isi = ke_content([{"role": "model" if h.get("role") == "model" else "user", "text": h.get("text")} for h in riwayat]) + \
-        [types.Content(role="user", parts=[types.Part(text=pesan)])]
+        [types.Content(role="user", parts=lampiran + [types.Part(text=pesan)])]
     t0 = time.time()
 
     def jalan(pakai_cari):
-        cfg = {"system_instruction": CAKRA_SISTEM, "max_output_tokens": 2500}
+        cfg = {"system_instruction": sistem, "max_output_tokens": batas_token}
         if pakai_cari:
             cfg["tools"] = [types.Tool(google_search=types.GoogleSearch())]
         return cl.models.generate_content(model=model, contents=isi, config=types.GenerateContentConfig(**cfg))
@@ -19313,13 +19349,14 @@ def _cakra_tanya_jalan(d, pesan):
     for i, sm in enumerate(sumber):
         sm["dikutip"] = str(i + 1) in dik
     detik = round(time.time() - t0, 1)
-    jalur = [{"judul": "Memahami pertanyaan", "ket": pesan[:90]}]
+    jalur = [{"judul": "Memahami pertanyaan", "ket": pesan[:90] + (f" (+{len(lampiran)} lampiran)" if lampiran else "")},
+             {"judul": f"Mode {mode.capitalize()}" + (f" · gaya {jenis.capitalize()}" if jenis != "riset" and jenis in CAKRA_JENIS else ""), "ket": {"kilat": "Jawaban cepat tanpa penelusuran", "seimbang": "Telusuri web secukupnya", "mendalam": "Telusuri dan bandingkan banyak sumber"}[mode]}]
     if dicari:
         jalur.append({"judul": f"Menelusuri web ({len(kueri)} kata kunci)", "ket": ", ".join(kueri)[:200] or "-"})
         jalur.append({"judul": f"Menemukan {len(sumber)} sumber", "ket": f"{sum(1 for x in sumber if x['dikutip'])} dikutip langsung"})
     jalur.append({"judul": "Tiba di jawaban", "ket": f"Selesai dalam {detik} detik"})
     _cakra_catat("tanya", pesan, teks, sumber, "zahravi", detik)
-    return jsonify({"jawaban": latex_bersih(teks), "sumber": sumber, "kueri": kueri, "jalur": jalur, "detik": detik, "dicari": dicari, "catatan": catatan})
+    return jsonify({"jawaban": latex_bersih(teks), "sumber": sumber, "kueri": kueri, "jalur": jalur, "detik": detik, "dicari": dicari, "catatan": catatan, "mode": mode})
 
 
 @app.route("/api/cakra/soal")

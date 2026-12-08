@@ -91,6 +91,23 @@ sup.rj a{font-family:"Instrument Sans",sans-serif;font-size:11.5px;font-weight:6
 .cek{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);min-height:44px}
 .cek input{width:18px;height:18px;accent-color:var(--accent)}
 .kirim{width:44px;height:44px;border:0;border-radius:10px;background:var(--accent);display:grid;place-items:center}
+.mode{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.mode button{border:0;background:transparent;color:var(--mute);font:inherit;font-size:13.5px;font-weight:600;padding:7px 12px;border-radius:999px;min-height:34px;cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--accent);color:var(--accentInk)}
+.ikonb{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ikonb[aria-pressed=true]{background:#E5484D;border-color:#E5484D;color:#fff}
+.kiri-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lamp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.lamp:empty{display:none}
+.lamp span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;font-size:13px}
+.lamp button{border:0;background:transparent;color:var(--mute);font-size:16px;cursor:pointer;width:26px;height:26px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
+.chips button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;font-size:15px;padding:10px 16px;border-radius:999px;cursor:pointer;min-height:44px}
+.chips button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.gaya{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:4px 6px 4px 12px;background:var(--panel);border:1px solid var(--accent)}
+.gaya button{border:0;background:transparent;color:var(--mute);cursor:pointer;width:24px;height:24px}
+.lanjut{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 18px}
+.lanjut button{border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:8px 13px;border-radius:999px;cursor:pointer;min-height:38px}
+.lanjut button:hover{border-color:var(--accent)}
 .kirim:disabled{opacity:.5}
 .panelkanan{flex:1 1 300px;max-width:340px;padding:24px 24px;border-left:1px solid var(--line);background:var(--panel2)}
 .sumberl{list-style:none;margin:16px 0 0;padding:0}
@@ -198,10 +215,20 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
         <div class="isiobrol" id="isiObrol" aria-live="polite"></div>
         <form class="tulis" id="fTanya">
           <div class="kotak">
+            <div class="lamp" id="tqLamp"></div>
             <label for="tq" class="sr">Pertanyaan</label>
             <textarea id="tq" rows="2" placeholder="Tanyakan apa saja kepada Cakra"></textarea>
             <div class="bar">
-              <label class="cek" for="tqDalam"><input id="tqDalam" type="checkbox" checked>Riset mendalam (telusuri web)</label>
+              <div class="kiri-bar">
+                <div class="mode" role="group" aria-label="Kedalaman nalar" id="tqMode">
+                  <button type="button" data-mode="kilat" aria-pressed="false" title="Jawaban cepat tanpa penelusuran">Kilat</button>
+                  <button type="button" data-mode="seimbang" aria-pressed="true" title="Telusuri web secukupnya">Seimbang</button>
+                  <button type="button" data-mode="mendalam" aria-pressed="false" title="Telusuri dan bandingkan banyak sumber">Mendalam</button>
+                </div>
+                <label class="ikonb" title="Lampirkan foto atau PDF" style="cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg><span class="sr">Lampirkan foto atau PDF</span><input type="file" id="tqFile" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
+                <button type="button" class="ikonb" id="tqMic" aria-pressed="false" aria-label="Dikte suara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+                <span class="gaya" id="tqGaya" hidden><span id="tqGayaT"></span><button type="button" id="tqGayaX" aria-label="Hapus gaya">×</button></span>
+              </div>
               <button type="submit" class="kirim" id="tqKirim" aria-label="Kirim"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accentInk)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
             </div>
           </div>
@@ -459,6 +486,46 @@ addEventListener("hashchange", buka);
 
 /* ---------- TANYA ---------- */
 let OB = ambil("cakra_obrolan", []), AKTIF = null, PILIH = null, SIBUK = false;
+let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [];
+const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode" };
+const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"]];
+function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
+$$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE);
+function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = "Gaya " + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); }
+$("#tqGayaX").onclick = () => pasangJenis("riset");
+function renderLamp() { $("#tqLamp").innerHTML = LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
+$("#tqLamp").onclick = e => { const b = e.target.closest("[data-lx]"); if (b) { LAMP.splice(+b.dataset.lx, 1); renderLamp(); } };
+$("#tqFile").onchange = async e => {
+  for (const f of [...e.target.files]) {
+    if (LAMP.length >= 3) { toast("Maksimal 3 lampiran"); break; }
+    if (f.size > 4 * 1024 * 1024) { toast(f.name + " lebih dari 4 MB"); continue; }
+    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(f); });
+    LAMP.push({ nama: f.name, tipe: f.type, data });
+  }
+  e.target.value = ""; renderLamp();
+};
+let REK = null;
+$("#tqMic").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $("#tqMic");
+  if (!SR) { toast("Browser ini belum mendukung dikte. Pakai tombol mikrofon di keyboard."); $("#tq").focus(); return; }
+  if (REK) { REK.stop(); return; }
+  const r = new SR(), awal = $("#tq").value.trim(); r.lang = "id-ID"; r.interimResults = true; r.continuous = true; REK = r; b.setAttribute("aria-pressed", "true");
+  r.onresult = ev => { let t = ""; for (const x of ev.results) t += x[0].transcript; $("#tq").value = (awal ? awal + " " : "") + t.trim(); };
+  r.onerror = ev => toast(ev.error === "not-allowed" ? "Izinkan mikrofon untuk situs ini" : "Suara gagal ditangkap");
+  r.onend = () => { REK = null; b.setAttribute("aria-pressed", "false"); $("#tq").focus(); };
+  try { r.start(); } catch (er) { r.onend(); }
+};
+function suaraPilihan() { const v = speechSynthesis.getVoices(); const nama = ambil("cakra_suara", ""); return v.find(x => x.name === nama) || v.find(x => /^id/i.test(x.lang)) || null; }
+function bacakan(teks, tombol) {
+  if (!("speechSynthesis" in window)) return toast("Browser ini belum bisa membacakan teks");
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); if (tombol) tombol.textContent = "Dengarkan"; return; }
+  const bersih = teks.replace(/\[\d+\]/g, "").replace(/```[\s\S]*?```/g, " (kode dilewati) ").replace(/[*#`>|]/g, "");
+  const u = new SpeechSynthesisUtterance(bersih); const v = suaraPilihan(); if (v) u.voice = v; u.lang = (v && v.lang) || "id-ID"; u.rate = 1;
+  u.onend = u.onerror = () => { if (tombol) tombol.textContent = "Dengarkan"; };
+  if (tombol) tombol.textContent = "Berhenti"; speechSynthesis.speak(u);
+}
+const LANJUT = { ringkas: "Ringkas jawabanmu barusan jadi poin-poin yang jauh lebih pendek.", sederhana: "Jelaskan ulang jawabanmu barusan dengan bahasa yang lebih sederhana dan satu perumpamaan sehari-hari.",
+  banding: "Bandingkan sumber-sumber yang kamu pakai barusan: mana yang sepakat, mana yang berbeda, dan mana yang paling bisa dipercaya. Sertakan rujukannya.", contoh: "Beri satu contoh nyata atau contoh soal dari jawabanmu barusan, lalu bahas penyelesaiannya." };
 const SARAN = [["Bagaimana sensor HC-SR04 mengukur jarak, dan seberapa akurat?", "Elektronika"], ["Apa beda ESP32 dan Arduino Uno untuk proyek IoT?", "Perbandingan"],
   ["Jelaskan cara kerja panel surya dengan perumpamaan sederhana", "Sains"], ["Carikan ide judul karya ilmiah tentang energi terbarukan", "Ide riset"]];
 function obAktif() { return OB.find(o => o.id === AKTIF) || null; }
@@ -477,6 +544,7 @@ function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
   if (!o) {
     box.innerHTML = `<div class="sambut"><h1>Apa yang ingin kamu teliti hari ini?</h1><p>Cakra membaca sumber, mencocokkan isinya, lalu menjawab lengkap dengan rujukan yang bisa kamu periksa sendiri.</p>
+      <div class="chips" role="group" aria-label="Pilih gaya jawaban">${CHIP.map(([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`).join("")}</div>
       <div class="saran"><p class="mute" style="margin:0 0 4px;font-size:14px">Coba mulai dari salah satu ini</p>${SARAN.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("")}</div></div>`;
     $("#panelKanan").hidden = true; return;
   }
@@ -485,9 +553,10 @@ function renderObrol() {
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>`;
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>
+      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
   });
-  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${$("#tqDalam").checked ? "Cakra sedang menelusuri sumber dan menyusun jawaban…" : "Cakra sedang menyusun jawaban…"}</div>`;
+  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
   box.innerHTML = h;
   renderPanel();
 }
@@ -499,13 +568,15 @@ function renderPanel() {
   const S = j.m.sumber || [];
   $("#ptSumber").innerHTML = S.length ? `<ol class="sumberl">${S.map((s, i) => `<li id="sb-${i + 1}"><span class="no${s.dikutip ? "" : " redup"}">${i + 1}</span><span><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.judul)}</a><br><span class="mute">${s.dikutip ? "Dikutip dalam jawaban" : "Dibaca untuk memeriksa"}</span></span></li>`).join("")}</ol>
     <a href="#sumber" class="link" style="display:inline-block;color:var(--accentText);font-weight:600;text-decoration:none">Buka halaman sumber</a>`
-    : `<p class="mute" style="font-size:14.5px;line-height:1.55;margin-top:16px">${j.m.dicari ? "Penelusuran tidak menemukan sumber yang dipakai." : "Jawaban ini tanpa penelusuran web. Centang Riset mendalam untuk jawaban bersumber."}</p>`;
+    : `<p class="mute" style="font-size:14.5px;line-height:1.55;margin-top:16px">${j.m.dicari ? "Penelusuran tidak menemukan sumber yang dipakai." : "Jawaban ini tanpa penelusuran web. Pilih Seimbang atau Mendalam untuk jawaban bersumber."}</p>`;
   $("#ptJalur").innerHTML = `<ol class="jalur">${(j.m.jalur || []).map(x => `<li><b>${esc(x.judul)}</b><br><span class="mute">${esc(x.ket)}</span></li>`).join("")}</ol>`;
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang]"); if (!a) return;
+  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr]"); if (!a) return;
   e.preventDefault();
+  if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
+  if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = LANJUT[a.dataset.lanjut]; kirimTanya(); return; }
   if (a.dataset.saran) { $("#tq").value = a.dataset.saran; kirimTanya(); return; }
   if (a.dataset.rj) {
     const blk = a.closest("[data-jwb]"); if (blk) { PILIH = +blk.dataset.jwb; renderPanel(); }
@@ -516,6 +587,8 @@ $("#isiObrol").onclick = e => {
   const o = obAktif(); if (!o) return;
   if (a.dataset.salin) { const m = o.pesan[+a.dataset.salin]; salin(m.text + (m.sumber && m.sumber.length ? "\n\nSumber:\n" + m.sumber.map((s, i) => `[${i + 1}] ${s.judul} - ${s.url}`).join("\n") : "")); return; }
   if (a.dataset.sumber) { PILIH = +a.dataset.sumber; location.hash = "#sumber"; return; }
+  if (a.dataset.dengar) { bacakan(o.pesan[+a.dataset.dengar].text, a); return; }
+  if (a.dataset.bpr) { const q = (o.pesan[+a.dataset.bpr - 1] || {}).text || ""; simpan("cakra_bpr_draf", q); location.hash = "#rakit"; toast("Pertanyaan disalin ke Rakit"); return; }
   if (a.dataset.ulang) { const i = +a.dataset.ulang; const q = (o.pesan[i - 1] || {}).text; if (!q || SIBUK) return; o.pesan.splice(i - 1); simpanOb(); $("#tq").value = q; kirimTanya(); }
 };
 $("#tq").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); kirimTanya(); } });
@@ -526,10 +599,11 @@ async function kirimTanya() {
   let o = obAktif();
   if (!o) { o = { id: Date.now().toString(36), judul: q.slice(0, 60), waktu: new Date().toISOString(), pesan: [] }; OB.unshift(o); AKTIF = o.id; }
   const riwayat = o.pesan.filter(m => !m.galat).map(m => ({ role: m.role, text: m.text })).slice(-12);
-  o.pesan.push({ role: "user", text: q }); $("#tq").value = ""; $("#tq").style.height = "auto";
+  const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data }));
+  o.pesan.push({ role: "user", text: q + (LAMP.length ? `  [${LAMP.length} lampiran: ${LAMP.map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; renderLamp();
   SIBUK = true; PILIH = null; $("#tqKirim").disabled = true; simpanOb(); renderObrol();
   try {
-    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, dalam: $("#tqDalam").checked } });
+    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran } });
     o.pesan.push({ role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "" });
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + err.message }); }
   SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
@@ -718,6 +792,7 @@ $("#aduHasil").addEventListener("click", e => { const a = e.target.closest("[dat
 /* ---------- RAKIT ---------- */
 let RK = { id: null, data: null, tab: "komponen", timer: null };
 async function rkMuat() {
+  const draf = ambil("cakra_bpr_draf", ""); if (draf) { $("#rkMinta").value = draf; simpan("cakra_bpr_draf", ""); }
   try {
     const d = await api("/api/cakra/rakit");
     const j = d.jatah || {}; $("#rkJatah").textContent = j.sisa == null ? "" : `Sisa jatah panduan: ${j.sisa} dari ${j.batas} per ${j.hari} hari.`;
