@@ -3442,8 +3442,10 @@ def index():
     if k:
         return _try_login(k) or abort(404)
     auto = not role()   # tanpa login yang sah -> viewer. Login sah selalu terkirim berkat SameSite=Lax, jadi tidak tertimpa lagi.
-    if auto and request.args.get("tamu") != "1":
-        return beranda_publik()   # 10 Des 2026: pengunjung baru melihat beranda publik; HQ mode tamu tetap lewat /?tamu=1
+    if (auto or role() == "viewer") and request.args.get("tamu") != "1":
+        # 10 Des 2026: tamu (belum login, atau hanya membawa cookie mode lihat dari kunjungan lama) melihat beranda publik.
+        # HQ mode tamu tetap lewat /?tamu=1; admin dan anggota yang login langsung ke HQ.
+        return beranda_publik()
     if auto and not VIEW_TOKEN:
         return redirect("/login")
     pg = page_bytes()
