@@ -3442,6 +3442,8 @@ def index():
     if k:
         return _try_login(k) or abort(404)
     auto = not role()   # tanpa login yang sah -> viewer. Login sah selalu terkirim berkat SameSite=Lax, jadi tidak tertimpa lagi.
+    if auto and request.args.get("tamu") != "1":
+        return beranda_publik()   # 10 Des 2026: pengunjung baru melihat beranda publik; HQ mode tamu tetap lewat /?tamu=1
     if auto and not VIEW_TOKEN:
         return redirect("/login")
     pg = page_bytes()
@@ -3453,6 +3455,33 @@ def index():
     if gz:
         r.headers["Content-Encoding"] = "gzip"
     return _setcookie(r, VIEW_TOKEN) if auto else r   # siapa pun yang membuka link otomatis jadi viewer
+
+
+_BERANDA = {}
+
+
+def beranda_publik():
+    """Beranda publik (desain Electric, 10 Des 2026): biru elektrik + emas, pita motto, kartu meluncur."""
+    path = os.path.join(BASE_DIR if "BASE_DIR" in globals() else os.path.dirname(os.path.abspath(__file__)), "web", "beranda.html")
+    try:
+        mt = os.path.getmtime(path)
+        if _BERANDA.get("mt") != mt:
+            raw = open(path, "rb").read()
+            try:
+                raw = raw.replace(b"</head>", seo_head(f"{SEO['nama']} (MCI) | Berjaya di tiga bidang", SEO["deskripsi"], "/").encode() + b"</head>", 1)
+            except Exception:
+                log.exception("sisip SEO beranda gagal")
+            _BERANDA.update(mt=mt, raw=raw, gz=gzip.compress(raw, 6), etag='"b' + hashlib.sha1(raw).hexdigest()[:16] + '"')
+    except OSError:
+        return redirect("/login")
+    if request.headers.get("If-None-Match") == _BERANDA["etag"]:
+        return Response(status=304, headers={"ETag": _BERANDA["etag"]})
+    gz = "gzip" in request.headers.get("Accept-Encoding", "")
+    r = Response(_BERANDA["gz"] if gz else _BERANDA["raw"], mimetype="text/html")
+    r.headers.update({"ETag": _BERANDA["etag"], "Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding, Cookie"})
+    if gz:
+        r.headers["Content-Encoding"] = "gzip"
+    return r
 
 
 @app.route("/healthz")
