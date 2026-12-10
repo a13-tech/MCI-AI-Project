@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MCI · Mahardika Cakrawala Indonesia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Instrument+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="icon" href="/aset/favicon.ico"><link rel="apple-touch-icon" href="/aset/app-apple-180.png"><link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0B1730"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MCI"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{if(localStorage.getItem("tema")!=="terang")document.documentElement.dataset.tema="gelap"}catch(e){document.documentElement.dataset.tema="gelap"}</script>
@@ -1116,6 +1116,43 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
 :root[data-tema=gelap] .baca article{background:var(--paper,#151B28);color:var(--ink);border:1px solid var(--line2)}
 :root[data-tema=gelap] .baca h2{color:var(--judul)}
 :root[data-tema=gelap] p.mu b[style*="color:#0E6B3A"]{color:#7BE3A8!important}
+/* =================== TAMPILAN v6 "Electric" (acc CEO 10 Des 2026): biru elektrik + emas + navy + krem, satu napas dengan beranda publik ===================
+   Biru elektrik = aksen/tautan/menu aktif; emas = tombol utama dan angka; navy = bilah menu; krem = latar. */
+:root{--bg:#FAF5EA;--paper:#FFFFFF;--ink:#0E2350;--mute:#4A5873;--line:#EDE3CC;--line2:#E0D2B2;--judul:#0E2350;--navy:#0E2350;--navy2:#0E2350;
+ --gold:#B8862B;--gold2:#E3B54F;--bar:rgba(14,35,80,.97);--hov:rgba(14,35,80,.05);--aksen:#1F4FE0;--aksenTeks:#1F4FE0;--aksenG:rgba(31,79,224,.16);--btnTeks:#FFFFFF;--emas:#E3B54F;--emas2:#F2CF7A}
+:root[data-tema=gelap]{--bg:#0A1730;--paper:#10224A;--ink:#F1E8D6;--mute:#A9B4C8;--line:#1E3566;--line2:#2B4A86;--judul:#F1E8D6;--navy:#0E2350;--navy2:#0A1730;
+ --gold:#F2CF7A;--gold2:#E3B54F;--bar:rgba(10,23,48,.97);--hov:rgba(241,232,214,.07);--aksen:#5B84FF;--aksenTeks:#9DB6FF;--aksenG:rgba(91,132,255,.26);--btnTeks:#0A1730}
+:root[data-tema=gelap] body::after{display:none}
+:root[data-tema=gelap] .cd,:root[data-tema=gelap] .it2{background:rgba(16,34,74,.88)}
+.bt.g,:root[data-tema=gelap] .bt.g{background:var(--emas);color:#0E2350;box-shadow:0 6px 18px rgba(227,181,79,.32)}
+.bt.g:hover,:root[data-tema=gelap] .bt.g:hover{background:var(--emas);filter:brightness(1.05)}
+.prg i{background:var(--emas);box-shadow:none}
+.ch{background:#E3ECFF;color:#1F4FE0}:root[data-tema=gelap] .ch{background:rgba(91,132,255,.16);color:#BFD0FF}
+.pagiK h2{color:var(--emas2)}
+@media (min-width:901px){
+ #sd{background:var(--bar);border-bottom:0;box-shadow:0 8px 24px rgba(14,35,80,.18);--ink:#F1E8D6;--mute:#C9D7F5;--judul:#FFFFFF;--line:rgba(241,232,214,.18);--line2:rgba(241,232,214,.3);--hov:rgba(255,255,255,.07)}
+ #sd .brand b{color:#F1E8D6}#sd .brand small{color:#A9B4C8}
+ #sd .nv{color:#C9D7F5}#sd .nv:hover{color:#FFFFFF;background:rgba(255,255,255,.07)}
+ #sd .nv.ut.on{color:#FFFFFF}#sd .nv.ut.on::before{background:var(--emas);box-shadow:0 0 8px rgba(227,181,79,.7)}
+ #sd #cariBuka,#sd #temaBtn,#sd #nvMenu{color:#F1E8D6;border-color:rgba(241,232,214,.22);background:rgba(255,255,255,.05)}
+}
+#hpNav{background:#0E2350;border-top-color:rgba(227,181,79,.45)}#hpNav button.on{color:var(--emas2);background:rgba(31,79,224,.45)}
+/* Beranda: pita biru elektrik + dua pita miring, sama dengan beranda publik */
+.brHero{background-color:#1F4FE0;background-image:radial-gradient(rgba(255,255,255,.09) 1.5px,transparent 1.6px);background-size:22px 22px;border-radius:28px;
+ padding:46px 30px 156px;margin:8px 0 22px;overflow:hidden;color:#F1E8D6;isolation:isolate}
+.brHero::before{left:50%;top:42%;bottom:auto;width:min(900px,96%);height:400px;transform:translate(-50%,-50%);z-index:0;background:radial-gradient(ellipse,rgba(242,207,122,.26),transparent 65%)}
+.brHero>.brAngka,.brHero>.brTengah{position:relative;z-index:1}
+.brTengah h1,:root[data-tema=gelap] .brTengah h1{color:#F1E8D6;font-weight:600}.brTengah h1 em{color:var(--emas2)}
+.brTengah p{color:#E9EEFA}
+.brAngka b,:root[data-tema=gelap] .brAngka b{color:var(--emas2);font-weight:600}.brAngka small{color:rgba(241,232,214,.88);font-size:12.5px}
+.brTombol .bt.o{color:#F1E8D6;border:1.5px solid rgba(241,232,214,.85);background:transparent}.brTombol .bt.o:hover{background:rgba(255,255,255,.08)}
+.brPita{position:absolute;left:-5%;right:-5%;overflow:hidden;white-space:nowrap;z-index:1;pointer-events:none}
+.brPita>div{display:flex;width:max-content;animation:brGeser 32s linear infinite}.brPita span{padding:0 18px}
+.brPita.a{bottom:60px;transform:rotate(2.5deg);background:#0E2350;padding:12px 0;font:800 23px/1 'Barlow Condensed',sans-serif;color:#F1E8D6;letter-spacing:.04em}.brPita.a>div{animation-direction:reverse;animation-duration:38s}
+.brPita.b{bottom:22px;transform:rotate(-2deg);background:var(--emas);padding:14px 0;font:800 25px/1 'Barlow Condensed',sans-serif;color:#0E2350;letter-spacing:.04em;box-shadow:0 10px 30px rgba(14,35,80,.3)}
+@keyframes brGeser{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.brPita>div{animation:none}}
+@media (max-width:900px){.brHero{padding:30px 18px 128px;border-radius:22px}.brPita.a{font-size:18px;bottom:50px}.brPita.b{font-size:19px;bottom:16px}}
 </style>
 </head>
 <body>
@@ -8209,7 +8246,7 @@ async function brMuat() {
   const hero = `<div class="brHero"><div class="brAngka"><div><b>${d.perlu.length}</b><small>Perlu dikerjakan</small></div><div><b>${d.proyek.length}</b><small>Proyek berjalan</small></div></div>
     <div class="brTengah"><h1>Berjaya di <em>tiga bidang</em> sekaligus.</h1><p>Selamat ${waktu}, ${esc(d.nama.split(" ")[0])}. ${esc(d.hari)}. Semua proyek, tugas, dan agenda MCI ada di sini${copilot ? ", dan Copilot siap membantu" : ""}.</p>
     <div class="brTombol"><button class="bt g" type="button" data-brh="${copilot ? "apex" : "info"}">${copilot ? "Tanya Copilot" : "Tanya Pusat Info"}</button>${halMati().has("proyek") ? "" : '<button class="bt o" type="button" data-brh="proyek">Lihat proyek</button>'}</div></div>
-    <div class="brAngka kanan"><div><b>${rata}%</b><small>Progres rata-rata</small></div><div><b>${d.info.length}</b><small>Akan datang</small></div></div></div>`;
+    <div class="brAngka kanan"><div><b>${rata}%</b><small>Progres rata-rata</small></div><div><b>${d.info.length}</b><small>Akan datang</small></div></div><div class="brPita a" aria-hidden="true"><div><span>TRIMATRA VIJAYA MAHE ✦ DARAT ✦ LAUT ✦ UDARA ✦ TRIMATRA VIJAYA MAHE ✦ DARAT ✦ LAUT ✦ UDARA ✦ TRIMATRA VIJAYA MAHE ✦ DARAT ✦ LAUT ✦ UDARA ✦ </span><span>TRIMATRA VIJAYA MAHE ✦ DARAT ✦ LAUT ✦ UDARA ✦ TRIMATRA VIJAYA MAHE ✦ DARAT ✦ LAUT ✦ UDARA ✦ TRIMATRA VIJAYA MAHE ✦ DARAT ✦ LAUT ✦ UDARA ✦ </span></div></div><div class="brPita b" aria-hidden="true"><div><span>+ ENGINEERING + RESEARCHING + EVOLVING + ELEKTRONIKA + CODING &amp; AI + AEROSPACE + MECHATRONICS </span><span>+ ENGINEERING + RESEARCHING + EVOLVING + ELEKTRONIKA + CODING &amp; AI + AEROSPACE + MECHATRONICS </span></div></div></div>`;
   $("#brBox").innerHTML = hero + pg + `<h2 style="margin-top:18px">Perlu dikerjakan</h2>${d.perlu.length ? `<div class="hl">${d.perlu.map(baris).join("")}</div>` : '<p class="mu">Tidak ada yang mendesak. Semua beres.</p>'}
     ${d.info.length ? `<h2>Akan datang</h2><div class="hl">${d.info.map(baris).join("")}</div>` : ""}
     ${(d.sorot || []).length ? `<h2>Proyek unggulan</h2>${sorotHtml(d.sorot)}` : ""}

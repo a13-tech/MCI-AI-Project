@@ -21217,6 +21217,24 @@ if __name__ == "__main__":
             adu_bpr_basi(semua=True)   # server baru menyala: pekerjaan Adu BPR lama pasti sudah mati
         except Exception:
             log.exception("Penjaga Adu BPR gagal")
+        if not SET.get("umum_cakra_plus_1210"):   # acc CEO 10 Des 2026: umumkan Cakra Plus + promo uji coba, sekali saja (Inbox, tanpa Telegram per orang)
+            try:
+                judul = "Cakra Plus resmi dibuka: coba gratis 3 hari"
+                isi = ("MCI Cakra naik level lagi. Mulai hari ini semua akun bisa memakai:\n"
+                       "• Pengaturan baru lewat ikon gerigi di kiri bawah Cakra.\n"
+                       "• Kecerdasan personal: Cakra belajar dari obrolanmu supaya jawabannya makin pas. Semuanya bisa dilihat, dihapus, atau dimatikan.\n"
+                       "• MCP: sambungkan Cakra ke alat luar lewat server MCP (khusus Cakra Plus).\n"
+                       "• Cakra Plus Rp25.000/bulan: 150 pertanyaan riset, 40 Adu Model, 15 gambar, dan 1.000 permintaan API per hari, plus MCP.\n\n"
+                       "Promo: uji coba Cakra Plus GRATIS 3 hari, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 13 Desember 2026 pukul 23.59 WIB.\n\n"
+                       "Web MCI juga tampil baru: beranda publik dan MCI HQ sekarang biru elektrik dan emas.\n\n"
+                       "Coba sekarang: mci-ai.my.id/cakra\nTrimatra Vijaya Mahe.")
+                sid = rk_simpan_raw("pengumuman", {"kategori": "umum", "judul": judul, "isi": isi, "sematkan": True, "kirim": False}, "admin")
+                SET["umum_cakra_plus_1210"] = True   # tandai dulu: kalau langkah berikut gagal, jangan sampai terkirim dua kali
+                set_save()
+                inbox_kirim(sorted(rk_anggota_ids()), "pengumuman", "📣 " + judul, isi, sid, tg=False, maks=8200)
+                panel_catat("Pengumuman Cakra Plus + uji coba 3 hari dikirim ke Inbox anggota")
+            except Exception:
+                log.exception("Pengumuman Cakra Plus gagal")
         if "fitur_mati" not in SET:   # pertama kali Panel CEO aktif: absen langsung dimatikan (permintaan CEO, 16 Nov 2026)
             SET["fitur_mati"] = ["absen"]
             panel_catat("Absen dimatikan (awal Panel CEO)")
