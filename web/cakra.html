@@ -183,6 +183,36 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   .isiobrol,.tulis{padding-left:18px;padding-right:18px}
   .adukanan,.hal{padding-left:18px;padding-right:18px}
 }
+
+/* pengaturan (gerigi) */
+.gerigi{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 12px 0 8px;margin:0 0 8px -8px;border:0;border-radius:10px;background:none;color:var(--sideInk);font-size:14.5px;font-weight:500}
+.gerigi:hover{background:var(--sideLine)}.gerigi svg{transition:transform .5s cubic-bezier(.3,1.4,.5,1)}.gerigi:hover svg{transform:rotate(60deg)}
+@media (prefers-reduced-motion:reduce){.gerigi svg{transition:none}}
+.aturp{width:100%;max-width:920px;height:min(680px,calc(100vh - 32px));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:20px;display:grid;grid-template-columns:210px minmax(0,1fr);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.aturp nav{background:var(--panel2);border-right:1px solid var(--line);padding:18px 10px;display:flex;flex-direction:column;gap:2px}
+.aturp nav h2{font:600 21px "MCI Serif",Georgia,serif;margin:2px 10px 14px}
+.aturp nav button{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 12px;border:0;border-radius:10px;background:none;text-align:left;font-size:14.5px;color:var(--ink)}
+.aturp nav button[aria-selected=true]{background:var(--hi);font-weight:600}
+.aturp nav button .tb{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:var(--accent);color:var(--accentInk)}
+.aturp .isi-p{overflow:auto;padding:22px 26px 30px;position:relative}
+.aturp .tutup{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:20px;line-height:1}
+.aturp section{display:none;flex-direction:column;gap:14px;max-width:640px}.aturp section.on{display:flex}
+.aturp section > h3{font:600 23px "MCI Serif",Georgia,serif;margin:0 44px 0 0}
+.aturp .ket{margin:-6px 0 4px;color:var(--mute);font-size:14.5px;line-height:1.55}
+.aturp .kotak{padding:18px}
+.baris{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.lencana{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;border:1px solid var(--line)}
+.lencana.plus{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}
+.meter2{height:8px;border-radius:999px;background:var(--line2);overflow:hidden}.meter2 i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.banding{width:100%;border-collapse:collapse;font-size:14.5px}.banding th,.banding td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line)}.banding td+td,.banding th+th{text-align:right}
+.saklar{display:flex;align-items:flex-start;gap:12px;font-size:15px;font-weight:600;cursor:pointer}.saklar input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent)}.saklar small{display:block;font-weight:400;color:var(--mute);font-size:13.5px;line-height:1.5;margin-top:2px}
+.daftar2{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}.daftar2 li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 12px;font-size:14.5px}
+.srv{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}.srv code{font-size:13px}
+.srv details summary{cursor:pointer;font-size:13.5px;color:var(--mute)}.srv details ul{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.6}
+.kunci-g{border:1px dashed var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.ps-banner{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:18;width:min(560px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:16px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+.ps-banner[hidden]{display:none}.ps-banner p{margin:0;font-size:14.5px;line-height:1.55}
+@media (max-width:760px){.aturp{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 16px)}.aturp nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}.aturp nav h2{display:none}.aturp nav button{flex:none}.aturp .isi-p{padding:18px 16px 26px}}
 </style>
 </head>
 <body>
@@ -205,7 +235,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px" id="riwJudul">Riwayat obrolan</div>
       <ul class="riw" id="riw"></ul>
     </div>
-    <div class="kaki"><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/kemampuan">Kemampuan</a> · <a href="/cakra/harga">Harga</a> · <a href="/cakra/dokumentasi">API</a> · <a href="/cakra/changelog">Changelog</a><br><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
+    <div class="kaki"><button type="button" class="gerigi" id="btnGerigi" hidden aria-haspopup="dialog" aria-controls="aturW"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg><span>Pengaturan</span></button><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/kemampuan">Kemampuan</a> · <a href="/cakra/harga">Harga</a> · <a href="/cakra/dokumentasi">API</a> · <a href="/cakra/changelog">Changelog</a><br><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
   </aside>
 
   <div class="utama">
@@ -447,6 +477,35 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
     </section>
   </div>
 </div>
+<div class="akunw" id="aturW" role="dialog" aria-modal="true" aria-labelledby="aturJ"><div class="aturp">
+  <nav role="tablist" aria-label="Bagian pengaturan"><h2 id="aturJ">Pengaturan</h2>
+    <button type="button" role="tab" data-at="umum" aria-selected="true">Umum</button>
+    <button type="button" role="tab" data-at="personal" aria-selected="false">Kecerdasan personal</button>
+    <button type="button" role="tab" data-at="mcp" aria-selected="false">MCP</button>
+    <button type="button" role="tab" data-at="paket" aria-selected="false">Paket<span class="tb" id="atTbPlus" hidden>Plus</span></button>
+    <button type="button" role="tab" data-at="api" aria-selected="false">Kunci API</button>
+    <button type="button" role="tab" data-at="suara" aria-selected="false">Suara</button>
+  </nav>
+  <div class="isi-p"><button type="button" class="tutup" id="aturTutup" aria-label="Tutup pengaturan">×</button>
+    <section id="atp-umum" class="on" role="tabpanel"><h3>Umum</h3><div id="atUmum"></div></section>
+    <section id="atp-personal" role="tabpanel"><h3>Kecerdasan personal</h3><p class="ket">Cakra belajar dari caramu memakai Cakra supaya contoh dan tingkat penjelasannya pas buatmu. Kamu bisa melihat, mengubah, dan menghapus semuanya.</p>
+      <div class="kotak" style="display:flex;flex-direction:column;gap:14px"><label class="saklar"><input type="checkbox" id="psAktif"><span>Pakai kecerdasan personal<small>Belajar dari isi obrolan, profil di bawah, mode dan gaya yang sering kamu pakai, serta nama folder Library.</small></span></label></div>
+      <form class="kotak" id="psProfil" style="display:flex;flex-direction:column;gap:12px"><b style="font-size:16px">Profil</b>
+        <label class="f" for="psPanggil">Nama panggilan<input type="text" id="psPanggil" maxlength="30" placeholder="misalnya Varo"></label>
+        <label class="f" for="psPeran">Kamu sekarang<select id="psPeran"></select></label>
+        <label class="f" for="psMinat">Minat dan proyek<input type="text" id="psMinat" maxlength="200" placeholder="misalnya robotik, radar Arduino, AI"></label>
+        <label class="f" for="psLevel">Tingkat penjelasan<select id="psLevel"></select></label>
+        <button type="submit" class="btn utama-b" style="align-self:flex-start">Simpan profil</button></form>
+      <div class="kotak" style="display:flex;flex-direction:column;gap:10px"><b style="font-size:16px">Yang Cakra pelajari dari obrolan</b><p class="mute" id="psFav" style="margin:0;font-size:14px"></p><ul class="daftar2" id="psFakta"></ul>
+        <button type="button" class="btn" id="psHapusSemua" style="align-self:flex-start">Hapus semua yang dipelajari</button></div>
+    </section>
+    <section id="atp-mcp" role="tabpanel"><h3>MCP</h3><p class="ket">MCP itu colokan universal untuk AI: sambungkan Cakra ke alat luar seperti kalender, catatan, atau GitHub lewat server MCP. Cakra memakai alat itu saat menjawab dan memberi tahu alat mana yang dipakai.</p><div id="mcpIsi"></div></section>
+    <section id="atp-paket" role="tabpanel"><h3>Paket</h3><div id="pkPaket"></div></section>
+    <section id="atp-api" role="tabpanel"><h3>Kunci API</h3></section>
+    <section id="atp-suara" role="tabpanel"><h3>Suara</h3></section>
+  </div></div></div>
+<div class="ps-banner" id="psBanner" role="status" hidden><p><b>Cakra sekarang belajar dari obrolanmu</b> supaya jawabannya makin pas buatmu, misalnya contoh yang sesuai proyekmu. Kamu bisa melihat dan menghapus semuanya kapan saja.</p>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn utama-b" id="psOke">Oke</button><button type="button" class="btn" id="psAtur">Atur</button><button type="button" class="btn" id="psMati">Matikan</button></div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="akunw" id="akunW" role="dialog" aria-modal="true" aria-labelledby="akunJ"><form class="akun" id="akunF" autocomplete="on">
   <h2 id="akunJ">Masuk ke MCI Cakra</h2><p>Gratis: 30 pertanyaan riset dan 10 Adu Model per hari.</p>
@@ -522,7 +581,7 @@ function buka() {
   if (v === "rakit") rkMuat();
   if (v === "catur") ctkMuat();
   if (v === "pustaka") pkMuat();
-  if (v === "atur") atMuat();
+  if (v === "atur") { if (SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); buka(); aturBuka("personal"); return; } atMuat(); }
   document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", pustaka: "Library · MCI Cakra", atur: "Memori · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
 }
 addEventListener("hashchange", buka);
@@ -635,7 +694,7 @@ function renderObrol() {
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
-    else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>
+    else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>
       <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>
       ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
   });
@@ -693,8 +752,8 @@ async function kirimTanya() {
     SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return;
   }
   try {
-    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran } });
-    o.pesan.push({ role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "" });
+    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id } });
+    o.pesan.push({ role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] });
     if (d.diingat) toast("Cakra mengingat: " + d.diingat);
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + err.message }); }
   SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
@@ -976,7 +1035,8 @@ async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", {
     const b = $('[data-mode="bpr"]'); if (b) b.remove();
     const k = $("#aduKiri"); if (k) k.style.display = "none"; const bp = $("#btnPanel"); if (bp) bp.style.display = "none";
     if (SAYA.anggota) $("#btnKeluar").hidden = true;
-  } }
+  }
+  if (SAYA.beta) betaPasang(); }
 const _apiAsli = api;
 api = async (path, opt) => { const d = await _apiAsli(path, opt); if (/\/api\/cakra\/(tanya|adu)$/.test(path) && SAYA && !SAYA.ceo) sayaMuat(); return d; };
 
@@ -1131,6 +1191,147 @@ async function apiMuat(d) {
 $("#atApiF").onsubmit = async e => { e.preventDefault(); try { const d = await api("/api/cakra/apikey", { method: "POST", body: { nama: $("#atApiNama").value } }); $("#atApiNama").value = ""; $("#atApiBaru").hidden = false; $("#atApiKunci").textContent = d.kunci_baru; apiMuat(d); } catch (er) { toast(er.message); } };
 $("#atApiSalin").onclick = () => salin($("#atApiKunci").textContent);
 $("#atApiDaftar").onclick = async e => { const b = e.target.closest("[data-apix]"); if (!b || !confirm("Hapus kunci ini? Aplikasi yang memakainya langsung berhenti bekerja.")) return; try { apiMuat(await api("/api/cakra/apikey/" + b.dataset.apix, { method: "DELETE" })); } catch (er) { toast(er.message); } };
+
+/* ---------- PENGATURAN (gerigi): rilis bertahap, CEO & anggota MCI dulu ---------- */
+const AT = { tab: "umum", pasang: false, paket: null, ps: null, mcp: null, admQ: "", favDipakai: false };
+const tglPanjang = t => { try { return new Date(t).toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " WIB"; } catch (e) { return t; } };
+function betaPasang() {
+  const n = $('.nav a[data-v="atur"]'); if (n) n.hidden = true;
+  $("#btnGerigi").hidden = false; AT.paket = SAYA.paket; $("#atTbPlus").hidden = !(SAYA.paket && SAYA.paket.plus && SAYA.paket.jenis !== "ceo");
+  const ps = SAYA.personal || {};
+  if (ps.aktif && ps.favorit && !AT.favDipakai) { AT.favDipakai = true; if (ps.favorit.mode) pasangMode(ps.favorit.mode); if (ps.favorit.jenis && JENIS_NAMA[ps.favorit.jenis]) pasangJenis(ps.favorit.jenis); }
+  $("#psBanner").hidden = !(ps.aktif && !ps.diberitahu);
+  const kartu = $$("#v-paket .paket article")[2];
+  if (kartu && SAYA.paket && SAYA.paket.jenis !== "ceo") {
+    const b = kartu.querySelector("button"), sub = kartu.querySelector(".harga + .mute");
+    if (sub) sub.textContent = "per bulan · " + (SAYA.paket.plus ? "aktif di akunmu" : SAYA.paket.bisa_coba ? "coba gratis 3 hari" : "lewat WhatsApp");
+    if (b) { b.disabled = false; b.removeAttribute("aria-disabled"); b.style.cssText = ""; b.className = "btn utama-b"; b.textContent = SAYA.paket.plus ? "Lihat paketku" : SAYA.paket.bisa_coba ? "Coba gratis 3 hari" : "Langganan Cakra Plus"; b.onclick = () => aturBuka("paket"); }
+  }
+}
+function aturPasang() {
+  if (AT.pasang) return; AT.pasang = true;
+  const kot = $$("#v-atur > .kotak");   // [memori + instruksi, kunci API, suara] dipindah ke tab panel
+  if (kot[0]) { kot[0].style.maxWidth = "none"; $("#atp-personal").appendChild(kot[0]); kot[0].insertAdjacentHTML("afterbegin", `<b style="font-size:16px">Ingatan dan instruksi yang kamu tulis sendiri</b>`); }
+  const ap = $("#atApi"); if (ap) { ap.style.maxWidth = "none"; ap.querySelector("b").remove(); $("#atp-api").appendChild(ap); }
+  if (kot[2]) { kot[2].style.maxWidth = "none"; $("#atp-suara").appendChild(kot[2]); }
+  atMuat();
+}
+function aturBuka(tab) { if (!SAYA || !SAYA.beta) { location.hash = "#atur"; return; } aturPasang(); $("#aturW").classList.add("on"); aturTab(tab || AT.tab); }
+function aturTutup() { $("#aturW").classList.remove("on"); $("#btnGerigi").focus(); }
+function aturTab(t) {
+  AT.tab = t;
+  $$("#aturW [data-at]").forEach(b => b.setAttribute("aria-selected", b.dataset.at === t));
+  $$("#aturW section").forEach(x => x.classList.toggle("on", x.id === "atp-" + t));
+  if (t === "umum") umumRender(); if (t === "personal") psMuat(); if (t === "mcp") mcpMuat(); if (t === "paket") paketMuat(); if (t === "api") apiMuat();
+  const f = $("#atp-" + t + " h3"); if (f) { f.tabIndex = -1; f.focus({ preventScroll: true }); }
+}
+$("#btnGerigi").onclick = () => aturBuka();
+$("#aturTutup").onclick = aturTutup;
+$("#aturW").addEventListener("click", e => { if (e.target.id === "aturW") aturTutup(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && $("#aturW").classList.contains("on")) aturTutup(); });
+$$("#aturW [data-at]").forEach(b => b.onclick = () => aturTab(b.dataset.at));
+
+function statusPaket(p) {
+  if (!p) return "Paket Gratis";
+  if (p.jenis === "ceo") return "Akun CEO: semua fitur tanpa batas";
+  if (p.jenis === "coba") return "Uji coba Cakra Plus sampai " + tglPanjang(p.sampai);
+  if (p.jenis === "langganan") return "Cakra Plus aktif sampai " + tglPanjang(p.sampai);
+  return "Paket Gratis";
+}
+function umumRender() {
+  const k = SAYA.kuota, p = AT.paket || SAYA.paket;
+  const nama = { tanya: "Pertanyaan riset", adu: "Adu Model", gambar: "Gambar", api: "Permintaan API" };
+  $("#atUmum").innerHTML = `<div class="kotak" style="display:flex;flex-direction:column;gap:14px">
+    <div class="baris"><div><div class="mute" style="font-size:13.5px">Masuk sebagai</div><b style="font-size:18px">${esc(SAYA.nama)}</b></div><span class="lencana${p && p.plus ? " plus" : ""}">${p && p.plus ? (p.jenis === "ceo" ? "CEO" : "Cakra Plus") : "Gratis"}</span></div>
+    <p class="mute" style="margin:0;font-size:14px">${esc(statusPaket(p))}</p></div>
+    <div class="kotak" style="display:flex;flex-direction:column;gap:12px"><b style="font-size:16px">Kuota hari ini</b>${k ? Object.keys(nama).filter(j => k[j]).map(j => `<div><div class="baris" style="font-size:14px"><span>${nama[j]}</span><span class="mute">${k[j].pakai} / ${k[j].batas}</span></div><div class="meter2" role="progressbar" aria-label="${nama[j]}" aria-valuemin="0" aria-valuemax="${k[j].batas}" aria-valuenow="${k[j].pakai}"><i style="width:${Math.min(100, k[j].pakai / k[j].batas * 100)}%"></i></div></div>`).join("") : `<p class="mute" style="margin:0">Tanpa batas.</p>`}<p class="mute" style="margin:0;font-size:13px">Dihitung ulang setiap hari pukul 00.00 WIB.</p></div>
+    <div class="kotak" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="umTema">${document.documentElement.dataset.tema === "gelap" ? "Pakai tema terang" : "Pakai tema gelap"}</button><button type="button" class="btn" id="umLapor">Lapor bug</button>${SAYA.anggota || SAYA.ceo ? "" : `<button type="button" class="btn" id="umKeluar">Keluar</button>`}</div>`;
+  $("#umTema").onclick = () => { $("#btnTema").click(); umumRender(); };
+  $("#umLapor").onclick = () => { aturTutup(); $$("[data-lapor]")[0].click(); };
+  if ($("#umKeluar")) $("#umKeluar").onclick = () => $("#btnKeluar").click();
+}
+
+/* paket */
+async function paketMuat() { try { AT.paket = await api("/api/cakra/paket"); } catch (e) { $("#pkPaket").innerHTML = `<p class="galat">${esc(e.message)}</p>`; return; } paketRender(); }
+function paketRender() {
+  const p = AT.paket, g = p.kuota_gratis, q = p.kuota_plus;
+  const row = (a, b, c) => `<tr><td>${a}</td><td>${b}</td><td><b>${c}</b></td></tr>`;
+  let aksi = "";
+  if (p.jenis !== "ceo") {
+    if (p.bisa_coba) aksi += `<button type="button" class="btn utama-b" id="pkCoba">Coba gratis 3 hari</button>`;
+    if (!p.plus || p.jenis === "coba") aksi += `<a class="btn${p.bisa_coba ? "" : " utama-b"}" href="${esc(p.wa)}" target="_blank" rel="noopener">Langganan lewat WhatsApp</a>`;
+  }
+  const catatan = p.jenis === "ceo" ? "" : p.bisa_coba ? `Uji coba berlaku ${p.coba_jam} jam sejak diklaim, sekali per akun. Klaim ditutup ${tglPanjang(p.coba_tutup)}.` :
+    p.plus && p.jenis === "langganan" ? "Perpanjang lewat WhatsApp sebelum masa aktif habis." : `Rp${p.harga.toLocaleString("id-ID")} per bulan, bayar lewat QRIS atau virtual account. Cakra Plus diaktifkan setelah pembayaran dikonfirmasi.` + (p.coba_habis ? " Uji coba gratismu sudah selesai." : "");
+  $("#pkPaket").innerHTML = `<div class="kotak" style="display:flex;flex-direction:column;gap:12px"><div class="baris"><b style="font-size:17px">${esc(statusPaket(p))}</b>${p.plus ? `<span class="lencana plus">${p.jenis === "ceo" ? "CEO" : "Plus"}</span>` : ""}</div>
+    <table class="banding"><thead><tr><th>Per hari</th><th>Gratis</th><th>Cakra Plus</th></tr></thead><tbody>
+    ${row("Pertanyaan riset", g.tanya, q.tanya)}${row("Adu Model", g.adu, q.adu)}${row("Gambar dari teks", g.gambar, q.gambar)}${row("Permintaan API", g.api, q.api.toLocaleString("id-ID"))}${row("Server MCP", "—", "Sampai 5 server")}</tbody></table>
+    ${aksi ? `<div style="display:flex;gap:10px;flex-wrap:wrap">${aksi}</div>` : ""}${catatan ? `<p class="mute" style="margin:0;font-size:13.5px;line-height:1.55">${esc(catatan)}</p>` : ""}</div>
+    ${SAYA.ceo ? `<div class="kotak" style="display:flex;flex-direction:column;gap:12px"><b style="font-size:16px">Kelola langganan (khusus CEO)</b><p class="mute" style="margin:0;font-size:13.5px">Setelah pembayaran lewat WhatsApp masuk, cari akunnya lalu aktifkan. Tanpa kata kunci: daftar akun yang pernah uji coba atau berlangganan.</p>
+      <form id="admF" style="display:flex;gap:10px"><label for="admQ" class="sr">Cari akun</label><input type="text" id="admQ" placeholder="Nama akun atau anggota" value="${esc(AT.admQ)}"><button type="submit" class="btn">Cari</button></form><ul class="daftar2" id="admDaftar"><li class="mute">Memuat…</li></ul></div>` : ""}`;
+  if ($("#pkCoba")) $("#pkCoba").onclick = async e => { e.target.disabled = true; try { const d = await api("/api/cakra/paket/coba", { method: "POST" }); AT.paket = d; SAYA.paket = d; if (d.kuota) { SAYA.kuota = d.kuota; kuotaTampil(d.kuota); } betaPasang(); paketRender(); toast("Cakra Plus aktif sampai " + tglPanjang(d.sampai)); } catch (er) { toast(er.message); e.target.disabled = false; } };
+  if (SAYA.ceo) { $("#admF").onsubmit = ev => { ev.preventDefault(); AT.admQ = $("#admQ").value.trim(); admMuat(); }; admMuat(); }
+}
+async function admMuat(body) {
+  let d; try { d = body ? await api("/api/cakra/admin/paket", { method: "POST", body: Object.assign({ q: AT.admQ }, body) }) : await api("/api/cakra/admin/paket?q=" + encodeURIComponent(AT.admQ)); } catch (e) { $("#admDaftar").innerHTML = `<li>${esc(e.message)}</li>`; return; }
+  const st = a => a.status === "langganan" ? "Plus sampai " + tglPanjang(a.langganan_sampai) : a.status === "coba" ? "Uji coba sampai " + tglPanjang(a.coba_sampai) : "Gratis";
+  $("#admDaftar").innerHTML = d.akun.length ? d.akun.map(a => `<li style="flex-wrap:wrap"><span><b>${esc(a.nama)}</b> <span class="mute" style="font-size:13px">${esc(a.jenis)}</span><br><span class="mute" style="font-size:13px">${esc(st(a))}</span></span>
+    <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" data-adm="${esc(a.kunci)}" data-hari="30">+30 hari</button><button type="button" class="btn" data-adm="${esc(a.kunci)}" data-hari="90">+90 hari</button>${a.status === "langganan" ? `<button type="button" class="btn" data-adm="${esc(a.kunci)}" data-cabut="1">Cabut</button>` : ""}</span></li>`).join("") : `<li class="mute">Tidak ada akun yang cocok.</li>`;
+  $("#admDaftar").onclick = e => { const b = e.target.closest("[data-adm]"); if (!b) return; const nm = b.closest("li").querySelector("b").textContent;
+    if (b.dataset.cabut ? confirm("Cabut langganan " + nm + " sekarang?") : confirm(`Aktifkan Cakra Plus ${b.dataset.hari} hari untuk ${nm}?`)) admMuat(b.dataset.cabut ? { kunci: b.dataset.adm, cabut: true } : { kunci: b.dataset.adm, hari: +b.dataset.hari }).then(() => toast("Tersimpan")); };
+}
+
+/* kecerdasan personal */
+async function psMuat(d) {
+  try { AT.ps = d || await api("/api/cakra/personal"); } catch (e) { toast(e.message); return; }
+  const p = AT.ps, pr = p.profil || {};
+  $("#psAktif").checked = p.aktif;
+  $("#psPeran").innerHTML = `<option value="">Tidak disebut</option>` + p.peran_pilihan.map(x => `<option${x === pr.peran ? " selected" : ""}>${esc(x)}</option>`).join("");
+  $("#psLevel").innerHTML = `<option value="">Biar Cakra yang menyesuaikan</option>` + p.level_pilihan.map(x => `<option${x === pr.level ? " selected" : ""}>${esc(x)}</option>`).join("");
+  $("#psPanggil").value = pr.panggilan || ""; $("#psMinat").value = pr.minat || "";
+  const f = p.favorit || {};
+  $("#psFav").textContent = f.mode || f.jenis ? "Paling sering kamu pakai: " + [f.mode && "mode " + f.mode, f.jenis && "gaya " + (JENIS_NAMA[f.jenis] || f.jenis)].filter(Boolean).join(" dan ") + ". Jadi pilihan bawaan saat Cakra dibuka." : (p.aktif ? "Cakra mulai belajar setelah kamu bertanya beberapa kali." : "Kecerdasan personal sedang mati.");
+  $("#psFakta").innerHTML = p.fakta.length ? p.fakta.map((x, i) => `<li><span>${esc(x.t || x)}</span><button type="button" class="btn" data-psx="${i}" aria-label="Hapus: ${esc(x.t || x)}">Hapus</button></li>`).join("") : `<li class="mute" style="font-size:14px">Belum ada.</li>`;
+  $$("#psProfil input, #psProfil select, #psProfil button").forEach(el => el.disabled = !p.aktif);
+}
+async function psKirim(body, pesan) { try { const d = await api("/api/cakra/personal", { method: "POST", body }); psMuat(d); if (SAYA.personal) { SAYA.personal.aktif = d.aktif; SAYA.personal.diberitahu = d.diberitahu; } if (pesan) toast(pesan); } catch (e) { toast(e.message); } }
+$("#psAktif").onchange = e => psKirim({ aktif: e.target.checked, diberitahu: true }, e.target.checked ? "Kecerdasan personal menyala" : "Kecerdasan personal dimatikan");
+$("#psProfil").onsubmit = e => { e.preventDefault(); psKirim({ profil: { panggilan: $("#psPanggil").value, peran: $("#psPeran").value, minat: $("#psMinat").value, level: $("#psLevel").value } }, "Profil tersimpan"); };
+$("#psFakta").onclick = e => { const b = e.target.closest("[data-psx]"); if (b) psKirim({ hapus_fakta: +b.dataset.psx }, "Dihapus"); };
+$("#psHapusSemua").onclick = () => { if (confirm("Hapus semua yang Cakra pelajari dari obrolanmu, termasuk mode dan gaya favorit?")) psKirim({ hapus_semua: true }, "Semua dihapus"); };
+const psTutupBanner = () => { $("#psBanner").hidden = true; };
+$("#psOke").onclick = () => { psTutupBanner(); psKirim({ diberitahu: true }); };
+$("#psAtur").onclick = () => { psTutupBanner(); psKirim({ diberitahu: true }); aturBuka("personal"); };
+$("#psMati").onclick = () => { psTutupBanner(); psKirim({ aktif: false, diberitahu: true }, "Kecerdasan personal dimatikan. Bisa dinyalakan lagi di Pengaturan."); };
+
+/* MCP */
+async function mcpMuat(d) {
+  try { AT.mcp = d || await api("/api/cakra/mcp"); } catch (e) { $("#mcpIsi").innerHTML = `<p class="galat">${esc(e.message)}</p>`; return; }
+  const m = AT.mcp, p = m.paket;
+  const kunci = m.boleh ? "" : `<div class="kunci-g"><b>MCP khusus Cakra Plus</b><p class="mute" style="margin:0;font-size:14px;line-height:1.55">${p.bisa_coba ? "Coba gratis 3 hari untuk menyambungkan sampai 5 server MCP." : p.coba_habis || p.langganan_habis ? "Masa Cakra Plus-mu sudah habis. Server yang sudah tersambung tetap tersimpan dan aktif lagi begitu kamu berlangganan." : "Langganan Cakra Plus untuk menyambungkan sampai 5 server MCP."}</p><button type="button" class="btn utama-b" id="mcpKePaket" style="align-self:flex-start">${p.bisa_coba ? "Coba gratis 3 hari" : "Lihat paket"}</button></div>`;
+  const daftar = m.server.map(x => `<div class="srv"><div class="baris"><span><b>${esc(x.nama)}</b> <code class="mute">${esc(x.host)}</code></span><label class="saklar" style="font-size:14px"><input type="checkbox" data-mcpaktif="${x.id}"${x.aktif ? " checked" : ""}>Aktif</label></div>
+    <span class="mute" style="font-size:13.5px">${x.alat.length} alat${x.token_ada ? " · memakai token" : ""}${x.cek ? " · dicek " + esc(tglPendek(x.cek)) : ""}</span>${x.galat ? `<span style="color:var(--bad);font-size:13.5px">${esc(x.galat)}</span>` : ""}
+    ${x.alat.length ? `<details><summary>Lihat daftar alat</summary><ul>${x.alat.map(a => `<li><code>${esc(a.name)}</code>${a.description ? " · " + esc(a.description) : ""}</li>`).join("")}</ul></details>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn" data-mcpcek="${x.id}"${m.boleh ? "" : " disabled"}>Cek ulang</button><button type="button" class="btn" data-mcphapus="${x.id}">Hapus</button></div></div>`).join("");
+  $("#mcpIsi").innerHTML = kunci + `<div class="kotak" style="display:flex;flex-direction:column;gap:12px"><div class="baris"><b style="font-size:16px">Server tersambung</b><span class="mute" style="font-size:13.5px">${m.server.length} / ${m.maks}</span></div>${daftar || `<p class="mute" style="margin:0;font-size:14px">Belum ada server.</p>`}</div>
+    <form class="kotak" id="mcpF" style="display:flex;flex-direction:column;gap:12px"><b style="font-size:16px">Sambungkan server MCP</b>
+      <label class="f" for="mcpNama">Nama<input type="text" id="mcpNama" maxlength="40" required placeholder="misalnya Kalender kantor"></label>
+      <label class="f" for="mcpUrl">URL server (https)<input type="url" id="mcpUrl" required placeholder="https://contoh.com/mcp" autocomplete="off" spellcheck="false"></label>
+      <label class="f" for="mcpToken">Token (kalau server memintanya)<input type="password" id="mcpToken" autocomplete="off" placeholder="Disimpan terenkripsi, tidak pernah ditampilkan lagi"></label>
+      <p class="mute" style="margin:0;font-size:13px;line-height:1.5">Hanya server jarak jauh lewat https (Streamable HTTP). Server MCP yang jalan di laptopmu sendiri belum bisa disambungkan. Sambungkan hanya server yang kamu percaya: isi dari alatnya ikut dibaca Cakra.</p>
+      <button type="submit" class="btn utama-b" style="align-self:flex-start" id="mcpKirim"${m.boleh && m.server.length < m.maks ? "" : " disabled"}>Sambungkan</button></form>`;
+  if ($("#mcpKePaket")) $("#mcpKePaket").onclick = () => aturTab("paket");
+  $("#mcpF").onsubmit = async e => { e.preventDefault(); const b = $("#mcpKirim"); b.disabled = true; b.textContent = "Menyambung…";
+    try { mcpMuat(await api("/api/cakra/mcp", { method: "POST", body: { nama: $("#mcpNama").value, url: $("#mcpUrl").value, token: $("#mcpToken").value } })); toast("Server MCP tersambung"); }
+    catch (er) { toast(er.message); b.disabled = false; b.textContent = "Sambungkan"; } };
+}
+$("#mcpIsi").addEventListener("click", async e => {
+  const c = e.target.closest("[data-mcpcek]"), h = e.target.closest("[data-mcphapus]");
+  if (c) { c.disabled = true; c.textContent = "Mengecek…"; try { mcpMuat(await api("/api/cakra/mcp/" + c.dataset.mcpcek, { method: "POST", body: { cek: true } })); } catch (er) { toast(er.message); c.disabled = false; c.textContent = "Cek ulang"; } }
+  if (h && confirm("Hapus server MCP ini? Tokennya ikut dihapus.")) { try { mcpMuat(await api("/api/cakra/mcp/" + h.dataset.mcphapus, { method: "DELETE" })); } catch (er) { toast(er.message); } }
+});
+$("#mcpIsi").addEventListener("change", async e => { const a = e.target.closest("[data-mcpaktif]"); if (a) { try { mcpMuat(await api("/api/cakra/mcp/" + a.dataset.mcpaktif, { method: "POST", body: { aktif: a.checked } })); } catch (er) { toast(er.message); } } });
+
 /* ---------- lapor bug ---------- */
 let BUG_DARI_AKUN = false;
 $$("[data-lapor]").forEach(b => b.onclick = () => { BUG_DARI_AKUN = $("#akunW").classList.contains("on"); $("#akunW").classList.remove("on"); $("#bugGalat").textContent = ""; $("#bugW").classList.add("on"); setTimeout(() => $("#bugF").judul.focus(), 50); });
