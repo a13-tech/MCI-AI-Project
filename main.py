@@ -19167,7 +19167,8 @@ def _ck_set_sesi(resp, akun_id):
 
 
 # ---------- CAKRA DESEMBER 2026: paket Plus + uji coba, kecerdasan personal, MCP ----------
-# Rilis bertahap (CEO 10 Des 2026): baru untuk CEO dan anggota MCI. SET["cakra_plus_publik"] = True membuka ke akun umum.
+# Rilis bertahap (CEO 10 Des 2026): mula-mula CEO & anggota, lalu dibuka untuk semua akun 10 Des 2026 sore (acc CEO).
+# SET["cakra_plus_publik"] = False menutupnya lagi untuk akun umum.
 CK_PLUS_KUOTA = {"tanya": 150, "adu": 40, "gambar": 15, "api": 1000}
 CK_PLUS_HARGA = 25000
 CK_COBA_JAM = 72
@@ -19176,7 +19177,7 @@ CK_WA_BAYAR = "628119511312"   # CEO 10 Des 2026: pembayaran langganan lewat WA 
 
 
 def ck_beta(k):
-    return bool(k) and (k["ceo"] or str(k["kunci"]).startswith("m:") or SET.get("cakra_plus_publik") is True)
+    return bool(k) and (k["ceo"] or str(k["kunci"]).startswith("m:") or SET.get("cakra_plus_publik", True) is not False)
 
 
 def _ck_k_dari_kunci(kunci):
@@ -20216,6 +20217,8 @@ CK_HAL_ISI = {
 <section><h2>Adu Model dan Adu Catur</h2><p>Satu soal dijawab beberapa mesin seri MCI, kamu yang menilai. Atau tonton mereka bertanding catur.</p></section>
 <section><h2>Unduh PDF</h2><p>Simpan jawaban riset sebagai dokumen berkop MCI Cakra lengkap dengan daftar sumber.</p></section>
 <section><h2>API developer</h2><p>Pakai mesin seri MCI di aplikasimu sendiri dengan format yang kompatibel dengan OpenAI.</p></section>
+<section><h2>Kecerdasan personal</h2><p>Cakra makin kenal kamu: minat, proyek, dan tingkat penjelasan yang kamu suka. Bisa dilihat, dihapus, atau dimatikan kapan saja.</p></section>
+<section><h2>MCP</h2><p>Colokan universal untuk AI. Sambungkan server MCP milikmu supaya Cakra bisa memakai alat luar seperti kalender atau catatan. Khusus Cakra Plus.</p></section>
 </div>
 <p class="catat">Cakra bisa keliru. Periksa sumber sebelum dipakai untuk tugas, keputusan penting, atau rangkaian listrik.</p>"""),
 "model": ("Mesin seri MCI", """
@@ -20230,11 +20233,12 @@ CK_HAL_ISI = {
 <h2>Batasan</h2><ul><li>Jawaban bisa keliru atau tertinggal dari berita terbaru, terutama tanpa penelusuran web.</li><li>Dialek daerah dan istilah sangat khusus belum selalu dipahami dengan baik.</li><li>Pembuat gambar menolak permintaan yang tidak pantas untuk pengguna 13 tahun ke atas.</li></ul>
 <p class="catat">Data pemakaian mesin MCI dipakai untuk riset pengembangan AI MCI tanpa nama akunmu. Lihat <a href="/cakra/syarat">syarat dan privasi</a>.</p>"""),
 "harga": ("Harga", """
-<p class="lead">Mulai gratis. Paket kuota lebih sedang disiapkan.</p>
+<p class="lead">Mulai gratis. Butuh lebih? Cakra Plus bisa dicoba gratis 3 hari.</p>
 <div class="grid dua">
-<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>30 pertanyaan riset per hari</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
-<section class="paket utama"><h2>Dapatkan kuota lebih</h2><p class="hrg">Rp25.000 <small>per bulan</small></p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul><li>Riset mendalam jauh lebih banyak</li><li>Buku Panduan Rakit lebih banyak</li><li>Adu BPR untuk semua mesin</li><li>Antrean lebih cepat saat ramai</li></ul><span class="btn mati" aria-disabled="true">Segera hadir</span></section>
+<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>30 pertanyaan riset per hari</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, kecerdasan personal, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
+<section class="paket utama"><h2>Cakra Plus</h2><p class="hrg">Rp25.000 <small>per bulan</small></p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul><li>150 pertanyaan riset per hari</li><li>40 Adu Model per hari</li><li>15 gambar per hari</li><li>1.000 permintaan API per hari</li><li>Sambungkan sampai 5 server MCP</li></ul><a class="btn" href="/cakra#paket">Coba gratis 3 hari</a></section>
 </div>
+<h2>Uji coba dan pembayaran</h2><ul><li>Uji coba gratis berlaku 3 hari sejak diklaim, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 13 Desember 2026 pukul 23.59 WIB.</li><li>Setelah uji coba, langganan lewat tombol WhatsApp di tab Paket. Bayar dengan QRIS atau virtual account; Cakra Plus diaktifkan setelah pembayaran dikonfirmasi.</li></ul>
 <p class="catat">Kuota dihitung ulang setiap hari pukul 00.00 WIB.</p>"""),
 "dokumentasi": ("Dokumentasi API", """
 <p class="lead">API Cakra mengikuti format chat completions yang sama dengan OpenAI, jadi pustaka OpenAI bisa langsung dipakai.</p>
@@ -20256,6 +20260,7 @@ print(jawab.choices[0].message.content)</code></pre>
 <h2>Batas</h2><ul><li>100 permintaan per hari per akun dan 20 per menit per kunci.</li><li>API tidak menelusuri web; untuk jawaban bersumber pakai aplikasi Cakra.</li><li>Galat memakai format OpenAI: <code>{"error": {"message", "type", "code"}}</code>.</li></ul>"""),
 "changelog": ("Changelog", """
 <p class="lead">Perubahan terbaru MCI Cakra.</p>
+<article><h2>10 Desember 2026: Pengaturan, MCP, dan Cakra Plus</h2><ul><li>Ikon gerigi di kiri bawah membuka Pengaturan: Umum, Kecerdasan personal, MCP, Paket, Kunci API, Suara.</li><li>Kecerdasan personal: Cakra belajar dari obrolan, profil, mode dan gaya favorit, serta folder Library. Semuanya bisa dilihat, dihapus, atau dimatikan.</li><li>MCP: sambungkan Cakra ke server MCP jarak jauh (https) supaya bisa memakai alat luar saat menjawab.</li><li>Cakra Plus Rp25.000 per bulan dengan kuota lebih dan MCP. Uji coba gratis 3 hari, klaim sampai 13 Desember 2026.</li></ul></article>
 <article><h2>8 Desember 2026: Cakra Update</h2><ul><li>Kedalaman nalar Kilat, Seimbang, Mendalam.</li><li>Chip gaya Riset, Belajar, Rakit, Kode, dan Gambar.</li><li>Tombol tindak lanjut: ringkas, sederhanakan, bandingkan sumber, beri contoh.</li><li>Dikte suara dan tombol Dengarkan.</li><li>Lampiran foto dan PDF.</li><li>Riwayat tersimpan di akun, pencarian obrolan, dan Library folder riset.</li><li>Memori dan instruksi khusus.</li><li>Unduh jawaban sebagai PDF berkop MCI.</li><li>Pembuat gambar dari teks.</li><li>API developer dengan kunci <code>sk-mci-</code>.</li><li>Halaman Kemampuan, Model, Harga, Dokumentasi, dan Changelog.</li></ul></article>
 <article><h2>7 Desember 2026</h2><ul><li>Adu Catur: mesin MCI bertanding catur dengan peringkat Elo.</li><li>Tombol Lapor bug.</li><li>Penguatan keamanan akun dan kuota.</li></ul></article>
 <article><h2>6 Desember 2026: Rilis umum</h2><ul><li>MCI Cakra dibuka untuk umum dengan akun gratis untuk umur 13 tahun ke atas.</li><li>Tanya bersumber, Adu Model lima mesin seri MCI, dan AI milik sendiri.</li></ul></article>"""),
