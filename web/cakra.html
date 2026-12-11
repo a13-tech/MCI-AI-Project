@@ -305,6 +305,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   .tulis .mode{padding:2px;gap:0}.tulis .mode button{font-size:12.5px;padding:6px 8px;min-height:36px}
   .tulis .kiri-bar{flex-wrap:nowrap;gap:5px;align-items:center}
   .tulis .ikonb{width:40px;height:40px;flex:none}
+  .tulis .kotak{position:relative}.tulis .gaya:not([hidden]){position:absolute;top:-38px;left:8px;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.25)}   /* label mode di atas kotak ketik supaya tidak menabrak tombol kirim */
   .toast{bottom:calc(96px + env(safe-area-inset-bottom));max-width:92vw;text-align:center}
   /* Kanvas: layar penuh seperti lembar baru */
   .kvp{position:fixed;inset:0;z-index:40;height:100vh;height:100dvh;min-height:0;width:100%;flex:none;border:0}
@@ -325,6 +326,43 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   .aturp{height:calc(100dvh - 16px)}
   table{max-width:100%}
 }
+
+/* ---------- 8 fitur baru (12 Des 2026) ---------- */
+.f8-kepala{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.pj-lenc{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;min-height:36px}
+.pj-lenc:hover{border-color:var(--accent)}
+.pj-pita{font-size:14px;margin:0 0 16px;padding:8px 12px;border:1px dashed var(--accent);border-radius:12px;display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pj-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.pj-kartu{display:flex;flex-direction:column;gap:6px;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:14px;padding:16px;font:inherit;cursor:pointer;min-height:92px}
+.pj-kartu:hover{border-color:var(--accent)}.pj-kartu b{font-size:16.5px}.pj-kartu small{color:var(--mute)}
+.pj-dua{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+#pjIns{width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+.kuis{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:16px 18px;margin:4px 0 16px}
+.kz-kepala{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.kz-kepala b{font-size:16.5px}
+.kz-mode{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.kz-mode button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:7px 13px;cursor:pointer;min-height:36px}
+.kz-mode button[aria-pressed=true]{background:var(--accent);color:var(--accentInk);font-weight:600}
+.kz-l{padding:0;list-style:none;margin:0;display:flex;flex-direction:column;gap:18px}.kz-t{font-weight:600;margin:0 0 8px}
+.kz-p{display:grid;gap:8px}.kz-p button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:44px}
+.kz-p button:hover:not(:disabled){border-color:var(--accent)}.kz-p button.benar{border-color:var(--ok);box-shadow:0 0 0 2px var(--ok) inset}.kz-p button.salah{border-color:var(--bad);box-shadow:0 0 0 2px var(--bad) inset}.kz-p button:disabled{cursor:default}
+.kz-b{font-size:14px;color:var(--mute);margin:8px 0 0}.kz-skor{margin:16px 0 0;font-size:14.5px}
+.kz-kartu{position:relative;min-height:200px;perspective:1000px;cursor:pointer;margin:6px 0 12px}
+.kz-muka,.kz-blk{position:absolute;inset:0;border-radius:14px;border:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:18px;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .5s;font-size:17px;font-weight:600}
+.kz-muka small{font-size:12.5px;color:var(--mute);font-weight:400}.kz-blk{transform:rotateY(180deg);border-color:var(--accent)}.kz-blk span{font-size:14px;font-weight:400;color:var(--mute)}
+.kz-kartu.balik .kz-muka{transform:rotateY(180deg)}.kz-kartu.balik .kz-blk{transform:rotateY(360deg)}
+.kz-nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.grafik{margin:4px 0 14px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px 16px}.grafik figcaption{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}.grafik figcaption span{font-size:13px}
+.grafik svg{width:100%;height:auto;display:block}.g-b{fill:var(--accent)}.g-l{fill:var(--mute);font-size:12px}.g-v{fill:var(--ink);font-size:12px}.g-grid{stroke:var(--line);stroke-width:1}
+.g-garis{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round}.g-titik{fill:var(--accent)}
+.lap-p{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:14px 16px;margin:4px 0 16px}.lap-p ol{margin:10px 0 0;padding-left:20px;font-size:14px;color:var(--mute)}.lap-p li:last-child{color:var(--ink);font-weight:600}
+.suaraw{position:fixed;inset:0;z-index:80;background:rgba(4,10,24,.94);display:flex;align-items:center;justify-content:center;padding:24px}.suaraw[hidden]{display:none}
+.sw-isi{max-width:560px;width:100%;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center;color:#F1E8D6}
+.sw-bola{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9FE3F0,#1F4FE0 55%,#0E2350);box-shadow:0 0 60px rgba(56,214,255,.45);transition:transform .3s}
+.sw-bola.dengar{animation:swNapas 1.6s ease-in-out infinite}.sw-bola.pikir{animation:swPutar 1.2s linear infinite;background:conic-gradient(from 0deg,#E3B54F,#1F4FE0,#38D6FF,#E3B54F)}.sw-bola.bicara{animation:swBicara .5s ease-in-out infinite alternate}
+@keyframes swNapas{50%{transform:scale(1.08)}}@keyframes swPutar{to{transform:rotate(360deg)}}@keyframes swBicara{to{transform:scale(1.12);box-shadow:0 0 90px rgba(227,181,79,.6)}}
+.sw-status{font-size:20px;font-weight:600;margin:0}.sw-teks{min-height:3em;font-size:16px;color:#C9D3E6;margin:0;max-height:30vh;overflow:auto}.sw-aksi{display:flex;gap:12px}
+.sw-aksi .btn:not(.utama-b){color:#F1E8D6;border-color:#4A5F86}.sw-ket{font-size:12.5px;color:#9AA6BA!important;margin:0}
+@media (prefers-reduced-motion:reduce){.sw-bola{animation:none!important}.kz-muka,.kz-blk{transition:none}}
+@media (max-width:460px){body.ada-suara .tulis #tqMic{display:none}}   /* HP sempit: dikte keyboard sudah ada, tombol mode suara yang ditampilkan */
 </style>
 </head>
 <body>
@@ -345,6 +383,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <a href="#catur" data-v="catur">Adu Catur</a>
       <a href="#rakit" data-v="rakit">Rakit</a>
       <a href="#pustaka" data-v="pustaka">Library</a>
+      <a href="#proyek" data-v="proyek" hidden>Proyek</a>
       <a href="#paket" data-v="paket">Paket dan kuota</a>
       <a href="#atur" data-v="atur">Memori dan pengaturan</a>
     </nav>
@@ -380,6 +419,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
                 </div>
                 <label class="ikonb" title="Lampirkan foto atau PDF" style="cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg><span class="sr">Lampirkan foto atau PDF</span><input type="file" id="tqFile" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
                 <button type="button" class="ikonb" id="tqMic" aria-pressed="false" aria-label="Dikte suara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+                <button type="button" class="ikonb" id="tqSuara" aria-label="Mode suara langsung" title="Ngobrol pakai suara" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2"/></svg></button>
                 <span class="gaya" id="tqGaya" hidden><span id="tqGayaT"></span><button type="button" id="tqGayaX" aria-label="Hapus gaya">×</button></span>
               </div>
               <button type="submit" class="kirim" id="tqKirim" aria-label="Kirim"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accentInk)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -604,6 +644,8 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       </div>
     </section>
 
+    <section class="view hal" id="v-proyek" aria-label="Proyek"><div id="pjIsi" style="display:contents"></div></section>
+
     <section class="view hal" id="v-paket" aria-label="Paket dan kuota">
       <div><h1>Paket dan kuota</h1><p class="lead">Pakai mesin AI MCI dengan masuk akun, atau bawa mesinmu sendiri. Kuota gratis dihitung ulang setiap hari (WIB).</p></div>
       <div class="paket">
@@ -652,6 +694,17 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 <div class="ps-banner" id="psBanner" role="status" hidden><p><b>Cakra sekarang belajar dari obrolanmu</b> supaya jawabannya makin pas buatmu, misalnya contoh yang sesuai proyekmu. Kamu bisa melihat dan menghapus semuanya kapan saja.</p>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn utama-b" id="psOke">Oke</button><button type="button" class="btn" id="psAtur">Atur</button><button type="button" class="btn" id="psMati">Matikan</button></div></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="akunw" id="bagiW" role="dialog" aria-modal="true" aria-labelledby="bagiJ"><div class="akun">
+  <h2 id="bagiJ">Bagikan obrolan</h2><p id="bagiInfo"></p>
+  <label>Link<input type="text" id="bagiLink" readonly></label>
+  <button type="button" class="kirim" id="bagiSalin">Salin link</button>
+  <div style="display:flex;gap:18px;justify-content:center;margin-top:12px;flex-wrap:wrap"><button type="button" class="link" id="bagiBukaL">Buka</button><button type="button" class="link" id="bagiCabut" style="color:var(--bad)">Cabut link</button><button type="button" class="link" id="bagiTutup">Tutup</button></div>
+</div></div>
+<div class="suaraw" id="suaraW" role="dialog" aria-modal="true" aria-label="Mode suara" hidden><div class="sw-isi">
+  <div class="sw-bola" id="swBola" aria-hidden="true"></div><p class="sw-status" id="swStatus" aria-live="polite">Mendengarkan…</p><p class="sw-teks" id="swTeks"></p>
+  <div class="sw-aksi"><button type="button" class="btn" id="swJeda">Jeda</button><button type="button" class="btn utama-b" id="swAkhiri">Akhiri</button></div>
+  <p class="sw-ket">Mode suara memakai kuota tanya. Percakapan tersimpan di obrolan.</p>
+</div></div>
 <div class="akunw" id="akunW" role="dialog" aria-modal="true" aria-labelledby="akunJ"><form class="akun" id="akunF" autocomplete="on">
   <h2 id="akunJ">Masuk ke MCI Cakra</h2><p>Gratis: 30 pertanyaan riset dan 10 Adu Model per hari.</p>
   <div id="akunPem" role="status" hidden style="background:#FFF6DD;border:1px solid #E3B54F;color:#3A2A08;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13.5px;line-height:1.45"><b>Cakra sedang diperbarui.</b> Akun yang sudah terdaftar dan anggota MCI tetap bisa masuk. Pendaftaran akun baru dibuka lagi setelah pembaruan selesai.</div>
@@ -736,7 +789,7 @@ pasangTema(ambil("cakra_tema", null) || (matchMedia("(prefers-color-scheme: ligh
 $("#btnTema").onclick = () => pasangTema(document.documentElement.dataset.tema === "gelap" ? "terang" : "gelap");
 
 /* ---------- navigasi ---------- */
-const VIEWS = ["tanya", "sumber", "adu", "catur", "rakit", "pustaka", "paket", "atur"];
+const VIEWS = ["tanya", "sumber", "adu", "catur", "rakit", "pustaka", "proyek", "paket", "atur"];
 function buka() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tanya";
   $$(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + v));
@@ -746,21 +799,22 @@ function buka() {
   if (v === "rakit") rkMuat();
   if (v === "catur") ctkMuat();
   if (v === "pustaka") pkMuat();
+  if (v === "proyek") pjMuat();
   if (v === "atur") { if (SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); buka(); aturBuka("personal"); return; } atMuat(); }
-  document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", pustaka: "Library · MCI Cakra", atur: "Memori · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
+  document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", pustaka: "Library · MCI Cakra", proyek: "Proyek · MCI Cakra", atur: "Memori · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
 }
 addEventListener("hashchange", buka);
 
 /* ---------- TANYA ---------- */
 let OB = ambil("cakra_obrolan", []), AKTIF = null, PILIH = null, SIBUK = false;
 let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [];
-const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar", kanvas: "Kanvas" };
+const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar", kanvas: "Kanvas", laporan: "Laporan Riset", copilot: "Copilot", suara: "Suara" };
 const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"], ["gambar", "Gambar", "Buat gambar dari teks (3 per hari)"]];
 function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
 $$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE);
-function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (j === "kanvas" ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
+function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (["kanvas", "laporan", "copilot"].includes(j) ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
 $("#tqGayaX").onclick = () => pasangJenis("riset");
-function renderLamp() { $("#tqLamp").innerHTML = LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
+function renderLamp() { $("#tqLamp").innerHTML = LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : LAMP_DATA(f) ? "Data" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
 $("#tqLamp").onclick = e => { const b = e.target.closest("[data-lx]"); if (b) { LAMP.splice(+b.dataset.lx, 1); renderLamp(); } };
 $("#tqFile").onchange = async e => {
   for (const f of [...e.target.files]) {
@@ -799,7 +853,7 @@ function obAktif() { return OB.find(o => o.id === AKTIF) || null; }
 let SERVER = false, CARI = null, FOLDER = [];
 function simpanOb(sinkron = true) {
   OB = OB.slice(0, 60); simpan("cakra_obrolan", OB.filter(o => o.pesan).slice(0, 20).map(o => Object.assign({}, o, { pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; return x; }) }))); renderRiw();
-  if (SERVER && sinkron) { const o = obAktif(); if (o && o.pesan) { clearTimeout(simpanOb.t); simpanOb.t = setTimeout(() => api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; return x; }) } }).catch(() => {}), 500); } }
+  if (SERVER && sinkron) { const o = obAktif(); if (o && o.pesan) { clearTimeout(simpanOb.t); simpanOb.t = setTimeout(() => api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, proyek: o.proyek || null, pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; delete x._kz; delete x._pantau; return x; }) } }).catch(() => {}), 500); } }
 }
 function renderRiw() {
   const L = CARI || OB;
@@ -817,12 +871,12 @@ async function obMuatServer() {
       simpan("cakra_migrasi", true);
     }
     const lokal = Object.fromEntries(OB.map(o => [o.id, o]));
-    OB = d.obrolan.map(x => Object.assign({ id: x.id, judul: x.judul, waktu: x.waktu, folder: x.folder }, lokal[x.id] && lokal[x.id].pesan ? { pesan: lokal[x.id].pesan } : {}));
+    OB = d.obrolan.map(x => Object.assign({ id: x.id, judul: x.judul, waktu: x.waktu, folder: x.folder, proyek: x.proyek }, lokal[x.id] && lokal[x.id].pesan ? { pesan: lokal[x.id].pesan } : {}));
     renderRiw();
     try { FOLDER = (await api("/api/cakra/folder")).folder; } catch (e) {}
   } catch (e) {}
 }
-async function obPastikan(o) { if (o.pesan || !SERVER) return; try { const d = await api("/api/cakra/obrolan/" + o.id); o.pesan = d.pesan; o.folder = d.folder; } catch (e) { o.pesan = []; } }
+async function obPastikan(o) { if (o.pesan || !SERVER) return; try { const d = await api("/api/cakra/obrolan/" + o.id); o.pesan = d.pesan; o.folder = d.folder; o.proyek = d.proyek; } catch (e) { o.pesan = []; } }
 $("#riwCari").addEventListener("input", e => {
   clearTimeout(renderRiw.t); const q = e.target.value.trim();
   if (!q) { CARI = null; renderRiw(); return; }
@@ -847,24 +901,26 @@ async function bukaOb(id) {
 function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
   if (!o) {
-    box.innerHTML = `<div class="sambut"><h1>Apa yang ingin kamu teliti hari ini?</h1><p>Cakra membaca sumber, mencocokkan isinya, lalu menjawab lengkap dengan rujukan yang bisa kamu periksa sendiri.</p>
+    box.innerHTML = `<div class="sambut">${PROYEK_AKTIF ? `<p class="pj-pita">Obrolan baru di proyek <b>${esc(PROYEK_AKTIF.nama)}</b><button type="button" class="link" data-pjkeluar="1">Keluar dari proyek</button></p>` : ""}<h1>Apa yang ingin kamu teliti hari ini?</h1><p>Cakra membaca sumber, mencocokkan isinya, lalu menjawab lengkap dengan rujukan yang bisa kamu periksa sendiri.</p>
       <div class="chips" role="group" aria-label="Pilih gaya jawaban">${chipDaftar().map(([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`).join("")}</div>
       <div class="saran"><p class="mute" style="margin:0 0 4px;font-size:14px">Coba mulai dari salah satu ini</p>${SARAN.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("")}</div></div>`;
     $("#panelKanan").hidden = true; kvSembunyi(); kvPlaceholder(); return;
   }
   if (!o.pesan) { box.innerHTML = `<div class="tunggu"><span class="titik" aria-hidden="true"></span>Membuka obrolan…</div>`; return; }
-  let h = SERVER ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="cek" for="obFolder" style="min-height:36px">Folder <select id="obFolder" style="width:auto;min-height:36px"><option value="">Tanpa folder</option>${FOLDER.map(f => `<option value="${f.id}"${o.folder == f.id ? " selected" : ""}>${esc(f.nama)}</option>`).join("")}</select></label></div>` : "";
+  let h = f8Kepala(o) + (SERVER ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="cek" for="obFolder" style="min-height:36px">Folder <select id="obFolder" style="width:auto;min-height:36px"><option value="">Tanpa folder</option>${FOLDER.map(f => `<option value="${f.id}"${o.folder == f.id ? " selected" : ""}>${esc(f.nama)}</option>`).join("")}</select></label></div>` : "");
   o.pesan.forEach((m, i) => {
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
+    else if (m.jenis === "kuis" && m.kuis) h += kuisHtml(m, i);
+    else if (m.jenis === "laporan" && m.lap && m.lap.status !== "selesai") h += lapProgresHtml(m);
     else if (m.jenis === "kanvas" && m.kv) h += `<div class="jwb" data-jwb="${i}">${md(m.text)}</div><button type="button" class="kv-kartu" data-kv="${esc(m.kv.id)}" aria-label="Buka kanvas ${esc(m.kv.judul)}"><span class="kv-ik" aria-hidden="true">${esc(KV_IKON[m.kv.jenis] || "▣")}</span><span class="kv-kt"><b>${esc(m.kv.judul)}</b><small>${esc(KV_NAMA[m.kv.jenis] || "Kanvas")} · versi ${+m.kv.versi || 1}</small></span><span class="kv-buka">Buka</span></button>`;
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
-    else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>
+    else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}${f8Atas(m)}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>${m.grafik ? grafikHtml(m.grafik, i) : ""}
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button>${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
       ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
   });
-  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : JENIS === "kanvas" ? "Cakra sedang menyusun kanvas… (bisa sampai 1 menit)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
+  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${SIBUK_T || (JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : JENIS === "kanvas" ? "Cakra sedang menyusun kanvas… (bisa sampai 1 menit)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…")}</div>`;
   box.innerHTML = h;
   const fs = $("#obFolder"); if (fs) fs.onchange = async () => { o.folder = fs.value ? +fs.value : null; try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { folder: fs.value } }); toast(fs.value ? "Dipindah ke folder" : "Dikeluarkan dari folder"); } catch (e) { toast(e.message); } };
   if (KV.tampil && KV.obrolan !== o.id) kvSembunyi();
@@ -885,8 +941,9 @@ function renderPanel() {
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv]"); if (!a) return;
+  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar]"); if (!a) return;
   e.preventDefault();
+  if (f8Klik(a)) return;
   if (a.dataset.kv) { kvBuka(a.dataset.kv); return; }
   if (a.dataset.jenis === "kanvas" && kvTerkunci()) { kvKunciInfo(); return; }
   if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
@@ -913,11 +970,13 @@ $("#fTanya").onsubmit = e => { e.preventDefault(); kirimTanya(); };
 async function kirimTanya() {
   const q = $("#tq").value.trim(); if (!q || SIBUK) return;
   let o = obAktif();
-  if (!o) { o = { id: Date.now().toString(36), judul: q.slice(0, 60), waktu: new Date().toISOString(), pesan: [] }; OB.unshift(o); AKTIF = o.id; }
+  if (!o) { o = { id: Date.now().toString(36), judul: q.slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
   const riwayat = o.pesan.filter(m => !m.galat).map(m => ({ role: m.role, text: m.text })).slice(-12);
-  const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data }));
+  const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data, nama: f.nama }));
+  SIBUK_T = JENIS === "laporan" ? "Memulai Laporan Riset…" : JENIS === "copilot" ? "Copilot sedang bekerja…" : LAMP.some(LAMP_DATA) ? "Cakra sedang membaca datamu dan menghitung statistiknya…" : (F("baca") && /https?:\/\//i.test(q)) ? "Cakra sedang membuka link dan membacanya…" : "";
   o.pesan.push({ role: "user", text: q + (LAMP.length ? `  [${LAMP.length} lampiran: ${LAMP.map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; renderLamp();
   SIBUK = true; PILIH = null; $("#tqKirim").disabled = true; simpanOb(); renderObrol();
+  if (JENIS === "laporan") { await lapMulai(o, q); SIBUK = false; SIBUK_T = ""; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
   if (JENIS === "kanvas") { await kvKirim(o, q); SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
   if (JENIS === "gambar") {
     try { const d = await api("/api/cakra/gambar", { method: "POST", body: { prompt: q } }); o.pesan.push({ role: "model", jenis: "gambar", text: "[Gambar: " + q + "]", prompt: q, gambar: d.gambar }); if (d.kuota) kuotaTampil(d.kuota); }
@@ -925,11 +984,13 @@ async function kirimTanya() {
     SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return;
   }
   try {
-    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id } });
-    o.pesan.push({ role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] });
+    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id, proyek: o.proyek || undefined } });
+    const mb = { role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] };
+    if (d.grafik) mb.grafik = d.grafik; if (d.tautan) mb.tautan = d.tautan; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
+    o.pesan.push(mb);
     if (d.diingat) toast("Cakra mengingat: " + d.diingat);
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + err.message }); }
-  SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
+  SIBUK = false; SIBUK_T = ""; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
 }
 
 /* ---------- KANVAS (11 Des 2026) ---------- */
@@ -938,7 +999,11 @@ const KV_NAMA = { html: "Halaman web", dokumen: "Dokumen", tabel: "Tabel", kode:
 const KV_IKON = { html: "</>", dokumen: "Aa", tabel: "▦", kode: "{ }" };
 const KV_TAB2 = { html: "Kode", dokumen: "Teks", tabel: "Data", kode: "Kode" };
 const KV_EKS = { python: "py", py: "py", cpp: "cpp", "c++": "cpp", c: "c", arduino: "ino", ino: "ino", js: "js", javascript: "js", ts: "ts", typescript: "ts", java: "java", php: "php", sql: "sql", bash: "sh", sh: "sh", html: "html", css: "css", json: "json", go: "go", rust: "rs", kotlin: "kt", swift: "swift", csharp: "cs", "c#": "cs", yaml: "yml", markdown: "md" };
-const chipDaftar = () => kvOk() ? CHIP.concat([["kanvas", "Kanvas" + (SAYA.kanvas.terkunci ? " (Plus)" : ""), "Halaman web, dokumen, tabel, atau kode di panel samping"]]) : CHIP;
+const chipDaftar = () => { const L = CHIP.slice();
+  if (kvOk()) L.push(["kanvas", "Kanvas" + (SAYA.kanvas.terkunci ? " (Plus)" : ""), "Halaman web, dokumen, tabel, atau kode di panel samping"]);
+  if (F("laporan")) L.push(["laporan", "Laporan Riset", "Riset panjang berbab dengan banyak sumber, bisa diunduh PDF"]);
+  if (F("copilot")) L.push(["copilot", "Copilot", "Alat Copilot HQ dengan data MCI sesuai izinmu (khusus anggota)"]);
+  return L; };
 function kvOk() { return !!(SAYA && SAYA.kanvas); }
 function kvTerkunci() { return kvOk() && !!SAYA.kanvas.terkunci; }
 function kvKunciInfo() { toast("Kanvas khusus Cakra Plus. Buka Pengaturan, tab Paket, untuk mencoba atau berlangganan."); if (SAYA && SAYA.beta) aturBuka("paket"); }
@@ -1701,6 +1766,286 @@ matchMedia("(max-width:800px)").addEventListener("change", e => { if (!e.matches
 { let x0 = null; $("#sisi").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true }); $("#sisi").addEventListener("touchend", e => { if (x0 !== null && e.changedTouches[0].clientX - x0 < -60) laciBuka(false); x0 = null; }, { passive: true }); }
 
 /* ---------- mulai ---------- */
+/* ---------- 8 FITUR BARU (12 Des 2026): bagikan, kuis, baca link, analisis data, laporan riset, proyek, mode suara, copilot ---------- */
+function F(n) { return !!(typeof SAYA !== "undefined" && SAYA && SAYA.fitur && SAYA.fitur[n]); }
+var PROYEK_AKTIF = null, SIBUK_T = "", BAGI = null;
+var PJ = { daftar: [], d: null, batas: null, terkunci: false };
+const ukuran = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+const LAMP_DATA = f => /\.(csv|xlsx|tsv)$/i.test(f.nama || "") || /csv|spreadsheet|excel/.test(f.tipe || "");
+function f8Pasang() {
+  const np = $('.nav a[data-v="proyek"]'); if (np) np.hidden = !F("proyek");
+  $("#tqSuara").hidden = !F("suara");
+  document.body.classList.toggle("ada-suara", F("suara"));
+  $("#tqFile").accept = "image/jpeg,image/png,image/webp,application/pdf" + (F("data") ? ",.csv,.xlsx,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "");
+  const lbl = $("#tqFile").closest("label"); if (lbl) lbl.title = F("data") ? "Lampirkan foto, PDF, atau data (CSV/Excel)" : "Lampirkan foto atau PDF";
+  if (F("baca")) $("#tq").placeholder = "Tanyakan apa saja, atau tempel link artikel/YouTube";
+}
+const _sayaAsli = sayaMuat;
+sayaMuat = async function () { await _sayaAsli(); f8Pasang(); };
+
+/* kepala obrolan: lencana proyek + tombol Bagikan */
+function f8Kepala(o) {
+  const ada = o.pesan && o.pesan.some(m => m.role === "model" && !m.galat);
+  const nm = o.proyek ? (o.proyekNama || (PJ.daftar.find(p => p.id == o.proyek) || {}).nama || "buka") : "";
+  const pj = o.proyek && F("proyek") ? `<button type="button" class="pj-lenc" data-pjbuka="${+o.proyek}">Proyek: ${esc(nm)}</button>` : "";
+  const bg = F("bagikan") && ada ? `<button type="button" class="btn kecil" data-bagi="1">Bagikan obrolan</button>` : "";
+  return pj || bg ? `<div class="f8-kepala">${pj}<span style="flex:1"></span>${bg}</div>` : "";
+}
+function f8Atas(m) {
+  let s = "";
+  if (m.jenis === "copilot") s += `<p class="catat"><span class="lencana" style="padding:2px 9px;margin-right:6px">Copilot MCI</span>${m.alat_copilot && m.alat_copilot.length ? "Memakai alat: " + m.alat_copilot.map(esc).join(", ") : ""}</p>`;
+  if (m.tautan && m.tautan.length) s += `<p class="catat">Membaca link: ${m.tautan.map(t => `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">${esc(t.judul || t.url)}</a> (${esc(t.ket || (t.ok ? "terbaca" : "gagal dibaca"))})`).join("; ")}</p>`;
+  return s;
+}
+function renderObrolTetap() {
+  const b = $("#isiObrol"), y = b.scrollTop, wy = scrollY;
+  renderObrol();
+  const balik = () => { b.scrollTop = y; scrollTo(0, wy); };
+  balik(); requestAnimationFrame(() => requestAnimationFrame(balik));
+}
+
+/* ----- 1. Bagikan obrolan ----- */
+async function bagiBuka() {
+  const o = obAktif(); if (!o) return;
+  BAGI = null; $("#bagiLink").value = "Membuat link…"; $("#bagiInfo").textContent = "Sebentar…"; $("#bagiW").classList.add("on");
+  try {
+    const d = await api("/api/cakra/bagikan", { method: "POST", body: { obrolan: o.id, judul: o.judul, pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; delete x._kz; delete x._pantau; return x; }) } });
+    BAGI = d; $("#bagiLink").value = d.url;
+    $("#bagiInfo").textContent = d.baru ? "Siapa pun yang punya link ini bisa membaca obrolan ini, tapi tidak bisa mengubahnya. Kamu bisa mencabutnya kapan saja." : "Link yang sudah ada diperbarui dengan isi obrolan terbaru.";
+    $("#bagiLink").select();
+  } catch (e) { $("#bagiLink").value = ""; $("#bagiInfo").textContent = e.message; }
+}
+$("#bagiSalin").onclick = () => { if (BAGI) salin(BAGI.url); };
+$("#bagiBukaL").onclick = () => { if (BAGI) open(BAGI.url, "_blank", "noopener"); };
+$("#bagiTutup").onclick = () => $("#bagiW").classList.remove("on");
+$("#bagiCabut").onclick = async () => {
+  if (!BAGI || !confirm("Cabut link ini? Orang yang membukanya akan melihat halaman tidak tersedia.")) return;
+  try { await api("/api/cakra/bagikan/" + BAGI.token, { method: "DELETE" }); toast("Link dicabut"); $("#bagiW").classList.remove("on"); } catch (e) { toast(e.message); }
+};
+
+/* ----- 2. Kuis & kartu belajar ----- */
+async function kuisBuat(i) {
+  const o = obAktif(); if (!o || SIBUK) return;
+  const m = o.pesan[i], q = (o.pesan[i - 1] || {}).text || o.judul;
+  SIBUK = true; SIBUK_T = "Cakra sedang menyusun kuis dari jawaban ini…"; renderObrol();
+  try {
+    const d = await api("/api/cakra/kuis", { method: "POST", body: { bahan: String(m.text || "").slice(0, 12000), topik: q, jumlah: 5 } });
+    if (d.fitur) SAYA.fitur = d.fitur;
+    o.pesan.push({ role: "model", jenis: "kuis", text: "[Kuis: " + d.kuis.judul + "]", kuis: d.kuis });
+  } catch (e) { toast("Kuis gagal dibuat: " + e.message); }
+  SIBUK = false; SIBUK_T = ""; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
+}
+function kzState(m) { return m._kz || (m._kz = { mode: "kuis", jawab: {}, kartu: 0, balik: false }); }
+function kuisHtml(m, i) {
+  const kz = m.kuis, st = kzState(m), n = kz.soal.length;
+  const dijawab = Object.keys(st.jawab).length, benar = Object.entries(st.jawab).filter(([s, p]) => kz.soal[s] && kz.soal[s].benar === p).length;
+  let isi;
+  if (st.mode === "kuis") {
+    isi = `<ol class="kz-l">${kz.soal.map((s, si) => { const j = st.jawab[si];
+      return `<li><p class="kz-t">${si + 1}. ${esc(s.tanya)}</p><div class="kz-p">${s.pilihan.map((p, pi) => { const c = j == null ? "" : pi === s.benar ? "benar" : pi === j ? "salah" : "";
+        return `<button type="button" data-kz="${i}:${si}:${pi}" class="${c}"${j != null ? " disabled" : ""}>${"ABCDE"[pi]}. ${esc(p)}</button>`; }).join("")}</div>${j != null ? `<p class="kz-b"><b>${j === s.benar ? "Benar." : "Belum tepat."}</b> ${esc(s.bahas)}</p>` : ""}</li>`; }).join("")}</ol>
+      <p class="kz-skor">${dijawab === n ? `Skor kamu: <b>${benar} dari ${n}</b>. <button type="button" class="link" data-kzulang="${i}">Ulangi kuis</button>` : `${dijawab} dari ${n} soal dijawab`}</p>`;
+  } else {
+    const s = kz.soal[Math.min(st.kartu, n - 1)];
+    isi = `<div class="kz-kartu${st.balik ? " balik" : ""}" data-kzbalik="${i}" role="button" tabindex="0" aria-label="Balik kartu"><div class="kz-muka">${esc(s.tanya)}<small>Ketuk untuk melihat jawaban</small></div><div class="kz-blk"><b>${esc(s.pilihan[s.benar])}</b><span>${esc(s.bahas)}</span></div></div>
+      <div class="kz-nav"><button type="button" class="btn kecil" data-kzn="${i}:-1"${st.kartu ? "" : " disabled"}>Sebelumnya</button><span class="mute">${st.kartu + 1} / ${n}</span><button type="button" class="btn kecil" data-kzn="${i}:1"${st.kartu < n - 1 ? "" : " disabled"}>Berikutnya</button></div>`;
+  }
+  return `<div class="kuis"><div class="kz-kepala"><b>${esc(kz.judul)}</b><div class="kz-mode" role="group" aria-label="Tampilan kuis"><button type="button" data-kzm="${i}:kuis" aria-pressed="${st.mode === "kuis"}">Kuis</button><button type="button" data-kzm="${i}:kartu" aria-pressed="${st.mode === "kartu"}">Kartu belajar</button></div></div>${isi}</div>`;
+}
+
+/* ----- 4. Analisis data: grafik dari seluruh data ----- */
+function angkaPendek(v) { const a = Math.abs(v), f = (x, s) => x.toLocaleString("id-ID", { maximumFractionDigits: 1 }) + s;
+  return a >= 1e9 ? f(v / 1e9, " M") : a >= 1e6 ? f(v / 1e6, " jt") : a >= 1e4 ? f(v / 1e3, " rb") : v.toLocaleString("id-ID", { maximumFractionDigits: 2 }); }
+function grafikHtml(g, i) {
+  const L = g.label, V = g.nilai; let svg;
+  if (g.jenis === "bar") {
+    const bh = 26, gap = 10, kiri = 150, W = 640, H = L.length * (bh + gap) + 10, mx = Math.max(...V.map(v => Math.abs(v)), 1e-9);
+    svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.judul)}">${L.map((l, k) => { const y = k * (bh + gap) + 5, w = Math.max(2, (W - kiri - 90) * Math.abs(V[k]) / mx);
+      return `<text x="${kiri - 8}" y="${y + bh / 2 + 4}" text-anchor="end" class="g-l">${esc(l.length > 22 ? l.slice(0, 21) + "…" : l)}</text><rect x="${kiri}" y="${y}" width="${w.toFixed(1)}" height="${bh}" rx="5" class="g-b"><title>${esc(l)}: ${V[k].toLocaleString("id-ID")}</title></rect><text x="${(kiri + w + 6).toFixed(1)}" y="${y + bh / 2 + 4}" class="g-v">${angkaPendek(V[k])}</text>`; }).join("")}</svg>`;
+  } else {
+    const W = 640, H = 280, pl = 58, pb = 40, pt = 14, pr = 16, mn = Math.min(0, ...V), rg = (Math.max(...V) - mn) || 1, n = L.length;
+    const xs = k => pl + (n < 2 ? (W - pl - pr) / 2 : k * (W - pl - pr) / (n - 1)), ys = v => pt + (H - pt - pb) * (1 - (v - mn) / rg), step = Math.ceil(n / 8);
+    svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.judul)}">${[0, .5, 1].map(f => { const v = mn + rg * f, y = ys(v);
+      return `<line x1="${pl}" x2="${W - pr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" class="g-grid"/><text x="${pl - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end" class="g-v">${angkaPendek(v)}</text>`; }).join("")}
+      <polyline points="${V.map((v, k) => xs(k).toFixed(1) + "," + ys(v).toFixed(1)).join(" ")}" class="g-garis"/>${V.map((v, k) => `<circle cx="${xs(k).toFixed(1)}" cy="${ys(v).toFixed(1)}" r="3.5" class="g-titik"><title>${esc(L[k])}: ${v.toLocaleString("id-ID")}</title></circle>`).join("")}
+      ${L.map((l, k) => k % step ? "" : `<text x="${xs(k).toFixed(1)}" y="${H - pb + 18}" text-anchor="middle" class="g-l">${esc(l.length > 12 ? l.slice(0, 11) + "…" : l)}</text>`).join("")}</svg>`;
+  }
+  return `<figure class="grafik"><figcaption><b>${esc(g.judul)}</b><span class="mute">${esc(g.y)}${g.x ? " per " + esc(g.x) : ""} · dihitung dari seluruh baris data</span></figcaption>${svg}<div class="aksi" style="margin:6px 0 0"><button type="button" class="link" data-gcsv="${i}">Unduh data grafik (CSV)</button></div></figure>`;
+}
+
+/* ----- 5. Laporan Riset ----- */
+async function lapMulai(o, q) {
+  try {
+    const d = await api("/api/cakra/laporan", { method: "POST", body: { topik: q } });
+    if (d.fitur) SAYA.fitur = d.fitur;
+    const m = { role: "model", jenis: "laporan", text: "", lap: { id: d.id, status: d.status }, kemajuan: [] };
+    o.pesan.push(m); setTimeout(() => lapPantau(o.id, m), 0);
+  } catch (e) { o.pesan.push({ role: "model", text: "", galat: "Laporan gagal dimulai: " + e.message }); }
+}
+async function lapPantau(oid, m) {
+  if (m._pantau) return; m._pantau = true;
+  while (m.lap && !["selesai", "gagal"].includes(m.lap.status)) {
+    await new Promise(r => setTimeout(r, 3500));
+    try {
+      const d = await api("/api/cakra/laporan/" + m.lap.id);
+      m.lap.status = d.status; m.kemajuan = d.kemajuan || [];
+      if (d.status === "selesai") { m.text = d.hasil; m.sumber = d.sumber || []; m.dicari = true;
+        m.jalur = [{ judul: "Laporan Riset", ket: m.kemajuan.length + " langkah kerja" }, { judul: `Menemukan ${m.sumber.length} sumber`, ket: `${m.sumber.filter(s => s.dikutip).length} dikutip langsung` }]; }
+      if (d.status === "gagal") m.galat = "Laporan gagal: " + (d.galat || "coba lagi");
+    } catch (e) { if (/tidak ditemukan|belum tersedia/i.test(e.message)) { m.lap.status = "gagal"; m.galat = "Laporan tidak bisa dibuka: " + e.message; } }
+    const o = OB.find(x => x.id === oid);
+    if (o && ["selesai", "gagal"].includes(m.lap.status)) { o.waktu = new Date().toISOString(); simpanOb(AKTIF === oid); }
+    if (AKTIF === oid && !SIBUK) renderObrolTetap();
+  }
+  m._pantau = false;
+}
+function lapProgresHtml(m) {
+  const L = m.kemajuan || [];
+  if (!m._pantau) setTimeout(() => lapPantau(AKTIF, m), 0);
+  return `<div class="lap-p" role="status"><div class="tunggu" style="margin:0"><span class="titik" aria-hidden="true"></span>Cakra sedang menyusun Laporan Riset (biasanya 1-3 menit). Kamu boleh membuka obrolan lain dulu.</div>${L.length ? `<ol>${L.map(x => `<li>${esc(x.teks)}</li>`).join("")}</ol>` : ""}</div>`;
+}
+
+/* ----- 6. Proyek ----- */
+async function pjMuat() {
+  if (!F("proyek")) { $("#pjIsi").innerHTML = `<p class="mute">Proyek belum tersedia untuk akunmu.</p>`; return; }
+  try { const d = await api("/api/cakra/proyek"); PJ.daftar = d.proyek; PJ.batas = d.batas; PJ.terkunci = d.terkunci; }
+  catch (e) { $("#pjIsi").innerHTML = `<p class="galat">${esc(e.message)}</p>`; return; }
+  if (PJ.d && PJ.d.id) return pjDetail(PJ.d.id);
+  pjRenderDaftar();
+}
+function pjRenderDaftar() {
+  PJ.d = null;
+  $("#pjIsi").innerHTML = `<div><h1>Proyek</h1><p class="lead">Satu proyek adalah satu ruang kerja. Simpan instruksi dan berkas sekali, lalu semua obrolan di dalam proyek itu otomatis ingat konteksnya.</p></div>
+    ${PJ.terkunci ? `<div class="kotak" style="padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start"><b>Proyek khusus Cakra Plus dan Professional</b><p class="mute" style="margin:0">Coba gratis Cakra Plus 3 hari atau berlangganan dari Pengaturan, tab Paket.</p><button type="button" class="btn utama-b" id="pjKePaket">Buka Paket</button></div>`
+      : `<form id="pjBaru" class="kotak" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap"><label class="sr" for="pjNama">Nama proyek baru</label><input id="pjNama" type="text" maxlength="60" required placeholder="Nama proyek baru, misalnya Radar Arduino" style="flex:1 1 220px"><button type="submit" class="btn utama-b">Buat proyek</button></form>`}
+    <div class="pj-grid">${PJ.daftar.length ? PJ.daftar.map(p => `<button type="button" class="pj-kartu" data-pj="${p.id}"><b>${esc(p.nama)}</b><small>${p.n_file} berkas · ${p.n_obrolan} obrolan · diubah ${tglPendek(p.ubah)}</small></button>`).join("") : `<p class="mute">Belum ada proyek.</p>`}</div>
+    ${PJ.batas ? `<p class="mute" style="font-size:13px;margin:0">Paketmu: maksimal ${PJ.batas.proyek} proyek dan ${PJ.batas.file} berkas per proyek.</p>` : ""}`;
+  const kp = $("#pjKePaket"); if (kp) kp.onclick = () => aturBuka("paket");
+  const f = $("#pjBaru"); if (f) f.onsubmit = async e => { e.preventDefault(); try { PJ.d = await api("/api/cakra/proyek", { method: "POST", body: { nama: $("#pjNama").value } }); toast("Proyek dibuat"); pjRenderDetail(); pjMuatDaftarDiam(); } catch (er) { toast(er.message); } };
+  $$(".pj-kartu").forEach(b => b.onclick = () => pjDetail(+b.dataset.pj));
+}
+async function pjMuatDaftarDiam() { try { const d = await api("/api/cakra/proyek"); PJ.daftar = d.proyek; PJ.batas = d.batas; PJ.terkunci = d.terkunci; } catch (e) {} }
+async function pjDetail(id) { try { PJ.d = await api("/api/cakra/proyek/" + id); } catch (e) { toast(e.message); PJ.d = null; return pjRenderDaftar(); } pjRenderDetail(); }
+function pjRenderDetail() {
+  const p = PJ.d;
+  $("#pjIsi").innerHTML = `<button type="button" class="link" id="pjKembali" style="align-self:flex-start;text-decoration:none">← Semua proyek</button>
+    <div class="baris" style="align-items:flex-end;flex-wrap:wrap;gap:12px"><div><p class="mute" style="margin:0;font-size:13.5px">Proyek</p><h1 style="margin:0">${esc(p.nama)}</h1></div><button type="button" class="btn utama-b" id="pjChat">Obrolan baru di proyek ini</button></div>
+    <div class="pj-dua"><div class="kotak" style="padding:16px;display:flex;flex-direction:column;gap:10px"><b>Instruksi proyek</b><p class="mute" style="margin:0;font-size:13.5px">Cakra mengikuti instruksi ini di setiap obrolan proyek. Contoh: "Aku pakai ESP32 DevKit V4. Jawab dengan kode Arduino lengkap dan tabel wiring."</p>
+      <label class="sr" for="pjIns">Instruksi proyek</label><textarea id="pjIns" rows="6" maxlength="4000">${esc(p.instruksi)}</textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn utama-b kecil" id="pjSimpan">Simpan instruksi</button><button type="button" class="btn kecil" id="pjGanti">Ganti nama</button><button type="button" class="btn kecil" id="pjHapus">Hapus proyek</button></div></div>
+    <div class="kotak" style="padding:16px;display:flex;flex-direction:column;gap:10px"><b>Berkas proyek</b><p class="mute" style="margin:0;font-size:13.5px">PDF (maksimal 2 MB) atau teks dan kode. Cakra membacanya setiap kali menjawab di proyek ini.</p>
+      <ul class="daftar2">${p.file.length ? p.file.map(f => `<li><span>${esc(f.nama)} <small class="mute">${f.tipe === "pdf" ? "PDF" : "Teks"} · ${ukuran(f.ukuran)}</small></span><button type="button" class="link" data-pjf="${f.id}">Hapus</button></li>`).join("") : `<li class="mute">Belum ada berkas.</li>`}</ul>
+      <label class="btn kecil" style="align-self:flex-start;cursor:pointer">Tambah berkas<input type="file" id="pjFile" hidden multiple accept=".pdf,.txt,.md,.csv,.json,.py,.js,.ts,.html,.css,.c,.cpp,.h,.ino,.java,.sql,.xml,.yaml,.yml,.tsv,.log"></label></div></div>
+    <div class="kotak" style="padding:16px"><b>Obrolan di proyek ini</b><ul class="daftar2" style="margin-top:8px">${p.obrolan.length ? p.obrolan.map(x => `<li><button type="button" class="link" data-pjob="${esc(x.id)}" style="text-align:left">${esc(x.judul)}</button><small class="mute">${tglPendek(x.waktu)}</small></li>`).join("") : `<li class="mute">Belum ada obrolan. Mulai dari tombol di atas.</li>`}</ul></div>`;
+  $("#pjKembali").onclick = () => { PJ.d = null; pjMuat(); };
+  $("#pjChat").onclick = () => { PROYEK_AKTIF = { id: p.id, nama: p.nama }; AKTIF = null; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); $("#tq").focus(); };
+  $("#pjSimpan").onclick = async () => { try { PJ.d = await api("/api/cakra/proyek/" + p.id, { method: "POST", body: { instruksi: $("#pjIns").value } }); toast("Instruksi disimpan"); } catch (e) { toast(e.message); } };
+  $("#pjGanti").onclick = async () => { const n = prompt("Nama proyek", p.nama); if (!n) return; try { PJ.d = await api("/api/cakra/proyek/" + p.id, { method: "POST", body: { nama: n } }); pjRenderDetail(); } catch (e) { toast(e.message); } };
+  $("#pjHapus").onclick = async () => { if (!confirm(`Hapus proyek "${p.nama}" beserta berkasnya? Obrolannya tetap ada di riwayat.`)) return; try { await api("/api/cakra/proyek/" + p.id, { method: "DELETE" }); toast("Proyek dihapus"); PJ.d = null; pjMuat(); } catch (e) { toast(e.message); } };
+  $$("[data-pjf]").forEach(b => b.onclick = async () => { try { PJ.d = await api(`/api/cakra/proyek/${p.id}/file/${b.dataset.pjf}`, { method: "DELETE" }); pjRenderDetail(); } catch (e) { toast(e.message); } });
+  $$("[data-pjob]").forEach(b => b.onclick = () => bukaOb(b.dataset.pjob));
+  $("#pjFile").onchange = async e => {
+    for (const f of [...e.target.files]) {
+      if (f.size > 2.5 * 1024 * 1024) { toast(f.name + " terlalu besar"); continue; }
+      const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(f); });
+      try { PJ.d = await api(`/api/cakra/proyek/${p.id}/file`, { method: "POST", body: { nama: f.name, data } }); } catch (er) { toast(f.name + ": " + er.message); }
+    }
+    pjRenderDetail();
+  };
+}
+$("#btnBaru").addEventListener("click", () => { PROYEK_AKTIF = null; renderObrol(); });
+
+/* ----- 7. Mode suara langsung ----- */
+const SW = { on: false, rek: null, jeda: false, kosong: 0 };
+function swStatus(s, cls) { $("#swStatus").textContent = s; $("#swBola").className = "sw-bola " + (cls || ""); }
+function swMulai() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { toast("Browser ini belum mendukung pengenalan suara. Coba Chrome atau Safari terbaru."); return; }
+  if (!("speechSynthesis" in window)) { toast("Browser ini belum bisa membacakan jawaban"); return; }
+  SW.on = true; SW.jeda = false; SW.kosong = 0; $("#swJeda").textContent = "Jeda"; $("#suaraW").hidden = false; $("#swTeks").textContent = "";
+  speechSynthesis.cancel(); try { speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) {}   // buka kunci audio di iPhone
+  swDengar();
+}
+function swDengar() {
+  if (!SW.on || SW.jeda) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR(); let akhir = "";
+  r.lang = "id-ID"; r.interimResults = true; r.continuous = false; SW.rek = r; swStatus("Mendengarkan… silakan bicara", "dengar");
+  r.onresult = ev => { let t = ""; for (const x of ev.results) { t += x[0].transcript; if (x.isFinal) akhir = t; } $("#swTeks").textContent = t; };
+  r.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { toast("Izinkan mikrofon untuk situs ini"); swAkhiri(); } };
+  r.onend = () => {
+    SW.rek = null; if (!SW.on || SW.jeda) return;
+    const q = (akhir || $("#swTeks").textContent).trim();
+    if (q.length < 2) { if (++SW.kosong >= 5) { SW.jeda = true; $("#swJeda").textContent = "Lanjutkan"; swStatus("Tidak terdengar suara. Ketuk Lanjutkan untuk bicara lagi.", ""); return; } setTimeout(swDengar, 250); return; }
+    SW.kosong = 0; swKirim(q);
+  };
+  try { r.start(); } catch (e) { setTimeout(swDengar, 600); }
+}
+async function swKirim(q) {
+  swStatus("Cakra sedang berpikir…", "pikir");
+  let o = obAktif();
+  if (!o) { o = { id: Date.now().toString(36), judul: q.slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
+  const riwayat = o.pesan.filter(m => !m.galat).map(m => ({ role: m.role, text: m.text })).slice(-12);
+  o.pesan.push({ role: "user", text: q }); renderObrol();
+  let jw = "";
+  try {
+    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: "kilat", jenis: "suara", obrolan: o.id, proyek: o.proyek || undefined } });
+    jw = d.jawaban; o.pesan.push({ role: "model", jenis: "suara", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari });
+  } catch (e) { jw = "Maaf, " + e.message; o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + e.message }); }
+  o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
+  if (!SW.on) return;
+  $("#swTeks").textContent = jw; swStatus("Cakra berbicara…", "bicara");
+  const u = new SpeechSynthesisUtterance(jw.replace(/\[\d+\]/g, "").replace(/[*#`>|_]/g, "")), v = suaraPilihan(); if (v) u.voice = v; u.lang = (v && v.lang) || "id-ID";
+  u.onend = u.onerror = () => { if (SW.on && !SW.jeda) setTimeout(swDengar, 300); };
+  speechSynthesis.speak(u);
+}
+function swAkhiri() { SW.on = false; try { if (SW.rek) SW.rek.abort(); } catch (e) {} speechSynthesis.cancel(); $("#suaraW").hidden = true; $("#tq").focus(); }
+$("#swAkhiri").onclick = swAkhiri;
+$("#swJeda").onclick = () => { SW.jeda = !SW.jeda; $("#swJeda").textContent = SW.jeda ? "Lanjutkan" : "Jeda";
+  if (SW.jeda) { try { if (SW.rek) SW.rek.abort(); } catch (e) {} speechSynthesis.cancel(); swStatus("Dijeda", ""); } else { SW.kosong = 0; swDengar(); } };
+$("#tqSuara").onclick = swMulai;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && SW.on) swAkhiri(); });
+
+/* klik di area obrolan untuk fitur baru. true = sudah ditangani */
+function f8Klik(a) {
+  const d = a.dataset, o = obAktif();
+  if (d.pjkeluar) { PROYEK_AKTIF = null; renderObrol(); return true; }
+  if (d.bagi) { bagiBuka(); return true; }
+  if (d.pjbuka) { PJ.d = { id: +d.pjbuka }; location.hash = "#proyek"; return true; }
+  if (!o) return false;
+  if (d.kuis) { kuisBuat(+d.kuis); return true; }
+  const ambilM = s => o.pesan[+String(s).split(":")[0]];
+  if (d.kz) { const [i, s, p] = d.kz.split(":").map(Number), st = kzState(o.pesan[i]); if (st.jawab[s] == null) st.jawab[s] = p; simpanOb(false); renderObrolTetap(); return true; }
+  if (d.kzm) { const st = kzState(ambilM(d.kzm)); st.mode = d.kzm.split(":")[1]; st.balik = false; renderObrolTetap(); return true; }
+  if (d.kzn) { const [i, dl] = d.kzn.split(":").map(Number), m = o.pesan[i], st = kzState(m); st.kartu = Math.max(0, Math.min(m.kuis.soal.length - 1, st.kartu + dl)); st.balik = false; renderObrolTetap(); return true; }
+  if (d.kzbalik) { const st = kzState(ambilM(d.kzbalik)); st.balik = !st.balik; renderObrolTetap(); return true; }
+  if (d.kzulang) { const st = kzState(ambilM(d.kzulang)); st.jawab = {}; renderObrolTetap(); return true; }
+  if (d.gcsv) { const g = o.pesan[+d.gcsv].grafik; if (g) kvUnduh("cakra-grafik.csv", "﻿" + kvCsv([[g.x || "Label", g.y || "Nilai"]].concat(g.label.map((l, k) => [l, String(g.nilai[k]).replace(".", ",")]))), "text/csv"); return true; }
+  return false;
+}
+
+/* Pengaturan → Umum: link yang dibagikan + saklar rilis fitur (CEO) */
+const _umumAsli = umumRender;
+umumRender = function () {
+  _umumAsli();
+  const box = $("#atUmum"); if (!box) return;
+  if (F("bagikan")) {
+    const el = document.createElement("div"); el.className = "kotak"; el.style.cssText = "display:flex;flex-direction:column;gap:10px";
+    el.innerHTML = `<b style="font-size:16px">Link obrolan yang kamu bagikan</b><ul class="daftar2" id="umBagi"><li class="mute">Memuat…</li></ul>`; box.appendChild(el);
+    api("/api/cakra/bagikan").then(d => {
+      $("#umBagi").innerHTML = d.bagi.length ? d.bagi.map(x => `<li><span><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.judul)}</a> <small class="mute">· dibuka ${x.dilihat}×</small></span><button type="button" class="link" data-cabut="${esc(x.token)}" style="color:var(--bad)">Cabut</button></li>`).join("") : `<li class="mute">Belum ada link yang dibagikan.</li>`;
+      $$("#umBagi [data-cabut]").forEach(b => b.onclick = async () => { if (!confirm("Cabut link ini?")) return; try { await api("/api/cakra/bagikan/" + b.dataset.cabut, { method: "DELETE" }); b.closest("li").remove(); toast("Link dicabut"); } catch (e) { toast(e.message); } });
+    }).catch(e => { $("#umBagi").innerHTML = `<li class="galat">${esc(e.message)}</li>`; });
+  }
+  if (SAYA.ceo && SAYA.fitur8_publik !== null && SAYA.fitur8_publik !== undefined) {
+    const el = document.createElement("div"); el.className = "kotak"; el.style.cssText = "display:flex;flex-direction:column;gap:10px";
+    el.innerHTML = `<b style="font-size:16px">Rilis 8 fitur baru (khusus CEO)</b><p class="mute" style="margin:0;font-size:14px">Bagikan obrolan, Kuis, Baca link & YouTube, Analisis data, Laporan Riset, Proyek, dan Mode suara. Saat ini <b>${SAYA.fitur8_publik ? "TERBUKA untuk semua akun" : "hanya terlihat di akun CEO"}</b>. Chip Copilot selalu khusus CEO dan anggota.</p>
+      <button type="button" class="btn ${SAYA.fitur8_publik ? "" : "utama-b"}" id="umF8" style="align-self:flex-start">${SAYA.fitur8_publik ? "Tutup lagi (khusus CEO)" : "Buka untuk semua akun"}</button>`;
+    box.appendChild(el);
+    $("#umF8").onclick = async () => { const mau = !SAYA.fitur8_publik; if (!confirm(mau ? "Buka 8 fitur baru untuk semua akun sekarang?" : "Tutup lagi 8 fitur baru (hanya CEO yang melihat)?")) return;
+      try { const d = await api("/api/cakra/admin/fitur8", { method: "POST", body: { aktif: mau } }); SAYA.fitur8_publik = d.aktif; toast(d.aktif ? "8 fitur baru dibuka untuk semua" : "8 fitur baru ditutup lagi"); umumRender(); } catch (e) { toast(e.message); } };
+  }
+};
+
 sayaMuat().then(async () => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); await obMuatServer(); });
 </script>
 <script src="/aset/catur.js?v=4"></script>
