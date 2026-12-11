@@ -213,6 +213,52 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .ps-banner{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:18;width:min(560px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:16px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
 .ps-banner[hidden]{display:none}.ps-banner p{margin:0;font-size:14.5px;line-height:1.55}
 @media (max-width:760px){.aturp{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 16px)}.aturp nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}.aturp nav h2{display:none}.aturp nav button{flex:none}.aturp .isi-p{padding:18px 16px 26px}}
+/* kanvas (11 Des 2026) */
+.tblw{overflow-x:auto;margin:0 0 16px}
+.jwb table,.kv-dok table,.kv-tbl table{border-collapse:collapse;width:100%;font-family:"Instrument Sans",system-ui,sans-serif;font-size:14.5px;line-height:1.45}
+.jwb th,.jwb td,.kv-dok th,.kv-dok td,.kv-tbl th,.kv-tbl td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.jwb th,.kv-dok th,.kv-tbl th{background:var(--panel);font-weight:600}
+.kvp{flex:1.5 1 480px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel2);position:sticky;top:0;height:calc(100vh - 62px);align-self:flex-start}
+.kvp[hidden],.kvp [hidden]{display:none!important}
+#v-tanya.kv-on .obrol{flex:1 1 340px}
+.kv-kepala{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.kv-judul{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1 1 170px}
+.kv-judul b{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv-aksi{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kv-aksi select{width:auto;min-height:40px;max-width:200px;font-size:13.5px}
+.kv-tabs{gap:22px;padding:0 16px}
+.kv-lama{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--hi);border-bottom:1px solid var(--line);font-size:13.5px}
+.kv-badan{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.kv-prat{flex:1 1 auto;min-height:0;overflow:auto}
+.kv-prat.kv-prat-html{display:flex;background:#fff;overflow:hidden}
+.kv-ifr{flex:1 1 auto;width:100%;height:100%;border:0;display:block;background:#fff}
+.kv-dok{max-width:760px;margin:0 auto;padding:28px 32px 56px;font-size:16.5px;line-height:1.7}
+.kv-dok h1{font-family:"MCI Serif",Georgia,serif;font-weight:500;font-size:32px;line-height:1.2;margin:0 0 16px}
+.kv-dok h2{font-size:22px;line-height:1.3;margin:28px 0 8px}
+.kv-dok h3,.kv-dok h4{font-size:18px;margin:22px 0 6px}
+.kv-dok p{margin:0 0 14px}.kv-dok ul,.kv-dok ol{margin:0 0 14px;padding-left:24px}.kv-dok li{margin-bottom:6px}
+.kv-dok pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:13.5px}
+.kv-dok code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}
+.kv-tbl{padding:16px;overflow:auto}
+.kv-kodebox{margin:0;padding:18px 20px;font:13.5px/1.6 ui-monospace,Menlo,monospace;white-space:pre;overflow:auto;min-height:100%}
+.kv-edit{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.kv-teks{flex:1 1 auto;width:100%;min-height:0;resize:none;border:0;padding:16px;background:var(--bg);color:var(--ink);font:13.5px/1.6 ui-monospace,Menlo,monospace;tab-size:2}
+.kv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--line)}
+.kv-kaki{margin:0;padding:10px 16px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--mute)}
+.kv-menu{position:relative}
+.kv-menu summary{list-style:none;cursor:pointer;display:inline-flex}.kv-menu summary::-webkit-details-marker{display:none}
+.kv-menu-isi{position:absolute;right:0;top:46px;z-index:5;min-width:270px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;display:flex;flex-direction:column;box-shadow:0 12px 30px rgba(0,0,0,.28)}
+.kv-menu-isi button{background:none;border:0;text-align:left;padding:10px 12px;min-height:42px;border-radius:8px;font-size:14.5px}
+.kv-menu-isi button:hover{background:var(--hi)}
+.kv-kartu{display:flex;align-items:center;gap:12px;width:100%;max-width:440px;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:12px 14px;margin:2px 0 14px;min-height:56px}
+.kv-kartu:hover{border-color:var(--accent)}
+.kv-ik{width:38px;height:38px;flex:none;border-radius:10px;background:var(--hi);display:grid;place-items:center;font:600 12.5px ui-monospace,Menlo,monospace;color:var(--accentText)}
+.kv-kt{display:flex;flex-direction:column;flex:1;min-width:0}
+.kv-kt b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-kt small{color:var(--mute);font-size:12.5px}
+.kv-buka{font-size:13.5px;font-weight:600;color:var(--accentText)}
+@media (max-width:800px){.kvp{position:static;height:auto;min-height:78vh;flex-basis:100%;border-left:0;border-top:1px solid var(--line)}.kv-prat.kv-prat-html{min-height:60vh}.kv-dok{padding:20px 18px 40px}}
+.kvp.penuh{position:fixed;inset:0;z-index:40;height:100vh;width:100vw;min-height:0;flex:none}
 </style>
 </head>
 <body>
@@ -276,6 +322,31 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
         </div>
         <div id="ptSumber"></div>
         <div id="ptJalur" hidden></div>
+      </aside>
+      <aside class="kvp" id="kvP" aria-label="Kanvas" hidden>
+        <div class="kv-kepala">
+          <div class="kv-judul"><b id="kvJudul">Kanvas</b><span class="lencana" id="kvMeta" style="align-self:flex-start"></span></div>
+          <div class="kv-aksi">
+            <select id="kvVersi" aria-label="Riwayat versi kanvas"></select>
+            <details class="kv-menu" id="kvMenuD"><summary class="btn kecil">Unduh</summary><div class="kv-menu-isi" id="kvMenu" role="menu"></div></details>
+            <button type="button" class="btn kecil" id="kvBaru" title="Mulai kanvas baru">Kanvas baru</button>
+            <button type="button" class="btn kecil" id="kvPenuh" aria-pressed="false" title="Layar penuh">Layar penuh</button>
+            <button type="button" class="btn kecil" id="kvTutup" aria-label="Tutup kanvas">Tutup</button>
+          </div>
+        </div>
+        <div class="tabs kv-tabs" role="tablist" aria-label="Tampilan kanvas">
+          <button type="button" class="tab" role="tab" aria-selected="true" data-kvtab="prat">Pratinjau</button>
+          <button type="button" class="tab" role="tab" aria-selected="false" data-kvtab="kode" id="kvTab2">Kode</button>
+        </div>
+        <div class="kv-lama" id="kvLama" hidden><span id="kvLamaT"></span><button type="button" class="btn kecil" id="kvPulihkan">Pulihkan versi ini</button></div>
+        <div class="kv-badan">
+          <div class="kv-prat" id="kvPrat"></div>
+          <div class="kv-edit" id="kvEdit" hidden>
+            <textarea id="kvTeks" class="kv-teks" spellcheck="false" aria-label="Isi kanvas"></textarea>
+            <div class="kv-bar"><button type="button" class="btn utama-b kecil" id="kvSimpan">Simpan sebagai versi baru</button><span class="mute" id="kvStat" style="font-size:13px"></span></div>
+          </div>
+        </div>
+        <p class="kv-kaki" id="kvKaki"></p>
       </aside>
     </section>
 
@@ -547,19 +618,38 @@ async function api(path, opt = {}) {
 function salin(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Tersalin"), () => toast("Gagal menyalin")); }
 function tglPendek(iso) { try { return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" }); } catch (e) { return ""; } }
 
-/* markdown sederhana: semua teks di-escape dulu, baru diberi format */
-function md(t) {
+/* markdown sederhana: semua teks di-escape dulu, baru diberi format. Mendukung tabel (| a | b |). kv=true: untuk dokumen Kanvas (judul h1-h4, tanpa rujukan sumber) */
+const MD_PEMISAH = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+function mdSel(baris) {   // "| a | b |" -> ["a", "b"]; "\|" di dalam sel tetap satu sel
+  let s = String(baris).trim(); if (s.startsWith("|")) s = s.slice(1); if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  const sel = []; let cur = "";
+  for (let i = 0; i < s.length; i++) { const c = s[i]; if (c === "\\" && s[i + 1] === "|") { cur += "|"; i++; } else if (c === "|") { sel.push(cur.trim()); cur = ""; } else cur += c; }
+  sel.push(cur.trim()); return sel;
+}
+function mdRata(sep) { return mdSel(sep).map(x => /^:-+:$/.test(x) ? "center" : /-+:$/.test(x) ? "right" : ""); }
+function mdTabelHtml(kep, baris, rata) {   // sel sudah berupa HTML aman
+  const n = kep.length, tr = (tag, r) => "<tr>" + Array.from({ length: n }, (_, i) => `<${tag}${rata[i] ? ` style="text-align:${rata[i]}"` : ""}>${r[i] ?? ""}</${tag}>`).join("") + "</tr>";
+  return `<div class="tblw"><table><thead>${tr("th", kep)}</thead><tbody>${baris.map(r => tr("td", r)).join("")}</tbody></table></div>`;
+}
+function md(t, kv) {
   const blok = []; t = String(t || "");
   t = t.replace(/```[\w+-]*\n?([\s\S]*?)```/g, (_, k) => { blok.push(k); return "\u0000B" + (blok.length - 1) + "\u0000"; });
   let h = esc(t);
   h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
-  h = h.replace(/\[(\d{1,2})\]/g, '<sup class="rj"><a href="#" data-rj="$1" aria-label="Sumber $1">$1</a></sup>');
-  const out = []; let list = null;
-  for (const baris of h.split("\n")) {
-    const ul = baris.match(/^\s*[-*•]\s+(.*)/), ol = baris.match(/^\s*\d+[.)]\s+(.*)/), hd = baris.match(/^#{1,4}\s+(.*)/);
+  if (!kv) h = h.replace(/\[(\d{1,2})\]/g, '<sup class="rj"><a href="#" data-rj="$1" aria-label="Sumber $1">$1</a></sup>');
+  const out = []; let list = null; const L = h.split("\n");
+  for (let i = 0; i < L.length; i++) {
+    const baris = L[i];
+    if (baris.includes("|") && i + 1 < L.length && L[i + 1].includes("|") && L[i + 1].includes("-") && MD_PEMISAH.test(L[i + 1])) {   // tabel
+      if (list) { out.push("</" + list.tag + ">"); list = null; }
+      const kep = mdSel(baris), rata = mdRata(L[i + 1]), isi = []; let j = i + 2;
+      while (j < L.length && L[j].trim() && L[j].includes("|")) { isi.push(mdSel(L[j])); j++; }
+      out.push(mdTabelHtml(kep, isi, rata)); i = j - 1; continue;
+    }
+    const ul = baris.match(/^\s*[-*•]\s+(.*)/), ol = baris.match(/^\s*\d+[.)]\s+(.*)/), hd = baris.match(/^(#{1,4})\s+(.*)/);
     if (ul || ol) { const tag = ul ? "ul" : "ol"; if (!list || list.tag !== tag) { if (list) out.push("</" + list.tag + ">"); list = { tag }; out.push("<" + tag + ">"); } out.push("<li>" + (ul || ol)[1] + "</li>"); continue; }
     if (list) { out.push("</" + list.tag + ">"); list = null; }
-    if (hd) out.push("<h3>" + hd[1] + "</h3>");
+    if (hd) { const lv = kv ? hd[1].length : 3; out.push(`<h${lv}>${hd[2]}</h${lv}>`); }
     else if (baris.trim()) out.push("<p>" + baris + "</p>");
   }
   if (list) out.push("</" + list.tag + ">");
@@ -590,11 +680,11 @@ addEventListener("hashchange", buka);
 /* ---------- TANYA ---------- */
 let OB = ambil("cakra_obrolan", []), AKTIF = null, PILIH = null, SIBUK = false;
 let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [];
-const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar" };
+const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar", kanvas: "Kanvas" };
 const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"], ["gambar", "Gambar", "Buat gambar dari teks (3 per hari)"]];
 function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
 $$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE);
-function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = "Gaya " + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); }
+function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (j === "kanvas" ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
 $("#tqGayaX").onclick = () => pasangJenis("riset");
 function renderLamp() { $("#tqLamp").innerHTML = LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
 $("#tqLamp").onclick = e => { const b = e.target.closest("[data-lx]"); if (b) { LAMP.splice(+b.dataset.lx, 1); renderLamp(); } };
@@ -684,29 +774,32 @@ function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
   if (!o) {
     box.innerHTML = `<div class="sambut"><h1>Apa yang ingin kamu teliti hari ini?</h1><p>Cakra membaca sumber, mencocokkan isinya, lalu menjawab lengkap dengan rujukan yang bisa kamu periksa sendiri.</p>
-      <div class="chips" role="group" aria-label="Pilih gaya jawaban">${CHIP.map(([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`).join("")}</div>
+      <div class="chips" role="group" aria-label="Pilih gaya jawaban">${chipDaftar().map(([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`).join("")}</div>
       <div class="saran"><p class="mute" style="margin:0 0 4px;font-size:14px">Coba mulai dari salah satu ini</p>${SARAN.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("")}</div></div>`;
-    $("#panelKanan").hidden = true; return;
+    $("#panelKanan").hidden = true; kvSembunyi(); kvPlaceholder(); return;
   }
   if (!o.pesan) { box.innerHTML = `<div class="tunggu"><span class="titik" aria-hidden="true"></span>Membuka obrolan…</div>`; return; }
   let h = SERVER ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="cek" for="obFolder" style="min-height:36px">Folder <select id="obFolder" style="width:auto;min-height:36px"><option value="">Tanpa folder</option>${FOLDER.map(f => `<option value="${f.id}"${o.folder == f.id ? " selected" : ""}>${esc(f.nama)}</option>`).join("")}</select></label></div>` : "";
   o.pesan.forEach((m, i) => {
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
+    else if (m.jenis === "kanvas" && m.kv) h += `<div class="jwb" data-jwb="${i}">${md(m.text)}</div><button type="button" class="kv-kartu" data-kv="${esc(m.kv.id)}" aria-label="Buka kanvas ${esc(m.kv.judul)}"><span class="kv-ik" aria-hidden="true">${esc(KV_IKON[m.kv.jenis] || "▣")}</span><span class="kv-kt"><b>${esc(m.kv.judul)}</b><small>${esc(KV_NAMA[m.kv.jenis] || "Kanvas")} · versi ${+m.kv.versi || 1}</small></span><span class="kv-buka">Buka</span></button>`;
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>
       <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ulang="${i}">Jawab ulang</button></div>
       ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
   });
-  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
+  if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : JENIS === "kanvas" ? "Cakra sedang menyusun kanvas… (bisa sampai 1 menit)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…"}</div>`;
   box.innerHTML = h;
   const fs = $("#obFolder"); if (fs) fs.onchange = async () => { o.folder = fs.value ? +fs.value : null; try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { folder: fs.value } }); toast(fs.value ? "Dipindah ke folder" : "Dikeluarkan dari folder"); } catch (e) { toast(e.message); } };
-  renderPanel();
+  if (KV.tampil && KV.obrolan !== o.id) kvSembunyi();
+  renderPanel(); kvPlaceholder();
 }
 function jwbTerpilih() { const o = obAktif(); if (!o) return null; const idx = PILIH ?? o.pesan.map((m, i) => m.role === "model" && !m.galat ? i : -1).filter(i => i >= 0).pop(); return idx == null || idx < 0 ? null : { i: idx, m: o.pesan[idx], q: (o.pesan[idx - 1] || {}).text || "" }; }
 function renderPanel() {
   const j = jwbTerpilih(), p = $("#panelKanan");
+  if (KV.tampil) { p.hidden = true; return; }
   if (!j) { p.hidden = true; return; }
   p.hidden = false;
   const S = j.m.sumber || [];
@@ -717,8 +810,10 @@ function renderPanel() {
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf]"); if (!a) return;
+  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv]"); if (!a) return;
   e.preventDefault();
+  if (a.dataset.kv) { kvBuka(a.dataset.kv); return; }
+  if (a.dataset.jenis === "kanvas" && kvTerkunci()) { kvKunciInfo(); return; }
   if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
   if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = LANJUT[a.dataset.lanjut]; kirimTanya(); return; }
   if (a.dataset.saran) { $("#tq").value = a.dataset.saran; kirimTanya(); return; }
@@ -747,6 +842,7 @@ async function kirimTanya() {
   const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data }));
   o.pesan.push({ role: "user", text: q + (LAMP.length ? `  [${LAMP.length} lampiran: ${LAMP.map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; renderLamp();
   SIBUK = true; PILIH = null; $("#tqKirim").disabled = true; simpanOb(); renderObrol();
+  if (JENIS === "kanvas") { await kvKirim(o, q); SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
   if (JENIS === "gambar") {
     try { const d = await api("/api/cakra/gambar", { method: "POST", body: { prompt: q } }); o.pesan.push({ role: "model", jenis: "gambar", text: "[Gambar: " + q + "]", prompt: q, gambar: d.gambar }); if (d.kuota) kuotaTampil(d.kuota); }
     catch (err) { o.pesan.push({ role: "model", text: "", galat: "Gambar gagal dibuat: " + err.message }); }
@@ -759,6 +855,161 @@ async function kirimTanya() {
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + err.message }); }
   SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
 }
+
+/* ---------- KANVAS (11 Des 2026) ---------- */
+const KV = { id: null, d: null, tab: "prat", baru: false, penuh: false, tampil: false, obrolan: null, lihat: null };
+const KV_NAMA = { html: "Halaman web", dokumen: "Dokumen", tabel: "Tabel", kode: "Kode" };
+const KV_IKON = { html: "</>", dokumen: "Aa", tabel: "▦", kode: "{ }" };
+const KV_TAB2 = { html: "Kode", dokumen: "Teks", tabel: "Data", kode: "Kode" };
+const KV_EKS = { python: "py", py: "py", cpp: "cpp", "c++": "cpp", c: "c", arduino: "ino", ino: "ino", js: "js", javascript: "js", ts: "ts", typescript: "ts", java: "java", php: "php", sql: "sql", bash: "sh", sh: "sh", html: "html", css: "css", json: "json", go: "go", rust: "rs", kotlin: "kt", swift: "swift", csharp: "cs", "c#": "cs", yaml: "yml", markdown: "md" };
+const chipDaftar = () => kvOk() ? CHIP.concat([["kanvas", "Kanvas" + (SAYA.kanvas.terkunci ? " (Plus)" : ""), "Halaman web, dokumen, tabel, atau kode di panel samping"]]) : CHIP;
+function kvOk() { return !!(SAYA && SAYA.kanvas); }
+function kvTerkunci() { return kvOk() && !!SAYA.kanvas.terkunci; }
+function kvKunciInfo() { toast("Kanvas khusus Cakra Plus. Buka Pengaturan, tab Paket, untuk mencoba atau berlangganan."); if (SAYA && SAYA.beta) aturBuka("paket"); }
+function kvAktifId(o) { if (KV.baru || !o || !o.pesan) return null; for (let i = o.pesan.length - 1; i >= 0; i--) if (o.pesan[i].kv) return o.pesan[i].kv.id; return null; }
+function kvPlaceholder() {
+  const t = $("#tq"); if (!t) return;
+  t.placeholder = JENIS === "kanvas" ? (kvAktifId(obAktif()) ? "Minta perubahan pada kanvas, misalnya: ganti warnanya jadi hijau" : "Kanvas apa yang mau dibuat? Misalnya: landing page kedai kopi") : "Tanyakan apa saja kepada Cakra";
+}
+
+function kvSrcdoc(isi) {   // CSP di dalam dokumen: tidak ada jaringan, tidak ada sumber luar. iframe juga tersandbox tanpa allow-same-origin
+  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; media-src data:">`;
+  if (/<head(\s[^>]*)?>/i.test(isi)) return isi.replace(/<head(\s[^>]*)?>/i, m => m + csp);
+  if (/<html(\s[^>]*)?>/i.test(isi)) return isi.replace(/<html(\s[^>]*)?>/i, m => m + "<head>" + csp + "</head>");
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${csp}</head><body>${isi}</body></html>`;
+}
+function kvTabelRows(isi) {
+  const L = String(isi || "").split("\n").map(x => x.trim()).filter(Boolean), R = [];
+  for (let i = 0; i < L.length; i++) { if (i === 1 && MD_PEMISAH.test(L[i])) continue; if (L[i].includes("|")) R.push(mdSel(L[i])); }
+  return R;
+}
+function kvTabelHtml(isi) {
+  const R = kvTabelRows(isi); if (!R.length) return `<p class="mute" style="padding:20px">Tabel kosong.</p>`;
+  const L2 = String(isi || "").split("\n").map(x => x.trim()).filter(Boolean)[1], rata = L2 && MD_PEMISAH.test(L2) ? mdRata(L2) : [];
+  const n = Math.max(...R.map(r => r.length)), tr = (r, tag) => "<tr>" + Array.from({ length: n }, (_, i) => `<${tag}${rata[i] ? ` style="text-align:${rata[i]}"` : ""}>${esc(r[i] ?? "")}</${tag}>`).join("") + "</tr>";
+  return `<div class="kv-tbl"><table><thead>${tr(R[0], "th")}</thead><tbody>${R.slice(1).map(r => tr(r, "td")).join("")}</tbody></table></div>`;
+}
+function kvCsv(R) { return R.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\r\n"); }
+function kvDocHtml(d, isi) {
+  const badan = d.jenis === "tabel" ? kvTabelHtml(isi) : md(isi, true);
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(d.judul)}</title><style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5}table{border-collapse:collapse}td,th{border:1px solid #888;padding:4px 8px;vertical-align:top}th{background:#E6ECF7}h1{font-size:20pt}h2{font-size:15pt}h3{font-size:12.5pt}</style></head><body>${badan}</body></html>`;
+}
+function kvNama() { return (KV.d.judul || "kanvas").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "kanvas"; }
+function kvUnduh(nama, isi, tipe) { const b = new Blob([isi], { type: tipe + ";charset=utf-8" }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nama; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+async function kvSalinTabel(R) {
+  const n = Math.max(...R.map(r => r.length)), tr = (r, tag) => "<tr>" + Array.from({ length: n }, (_, i) => `<${tag}>${esc(r[i] ?? "")}</${tag}>`).join("") + "</tr>";
+  const html = `<table border="1"><thead>${tr(R[0], "th")}</thead><tbody>${R.slice(1).map(r => tr(r, "td")).join("")}</tbody></table>`, tsv = R.map(r => r.join("\t")).join("\n");
+  try { await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([html], { type: "text/html" }), "text/plain": new Blob([tsv], { type: "text/plain" }) })]); toast("Tabel tersalin. Tempel ke Word atau Sheets"); }
+  catch (e) { salin(tsv); }
+}
+
+function kvIsi() { return KV.lihat ? KV.lihat.isi : KV.d.isi; }
+function kvMenu() {
+  const d = KV.d, m = [];
+  if (d.jenis === "html") m.push(["html", "Berkas .html"], ["pdf", "Cetak atau simpan PDF"], ["salin", "Salin kode"]);
+  else if (d.jenis === "dokumen") m.push(["md", "Berkas Markdown (.md)"], ["doc", "Dokumen Word (.doc)"], ["pdf", "Cetak atau simpan PDF"], ["salin", "Salin teks"]);
+  else if (d.jenis === "tabel") m.push(["csv", "CSV (Excel, Sheets, Numbers)"], ["doc", "Tabel Word (.doc)"], ["salintabel", "Salin tabel (tempel ke Word atau Sheets)"], ["pdf", "Cetak atau simpan PDF"]);
+  else m.push(["kode", "Berkas kode (." + (KV_EKS[d.bahasa] || "txt") + ")"], ["salin", "Salin kode"]);
+  $("#kvMenu").innerHTML = m.map(([k, n]) => `<button type="button" role="menuitem" data-kvaksi="${k}">${esc(n)}</button>`).join("");
+}
+function kvAksi(k) {
+  const d = KV.d, isi = kvIsi(), nama = kvNama();
+  if (k === "html") kvUnduh(nama + ".html", isi, "text/html");
+  else if (k === "md") kvUnduh(nama + ".md", isi, "text/markdown");
+  else if (k === "csv") kvUnduh(nama + ".csv", "﻿" + kvCsv(kvTabelRows(isi)), "text/csv");
+  else if (k === "kode") kvUnduh(nama + "." + (KV_EKS[d.bahasa] || "txt"), isi, "text/plain");
+  else if (k === "doc") kvUnduh(nama + ".doc", kvDocHtml(d, isi), "application/msword");
+  else if (k === "salin") salin(isi);
+  else if (k === "salintabel") kvSalinTabel(kvTabelRows(isi));
+  else if (k === "pdf") {
+    if (d.jenis === "html") { const f = $("#kvPrat iframe"); try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e) { toast("Cetak gagal dibuka. Unduh .html lalu cetak dari browser."); } }
+    else cetakPdf({ text: d.jenis === "kode" ? "```\n" + isi + "\n```" : isi, sumber: [] }, d.judul);
+  }
+  $("#kvMenuD").open = false;
+}
+function kvKaki() {
+  const s = SAYA && SAYA.kanvas, el = $("#kvKaki"); if (!s) { el.textContent = ""; return; }
+  if (s.ceo) { el.innerHTML = `Akun CEO: jatah Kanvas tanpa batas. Status rilis: <b>${s.publik ? "terbuka untuk publik" : "khusus akunmu"}</b> · <button type="button" class="link" id="kvRilis" style="min-height:30px;padding:0;font-size:13px">${s.publik ? "Tutup dari publik" : "Buka untuk publik"}</button>`; return; }
+  const q = s.kuota; if (!q) { el.textContent = ""; return; }
+  const habis = q.baru.pakai >= q.baru.batas || q.revisi.pakai >= q.revisi.batas;
+  el.innerHTML = `Jatah bulan ini: kanvas baru ${q.baru.pakai}/${q.baru.batas} · revisi ${q.revisi.pakai}/${q.revisi.batas}. Edit manual tidak memakai jatah.` + (habis ? ` <b>Cakra Professional Rp50.000 per bulan segera hadir</b> dengan jatah jauh lebih banyak.` : "");
+}
+function kvPrat() {
+  const d = KV.d, isi = kvIsi(), box = $("#kvPrat"); box.textContent = "";
+  if (d.jenis === "html") {
+    box.className = "kv-prat kv-prat-html";
+    const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("referrerpolicy", "no-referrer"); f.className = "kv-ifr"; f.title = "Pratinjau " + d.judul; f.srcdoc = kvSrcdoc(isi); box.appendChild(f); return;
+  }
+  box.className = "kv-prat";
+  box.innerHTML = d.jenis === "dokumen" ? `<article class="kv-dok">${md(isi, true)}</article>` : d.jenis === "tabel" ? kvTabelHtml(isi) : `<pre class="kv-kodebox"><code>${esc(isi)}</code></pre>`;
+}
+function kvRender() {
+  const d = KV.d; if (!d) return;
+  $("#kvJudul").textContent = d.judul; $("#kvMeta").textContent = (KV_NAMA[d.jenis] || "Kanvas") + (d.jenis === "kode" && d.bahasa ? " · " + d.bahasa : "") + " · versi " + d.versi;
+  $("#kvVersi").innerHTML = `<option value="">Versi ${d.versi} (sekarang)</option>` + d.riwayat.slice().reverse().map(r => `<option value="${+r.v}">Versi ${+r.v}${r.ket ? " · " + esc(String(r.ket).slice(0, 36)) : ""}</option>`).join("");
+  $("#kvVersi").value = KV.lihat ? String(KV.lihat.v) : "";
+  $("#kvTab2").textContent = KV_TAB2[d.jenis] || "Kode";
+  $$("#kvP [data-kvtab]").forEach(b => b.setAttribute("aria-selected", b.dataset.kvtab === KV.tab));
+  $("#kvLama").hidden = !KV.lihat; if (KV.lihat) $("#kvLamaT").textContent = `Kamu melihat versi ${KV.lihat.v}, bukan versi terbaru.`;
+  const edit = KV.tab === "kode"; $("#kvPrat").hidden = edit; $("#kvEdit").hidden = !edit;
+  if (edit) { $("#kvTeks").value = kvIsi(); $("#kvTeks").readOnly = !!KV.lihat; $("#kvSimpan").disabled = !!KV.lihat; $("#kvStat").textContent = KV.lihat ? "Pulihkan versi ini dulu kalau mau mengeditnya." : ""; } else kvPrat();
+  kvMenu(); kvKaki(); $("#kvPenuh").textContent = KV.penuh ? "Keluar layar penuh" : "Layar penuh";
+}
+function kvTampilData(d) {
+  KV.d = d; KV.id = d.id; KV.obrolan = AKTIF; KV.tampil = true; KV.baru = false; KV.tab = "prat"; KV.lihat = null;
+  $("#v-tanya").classList.add("kv-on"); $("#kvP").hidden = false; $("#panelKanan").hidden = true; kvRender(); kvPlaceholder();
+}
+function kvSembunyi() { KV.tampil = false; KV.penuh = false; $("#kvP").hidden = true; $("#kvP").classList.remove("penuh"); $("#v-tanya").classList.remove("kv-on"); }
+async function kvBuka(id) {
+  KV.tampil = true; KV.obrolan = AKTIF; KV.id = id; KV.baru = false;
+  $("#v-tanya").classList.add("kv-on"); $("#kvP").hidden = false; $("#panelKanan").hidden = true;
+  $("#kvPrat").hidden = false; $("#kvEdit").hidden = true; $("#kvPrat").innerHTML = `<div class="tunggu" style="padding:24px"><span class="titik" aria-hidden="true"></span>Membuka kanvas…</div>`;
+  try { kvTampilData(await api("/api/cakra/kanvas/" + encodeURIComponent(id))); }
+  catch (e) { toast(e.message); kvSembunyi(); renderPanel(); }
+}
+function kvSinkronKartu(d) {
+  OB.forEach(o => (o.pesan || []).forEach(m => { if (m.kv && m.kv.id === d.id) { m.kv.versi = d.versi; m.kv.judul = d.judul; } }));
+  simpanOb(); renderObrol();
+}
+async function kvKirim(o, q) {
+  const aktif = kvAktifId(o);
+  try {
+    const d = aktif ? await api("/api/cakra/kanvas/" + encodeURIComponent(aktif) + "/revisi", { method: "POST", body: { pesan: q } }) : await api("/api/cakra/kanvas/buat", { method: "POST", body: { pesan: q } });
+    o.pesan.push({ role: "model", jenis: "kanvas", text: d.ringkas || (aktif ? "Kanvas diperbarui." : "Kanvas dibuat."), kv: { id: d.id, judul: d.judul, jenis: d.jenis, versi: d.versi } });
+    if (SAYA.kanvas && d.kuota) SAYA.kanvas.kuota = d.kuota;
+    kvTampilData(d);
+  } catch (err) {
+    o.pesan.push({ role: "model", text: "", galat: "Kanvas gagal: " + err.message });
+    try { sayaMuat(); } catch (e) {}
+  }
+}
+$("#kvTutup").onclick = () => { kvSembunyi(); renderPanel(); };
+$("#kvPenuh").onclick = () => { KV.penuh = !KV.penuh; $("#kvP").classList.toggle("penuh", KV.penuh); $("#kvPenuh").textContent = KV.penuh ? "Keluar layar penuh" : "Layar penuh"; };
+$("#kvBaru").onclick = () => { KV.baru = true; if (JENIS !== "kanvas") pasangJenis("kanvas"); else kvPlaceholder(); $("#tq").focus(); toast("Kanvas baru: tulis permintaanmu di kolom chat"); };
+$("#kvP").addEventListener("click", e => {
+  const t = e.target.closest("[data-kvtab]"); if (t) { KV.tab = t.dataset.kvtab; kvRender(); return; }
+  const a = e.target.closest("[data-kvaksi]"); if (a) { kvAksi(a.dataset.kvaksi); return; }
+});
+$("#kvVersi").onchange = async e => {
+  const v = e.target.value; if (!v) { KV.lihat = null; kvRender(); return; }
+  try { const r = await api("/api/cakra/kanvas/" + encodeURIComponent(KV.id) + "/versi/" + v); KV.lihat = { v: +v, isi: r.isi }; kvRender(); } catch (er) { toast(er.message); e.target.value = KV.lihat ? String(KV.lihat.v) : ""; }
+};
+async function kvSimpanIsi(isi, ket) {
+  const d = await api("/api/cakra/kanvas/" + encodeURIComponent(KV.id), { method: "POST", body: { isi, ket } });
+  const berubah = d.versi !== KV.d.versi; KV.d = d; KV.lihat = null; KV.tab = "prat"; kvRender(); if (berubah) kvSinkronKartu(d); return berubah;
+}
+$("#kvSimpan").onclick = async () => {
+  const b = $("#kvSimpan"); b.disabled = true; $("#kvStat").textContent = "Menyimpan…";
+  try { const ok = await kvSimpanIsi($("#kvTeks").value, "Diedit manual"); toast(ok ? "Tersimpan sebagai versi " + KV.d.versi : "Tidak ada perubahan"); } catch (e) { $("#kvStat").textContent = e.message; }
+  b.disabled = false;
+};
+$("#kvPulihkan").onclick = async () => { if (!KV.lihat) return; const v = KV.lihat.v; try { await kvSimpanIsi(KV.lihat.isi, "Dipulihkan dari versi " + v); toast("Versi " + v + " dipulihkan sebagai versi " + KV.d.versi); } catch (e) { toast(e.message); } };
+$("#kvKaki").onclick = async e => {
+  if (!e.target.closest("#kvRilis")) return; const publik = !!SAYA.kanvas.publik;
+  if (!publik && !confirm("Buka Kanvas untuk SEMUA pengguna Cakra?\n\nAkun gratis dan anggota tanpa Plus melihat Kanvas terkunci. Cakra Plus dapat 1 kanvas baru dan 1 revisi per bulan. Kartu Professional Rp50.000 (segera hadir) ikut tampil di halaman Harga dan beranda.")) return;
+  if (publik && !confirm("Tutup Kanvas dari publik? Setelah itu hanya akunmu yang melihatnya.")) return;
+  try { const d = await api("/api/cakra/admin/kanvas", { method: "POST", body: { publik: !publik } }); SAYA.kanvas.publik = d.publik; kvKaki(); toast(d.publik ? "Kanvas dibuka untuk publik" : "Kanvas kembali khusus akunmu"); } catch (er) { toast(er.message); }
+};
 
 /* ---------- HALAMAN SUMBER ---------- */
 let SBF = "semua";
@@ -1178,6 +1429,7 @@ function cetakPdf(m, tanya) {
   header img{width:46px;height:46px;border-radius:50%}header b{font:600 18pt "MCI Serif",Georgia,serif;display:block}header span{font-size:9.5pt;color:#4A5873}
   h1{font:500 17pt/1.25 "MCI Serif",Georgia,serif;margin:0 0 4px}.meta{font-size:9.5pt;color:#4A5873;margin:0 0 16px}h3{font:600 13pt "MCI Serif",Georgia,serif;margin:14px 0 4px}
   pre{background:#F1F4F9;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:9.5pt}sup a{color:#1F4FE0;text-decoration:none}ol.s{font-size:9.5pt;padding-left:18px}ol.s a{color:#1F4FE0;word-break:break-all}
+  table{border-collapse:collapse;width:100%;font-size:10pt;margin:0 0 12px}td,th{border:1px solid #9AA6BA;padding:4px 8px;text-align:left;vertical-align:top}th{background:#EEF2FA}.tblw{overflow:visible}
   footer{margin-top:22px;border-top:1px solid #C9D2E3;padding-top:8px;font-size:8.5pt;color:#4A5873}</style></head><body>
   <header><img src="${location.origin}/aset/logo-mci-192.webp" alt=""><div><b>MCI Cakra</b><span>Asisten riset AI · Mahardika Cakrawala Indonesia · mci-ai.my.id/cakra</span></div></header>
   <h1>${esc(tanya || "Jawaban riset")}</h1><p class="meta">Dibuat ${tgl}${SAYA && SAYA.nama ? " oleh " + esc(SAYA.nama) : ""}</p>
