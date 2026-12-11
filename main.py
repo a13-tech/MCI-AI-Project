@@ -11614,6 +11614,7 @@ def sitemap_xml():
     hi = today()
     url = [("/profil", "1.0", "weekly"), ("/portofolio", "0.8", "weekly"), ("/pesan", "0.7", "monthly"), ("/", "0.6", "weekly"), ("/produk", "0.7", "daily")]
     url += [(f"/portofolio/{x['id']}", "0.7", "monthly") for x in portofolio()]
+    url += [("/cakra", "0.8", "weekly")] + [(f"/cakra/{k}", "0.6", "weekly") for k, _ in CK_HAL_NAV] + [("/cakra/syarat", "0.3", "yearly")]   # halaman publik MCI Cakra
     isi = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
            + "".join(f"  <url><loc>{SITE_URL}{u}</loc><lastmod>{hi}</lastmod><changefreq>{f}</changefreq><priority>{p}</priority></url>\n" for u, p, f in url) + "</urlset>\n")
     return Response(isi, mimetype="application/xml", headers={"Cache-Control": "public, max-age=3600"})
@@ -11635,6 +11636,8 @@ def llms_txt():
     pf = portofolio()
     if pf:
         isi += ["", "## Portofolio proyek"] + [f"- [{x['nama']}]({SITE_URL}/portofolio/{x['id']}) ({x['tahun']}): {(x['ringkasan'] or '')[:200]}" for x in pf]
+    isi += ["", "## MCI Cakra", "- MCI Cakra adalah asisten riset AI buatan MCI: membaca sumber, mencocokkan isinya, lalu menjawab dengan rujukan. Ada Adu Model, Adu Catur, Kanvas, dan API developer.",
+            f"- [Buka MCI Cakra]({SITE_URL}/cakra) · [Kemampuan]({SITE_URL}/cakra/kemampuan) · [Harga]({SITE_URL}/cakra/harga) · [Dokumentasi API]({SITE_URL}/cakra/dokumentasi)"]
     isi += ["", "## Halaman penting", f"- [Profil MCI]({SITE_URL}/profil): profil lengkap, sejarah, dan FAQ", f"- [Portofolio]({SITE_URL}/portofolio): proyek yang sudah dikerjakan MCI",
             f"- [Katalog produk]({SITE_URL}/produk): produk dan jasa yang dijual MCI", ""]
     return Response("\n".join(isi), mimetype="text/plain", headers={"Cache-Control": "public, max-age=3600"})
@@ -20465,7 +20468,7 @@ def cakra_hal_publik(hal):
             cache = "private, no-store"
     nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
     h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>{judul} · MCI Cakra</title><meta name="description" content="{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia.">'
+         f'<title>{judul} · MCI Cakra</title><meta name="robots" content="index,follow">' + seo_head(f"{judul} · MCI Cakra", f"{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI).", f"/cakra/{hal}") +
          f'<link rel="icon" href="/aset/favicon.ico">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
          f'<main><h1>{judul}</h1>{isi}</main><footer><span>Mahardika Cakrawala Indonesia</span><a href="/cakra/syarat">Syarat dan privasi</a><span>mci.corp.indonesia@gmail.com</span></footer></body></html>')
     return Response(h, mimetype="text/html", headers={"Cache-Control": cache})
