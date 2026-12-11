@@ -2,7 +2,7 @@
 <html lang="id" data-tema="gelap">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>MCI Cakra</title>
 <link rel="icon" href="/aset/logo-mci-192.webp">
@@ -103,6 +103,8 @@ sup.rj a{font-family:"Instrument Sans",sans-serif;font-size:11.5px;font-weight:6
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
 .chips button{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:600;font-size:15px;padding:10px 16px;border-radius:999px;cursor:pointer;min-height:44px}
 .chips button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.gaya[hidden]{display:none!important}
+.pk-tutup{display:none}
 .gaya{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:4px 6px 4px 12px;background:var(--panel);border:1px solid var(--accent)}
 .gaya button{border:0;background:transparent;color:var(--mute);cursor:pointer;width:24px;height:24px}
 .lanjut{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 18px}
@@ -259,11 +261,82 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .kv-buka{font-size:13.5px;font-weight:600;color:var(--accentText)}
 @media (max-width:800px){.kvp{position:static;height:auto;min-height:78vh;flex-basis:100%;border-left:0;border-top:1px solid var(--line)}.kv-prat.kv-prat-html{min-height:60vh}.kv-dok{padding:20px 18px 40px}}
 .kvp.penuh{position:fixed;inset:0;z-index:40;height:100vh;width:100vw;min-height:0;flex:none}
+/* HP dan tablet kecil (11 Des 2026): bar atas + laci menu, kolom ketik menempel di dasar, Kanvas layar penuh */
+.mbar,.mgelap{display:none}
+@media (max-width:800px){
+  html,body{overflow-x:hidden}
+  .mbar{display:flex;align-items:center;gap:2px;position:sticky;top:0;z-index:30;height:56px;padding:0 6px;padding-top:env(safe-area-inset-top);box-sizing:content-box;background:var(--bg);border-bottom:1px solid var(--line)}
+  .mbar button{width:44px;height:44px;border:0;border-radius:12px;background:none;display:grid;place-items:center;color:var(--ink);flex:none}
+  .mbar button:active{background:var(--hi)}
+  .mbar .mjudul{flex:1;text-align:center;font:600 22px "MCI Serif",Georgia,serif}
+  .app{display:block;min-height:0}
+  .side{position:fixed;top:0;left:0;bottom:0;z-index:50;width:min(84vw,320px);max-width:none;min-height:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;border-right:1px solid var(--sideLine);border-bottom:0;padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-102%);visibility:hidden;transition:transform .26s cubic-bezier(.3,.9,.3,1),visibility 0s .26s}
+  .side.buka{transform:none;visibility:visible;box-shadow:0 0 44px rgba(0,0,0,.5);transition:transform .26s cubic-bezier(.3,.9,.3,1),visibility 0s}
+  .mgelap{display:block;position:fixed;inset:0;z-index:45;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .26s}
+  .mgelap.buka{opacity:1;pointer-events:auto}
+  body.laci{overflow:hidden}
+  .riw{max-height:none;overflow:visible}
+  .utama{min-height:calc(100vh - 57px);min-height:calc(100dvh - 57px)}
+  .atas{display:none}
+  input,select,textarea{font-size:16px!important}
+  .btn,.link{min-height:44px}
+  /* Tanya: sapaan di tengah, kolom ketik menempel di dasar layar */
+  #v-tanya{flex-wrap:nowrap;flex-direction:column}
+  #v-tanya.on{height:calc(100vh - 57px);height:calc(100dvh - 57px)}
+  .utama{overflow:hidden}
+  .obrol{flex:1 1 auto;min-height:0;overflow:hidden}
+  .isiobrol{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;max-width:none;padding:14px 16px 8px}
+  .isiobrol>.sambut{margin:auto 0}
+  .sambut h1{font-size:clamp(28px,8vw,38px);margin:0 0 10px}
+  .chips{margin:0 0 14px;gap:8px}.chips button{padding:8px 14px;font-size:14.5px}
+  .sambut p{font-size:15.5px;margin:0 0 18px}
+  .saran a{font-size:15px;padding:13px 0}
+  .tulis{flex:none;max-width:none;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 82%,transparent)}
+  .tulis>p{display:none}
+  .tulis .kotak{padding:12px 12px 8px 14px;border-radius:20px}
+  .tulis textarea{min-height:44px}
+  .tulis .bar{align-items:center;gap:8px;flex-wrap:nowrap}
+  .tulis .kiri-bar{flex:1 1 auto;min-width:0;display:flex}
+  .jwb{font-size:17.5px}
+  .tanyaku+h2{font-size:24px}
+  .pk-tutup{display:block;margin:-6px 0 8px auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;min-height:40px;padding:0 16px;font:inherit;font-weight:600;font-size:14px}
+  .panelkanan{display:none!important}
+  .panelkanan.sheet:not([hidden]){display:block!important;position:fixed;left:0;right:0;bottom:0;z-index:35;max-height:72vh;max-height:72dvh;overflow:auto;max-width:none;border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -14px 44px rgba(0,0,0,.35)}
+  .tulis .mode{padding:2px;gap:0}.tulis .mode button{font-size:12.5px;padding:6px 8px;min-height:36px}
+  .tulis .kiri-bar{flex-wrap:nowrap;gap:5px;align-items:center}
+  .tulis .ikonb{width:40px;height:40px;flex:none}
+  .toast{bottom:calc(96px + env(safe-area-inset-bottom));max-width:92vw;text-align:center}
+  /* Kanvas: layar penuh seperti lembar baru */
+  .kvp{position:fixed;inset:0;z-index:40;height:100vh;height:100dvh;min-height:0;width:100%;flex:none;border:0}
+  #kvPenuh{display:none}
+  .kv-kepala{padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top))}
+  .kv-judul{flex-basis:100%}
+  .kv-aksi{width:100%}.kv-aksi select{flex:1 1 120px;max-width:none}
+  .kv-menu-isi{right:auto;left:0;min-width:min(270px,86vw)}
+  .kv-kaki{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  /* halaman lain */
+  .hal{padding:18px 16px 40px;gap:18px}
+  .adukiri,.adukanan,.rakitkanan{padding-left:16px;padding-right:16px}
+  .kotak{max-width:100%}
+  .akunw{padding:10px;z-index:70}
+  .adukiri{order:2;max-width:none;flex-basis:100%;border-right:0;border-top:1px solid var(--line)}
+  .adukanan{order:1;flex-basis:100%}
+  .akun{max-height:calc(100dvh - 20px);overflow:auto}
+  .aturp{height:calc(100dvh - 16px)}
+  table{max-width:100%}
+}
 </style>
 </head>
 <body>
+<header class="mbar">
+  <button type="button" id="mMenu" aria-label="Buka menu" aria-expanded="false" aria-controls="sisi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <b class="mjudul">Cakra</b>
+  <button type="button" id="mTema" aria-label="Ganti tema"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+  <button type="button" id="mBaru" aria-label="Obrolan baru"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+</header>
+<div class="mgelap" id="mGelap"></div>
 <div class="app">
-  <aside class="side" aria-label="Menu Cakra">
+  <aside class="side" id="sisi" aria-label="Menu Cakra">
     <a class="merek" href="#tanya"><img src="/aset/logo-mci-192.webp" alt="Logo MCI"><b>Cakra</b></a>
     <button type="button" class="baru" id="btnBaru"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pertanyaan baru</button>
     <nav class="nav" aria-label="Halaman">
@@ -316,6 +389,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
         </form>
       </div>
       <aside class="panelkanan" id="panelKanan" aria-label="Panel riset" hidden>
+        <button type="button" class="pk-tutup" id="pkTutup" aria-label="Tutup panel">Tutup ×</button>
         <div class="tabs" role="tablist" aria-label="Isi panel">
           <button type="button" class="tab" role="tab" aria-selected="true" data-pt="sumber">Sumber</button>
           <button type="button" class="tab" role="tab" aria-selected="false" data-pt="jalur">Jalur riset</button>
@@ -795,6 +869,7 @@ function renderObrol() {
   const fs = $("#obFolder"); if (fs) fs.onchange = async () => { o.folder = fs.value ? +fs.value : null; try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { folder: fs.value } }); toast(fs.value ? "Dipindah ke folder" : "Dikeluarkan dari folder"); } catch (e) { toast(e.message); } };
   if (KV.tampil && KV.obrolan !== o.id) kvSembunyi();
   renderPanel(); kvPlaceholder();
+  if (o.pesan.length && matchMedia("(max-width:800px)").matches) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 function jwbTerpilih() { const o = obAktif(); if (!o) return null; const idx = PILIH ?? o.pesan.map((m, i) => m.role === "model" && !m.galat ? i : -1).filter(i => i >= 0).pop(); return idx == null || idx < 0 ? null : { i: idx, m: o.pesan[idx], q: (o.pesan[idx - 1] || {}).text || "" }; }
 function renderPanel() {
@@ -817,6 +892,7 @@ $("#isiObrol").onclick = e => {
   if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
   if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = LANJUT[a.dataset.lanjut]; kirimTanya(); return; }
   if (a.dataset.saran) { $("#tq").value = a.dataset.saran; kirimTanya(); return; }
+  if (a.dataset.rj && matchMedia("(max-width:800px)").matches) $("#panelKanan").classList.add("sheet");
   if (a.dataset.rj) {
     const blk = a.closest("[data-jwb]"); if (blk) { PILIH = +blk.dataset.jwb; renderPanel(); }
     $$("[data-pt]")[0].click();
@@ -1600,6 +1676,22 @@ $("#bugF").onsubmit = async e => { e.preventDefault(); const f = $("#bugF"), b =
     f.reset(); $("#bugW").classList.remove("on"); toast("Terima kasih! Laporanmu sudah kami terima."); if (BUG_DARI_AKUN) akunBuka(); }
   catch (er) { $("#bugGalat").textContent = er.message; }
   b.disabled = false; };
+
+/* ---------- HP: laci menu ---------- */
+function laciBuka(b) {
+  $("#sisi").classList.toggle("buka", b); $("#mGelap").classList.toggle("buka", b); document.body.classList.toggle("laci", b); $("#mMenu").setAttribute("aria-expanded", b);
+  if (b) { const f = $("#sisi a, #sisi button"); if (f && matchMedia("(max-width:800px)").matches) setTimeout(() => $("#btnBaru").focus({ preventScroll: true }), 280); } else $("#mMenu").blur();
+}
+$("#pkTutup").onclick = () => $("#panelKanan").classList.remove("sheet");
+$("#mMenu").onclick = () => laciBuka(true);
+$("#mGelap").onclick = () => laciBuka(false);
+$("#mBaru").onclick = () => $("#btnBaru").click();
+$("#mTema").onclick = () => $("#btnTema").click();
+$("#sisi").addEventListener("click", e => { if (e.target.closest(".nav a, button.buka, #btnBaru, #btnGerigi, [data-lapor], #btnKeluar")) laciBuka(false); });
+addEventListener("hashchange", () => laciBuka(false));
+addEventListener("keydown", e => { if (e.key === "Escape") laciBuka(false); });
+matchMedia("(max-width:800px)").addEventListener("change", e => { if (!e.matches) laciBuka(false); });
+{ let x0 = null; $("#sisi").addEventListener("touchstart", e => { x0 = e.touches[0].clientX; }, { passive: true }); $("#sisi").addEventListener("touchend", e => { if (x0 !== null && e.changedTouches[0].clientX - x0 < -60) laciBuka(false); x0 = null; }, { passive: true }); }
 
 /* ---------- mulai ---------- */
 sayaMuat().then(async () => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); await obMuatServer(); });
