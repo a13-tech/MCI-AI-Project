@@ -597,6 +597,12 @@ def db_init():
     except Exception as e:
         log.warning("TTE: gagal menyegel dokumen lama: %s", e)
     skills_reload()
+    try:   # Cakra pemeliharaan: catat kapan mulai (sekali) supaya perpanjangan klaim uji coba tahu lamanya
+        if SET.get("cakra_pemeliharaan") is True and not SET.get("cakra_pem_mulai"):
+            SET["cakra_pem_mulai"] = datetime.now(WIB).isoformat(timespec="seconds")
+            set_save()
+    except Exception as e:
+        log.warning("catat mulai pemeliharaan Cakra gagal: %s", e)
     if not PG:
         log.warning("DATABASE_URL kosong: memakai SQLite sementara, data kas, skill, dan pemakaian HILANG saat restart Render.")
 
@@ -19206,6 +19212,21 @@ CK_COBA_JAM = 72
 CK_COBA_TUTUP = datetime(2026, 12, 13, 16, 59, 59, tzinfo=timezone.utc)   # = Minggu 13 Des 2026 23.59.59 WIB
 CK_WA_BAYAR = "628119511312"   # CEO 10 Des 2026: pembayaran langganan lewat WA (QRIS/VA)
 
+# Mode pemeliharaan (CEO 10 Des 2026 malam): pendaftaran akun baru ditutup; akun yang sudah ada, anggota MCI, CEO, dan kunci API lama tetap jalan.
+# Bawaan NYALA saat pertama dideploy. CEO mematikannya lewat POST /api/cakra/admin/pemeliharaan {"aktif": false};
+# saat dimatikan, batas klaim uji coba Cakra Plus diperpanjang sebesar lama pemeliharaan.
+SET.setdefault("cakra_pemeliharaan", True)
+
+
+def cakra_pemeliharaan():
+    return SET.get("cakra_pemeliharaan") is True
+
+
+def ck_coba_tutup():
+    """Batas klaim uji coba Plus: CK_COBA_TUTUP, atau lebih lambat bila diperpanjang oleh pemeliharaan."""
+    x = _ck_waktu(SET.get("cakra_coba_tutup"))
+    return max(CK_COBA_TUTUP, x) if x else CK_COBA_TUTUP
+
 
 def ck_beta(k):
     return bool(k) and (k["ceo"] or str(k["kunci"]).startswith("m:") or SET.get("cakra_plus_publik", True) is not False)
@@ -19225,7 +19246,7 @@ def _ck_waktu(t):
 
 def _ck_paket(k):
     out = {"beta": ck_beta(k), "plus": False, "jenis": None, "sampai": None, "bisa_coba": False, "sudah_coba": False,
-           "coba_tutup": CK_COBA_TUTUP.astimezone(WIB).isoformat(timespec="seconds"), "harga": CK_PLUS_HARGA, "coba_jam": CK_COBA_JAM,
+           "coba_tutup": ck_coba_tutup().astimezone(WIB).isoformat(timespec="seconds"), "harga": CK_PLUS_HARGA, "coba_jam": CK_COBA_JAM,
            "kuota_plus": CK_PLUS_KUOTA, "kuota_gratis": CAKRA_KUOTA, "wa": None}
     if not k:
         return out
@@ -19248,7 +19269,7 @@ def _ck_paket(k):
     out["sudah_coba"] = bool(x and x[0])
     out["coba_habis"] = bool(cs and cs <= now)
     out["langganan_habis"] = bool(ls and ls <= now)
-    out["bisa_coba"] = (not out["sudah_coba"]) and now <= CK_COBA_TUTUP.astimezone(WIB) and not out["plus"]
+    out["bisa_coba"] = (not out["sudah_coba"]) and now <= ck_coba_tutup().astimezone(WIB) and not out["plus"]
     out["wa"] = f"https://wa.me/{CK_WA_BAYAR}?text=" + quote(f"Halo MCI, saya mau langganan MCI Cakra Plus Rp25.000/bulan. Nama akun: {k['nama'] or '-'} ({k['kunci']})")
     if has_request_context():
         g._ck_paket = dict(cache or {}, **{k["kunci"]: out})
@@ -19292,6 +19313,29 @@ def api_cakra_paket_coba():
     if has_request_context():
         g._ck_paket = {}
     return jsonify(dict(_ck_paket(k), kuota=_ck_kuota_out(k)))
+
+
+@app.route("/api/cakra/admin/pemeliharaan", methods=["GET", "POST"])
+def api_cakra_admin_pemeliharaan():
+    """CEO: nyalakan/matikan mode pemeliharaan Cakra. Mematikan memperpanjang batas klaim uji coba Plus sebesar lama pemeliharaan."""
+    r = role()
+    if not (r and is_admin(r)):
+        return jsonify({"error": "Khusus CEO"}), 403
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        aktif = bool(d.get("aktif"))
+        sekarang = datetime.now(WIB)
+        if aktif and not cakra_pemeliharaan():
+            SET["cakra_pemeliharaan"] = True
+            SET["cakra_pem_mulai"] = sekarang.isoformat(timespec="seconds")
+        elif not aktif and cakra_pemeliharaan():
+            SET["cakra_pemeliharaan"] = False
+            mulai = _ck_waktu(SET.get("cakra_pem_mulai"))
+            tutup = ck_coba_tutup()
+            if mulai and mulai < tutup and sekarang > mulai:   # pendaftaran tertutup sebelum klaim berakhir: perpanjang sebesar lamanya
+                SET["cakra_coba_tutup"] = (tutup + (sekarang - mulai)).astimezone(WIB).isoformat(timespec="seconds")
+        set_save()
+    return jsonify({"aktif": cakra_pemeliharaan(), "mulai": SET.get("cakra_pem_mulai"), "coba_tutup": ck_coba_tutup().astimezone(WIB).isoformat(timespec="seconds")})
 
 
 @app.route("/api/cakra/admin/paket", methods=["GET", "POST"])
@@ -20147,7 +20191,7 @@ def api_cakra_saya():
     k = _ck_konteks()
     beta = ck_beta(k)
     return jsonify({"masuk": bool(k), "ceo": bool(k and k["ceo"]), "nama": k["nama"] if k else "", "kuota": _ck_kuota_out(k),
-                    "buka": cakra_terbuka(), "anggota": bool(k and str(k["kunci"]).startswith("m:")),
+                    "buka": cakra_terbuka(), "pemeliharaan": cakra_pemeliharaan(), "anggota": bool(k and str(k["kunci"]).startswith("m:")),
                     "beta": beta, "paket": _ck_paket(k) if beta else None, "personal": ck_personal_ringkas(k["kunci"]) if beta else None})
 
 
@@ -20155,6 +20199,8 @@ def api_cakra_saya():
 def api_cakra_daftar():
     if not cakra_terbuka():
         return jsonify({"error": "MCI Cakra belum dibuka"}), 403
+    if cakra_pemeliharaan():
+        return jsonify({"error": "MCI Cakra sedang diperbarui. Pendaftaran akun baru dibuka lagi setelah pembaruan selesai.", "pemeliharaan": True}), 503
     d = request.get_json(silent=True) or {}
     nama = str(d.get("nama") or "").strip().lower()
     sandi = str(d.get("sandi") or "")
@@ -20336,6 +20382,14 @@ def cakra_halaman():
         resp = Response(raw, mimetype="text/html")
         resp.headers["Cache-Control"] = "no-cache"
         return resp
+    if cakra_pemeliharaan() and not (r and is_admin(r)) and not request.args.get("masuk"):
+        sudah_masuk = bool(r and r != "viewer" and mid_of(r) is not None) or bool(_ck_akun_sesi())
+        if not sudah_masuk:   # tamu / calon pendaftar: halaman pemeliharaan bergaya poster. Akun lama, anggota, dan CEO langsung ke Cakra
+            raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra-pemeliharaan.html"), "rb").read()
+            resp = Response(raw, mimetype="text/html")
+            resp.headers["Cache-Control"] = "no-cache"
+            resp.headers["X-Robots-Tag"] = "noindex"
+            return resp
     raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra.html"), "rb").read()
     resp = Response(raw, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-cache"

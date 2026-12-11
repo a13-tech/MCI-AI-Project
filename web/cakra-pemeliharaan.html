@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCI Cakra sedang diperbarui · MCI</title>
+<meta name="description" content="MCI Cakra sedang diperbarui. Akun yang sudah terdaftar dan anggota MCI tetap bisa masuk. Segera kembali.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F4FE0">
+<link rel="icon" href="/aset/favicon.ico">
+<link rel="apple-touch-icon" href="/aset/app-apple-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&amp;family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+@font-face{font-family:'MCI Serif';src:url(/aset/mci-serif-roman.woff) format('woff');font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:'MCI Serif';src:url(/aset/mci-serif-italic.woff) format('woff');font-weight:400 600;font-style:italic;font-display:swap}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background-color:#1F4FE0;background-image:radial-gradient(rgba(255,255,255,.14) 1.5px,transparent 1.6px);background-size:22px 22px;font-family:'Instrument Sans',system-ui,sans-serif;color:#F1E8D6;position:relative;overflow-x:hidden}
+.deco{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.glow{position:absolute;left:50%;top:34%;width:min(980px,120%);height:520px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,rgba(242,207,122,.28),transparent 65%);pointer-events:none}
+.orbit{position:absolute;right:-190px;top:-170px;width:620px;height:620px;pointer-events:none}
+main{position:relative;max-width:760px;margin:0 auto;padding:clamp(28px,6vw,64px) clamp(20px,5vw,40px);min-height:100vh;display:flex;flex-direction:column}
+.merek{display:flex;align-items:center;gap:16px}
+.merek img{width:60px;height:60px;border-radius:50%;object-fit:cover;display:block}
+.merek b{display:block;font:800 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.14em}
+.merek span{display:block;margin-top:4px;font:600 14px/1.2 'Instrument Sans',sans-serif;letter-spacing:.08em;color:#E9EEFA}
+.pil{align-self:flex-start;margin-top:clamp(28px,6vw,52px);display:inline-flex;align-items:center;gap:12px;background:#0E2350;color:#F2CF7A;padding:13px 24px;border-radius:999px;font:800 22px/1 'Barlow Condensed',sans-serif;letter-spacing:.16em}
+.pil i{width:11px;height:11px;border-radius:50%;background:#F2CF7A;display:block}
+h1{margin:26px 0 0;font:600 clamp(52px,12.5vw,112px)/.98 'MCI Serif',Georgia,serif;letter-spacing:-.015em;text-wrap:balance}
+h1 em{color:#F2CF7A}
+.sub{margin:24px 0 0;max-width:34em;font-size:clamp(17px,3.4vw,23px);line-height:1.45;font-weight:500;color:#E9EEFA}
+.kartu{margin-top:clamp(28px,5vw,44px);background:#FAF5EA;color:#0E2350;border-radius:28px;padding:clamp(22px,4vw,34px) clamp(20px,4vw,36px);display:flex;flex-direction:column;gap:22px;box-shadow:0 18px 40px rgba(14,35,80,.35)}
+.baris{display:flex;align-items:center;gap:20px}
+.ikon{flex:none;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.ikon.a{background:#1F4FE0}.ikon.b{background:#0E2350}
+.baris b{display:block;font:800 clamp(24px,5vw,30px)/1 'Barlow Condensed',sans-serif;letter-spacing:.06em}
+.baris div span{display:block;margin-top:6px;font-size:clamp(15px,3vw,18px);line-height:1.4;font-weight:500;color:#33415C}
+.garis{height:2px;background:#EDE3CC}
+.aksi{margin-top:24px;display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:13px 22px;border-radius:999px;font:700 16px/1.2 'Instrument Sans',sans-serif;text-decoration:none;text-align:center}
+.btn.emas{background:#E3B54F;color:#0E2350;box-shadow:0 8px 22px rgba(227,181,79,.35)}
+.btn.garis2{border:2px solid rgba(241,232,214,.7);color:#F1E8D6;background:rgba(14,35,80,.25)}
+.btn:hover{filter:brightness(1.06)}
+a:focus-visible{outline:3px solid #F2CF7A;outline-offset:3px}
+.info{margin-top:14px;font-size:14.5px;line-height:1.5;color:#E9EEFA}
+.info a{color:#F2CF7A;font-weight:600}
+.bawah{margin-top:auto;padding-top:clamp(28px,5vw,44px)}
+.bar{background:#E3B54F;color:#0E2350;border-radius:999px;padding:16px 28px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;box-shadow:0 10px 26px rgba(227,181,79,.35)}
+.bar b{font:800 clamp(26px,6vw,36px)/1 'Barlow Condensed',sans-serif;letter-spacing:.12em}
+.bar span{font:700 clamp(15px,3vw,20px)/1 'Instrument Sans',sans-serif}
+@media (max-width:480px){.orbit{width:420px;height:420px;right:-170px;top:-130px}.bar{border-radius:28px;justify-content:center;text-align:center}.btn{width:100%}}
+</style>
+</head>
+<body>
+<div class="deco" aria-hidden="true">
+ <div class="glow"></div>
+ <svg class="orbit" viewBox="0 0 620 620" fill="none">
+  <circle cx="310" cy="310" r="300" stroke="#F2CF7A" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="310" cy="310" r="220" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="2"/>
+  <circle cx="310" cy="310" r="140" stroke="#F2CF7A" stroke-opacity=".3" stroke-width="2"/>
+  <circle cx="610" cy="310" r="9" fill="#F2CF7A"/>
+ </svg>
+</div>
+<main>
+ <div class="merek">
+  <img src="/aset/logo-mci-192.webp" alt="Logo MCI" width="60" height="60">
+  <div><b>MCI CAKRA</b><span>MAHARDIKA CAKRAWALA INDONESIA</span></div>
+ </div>
+
+ <div class="pil"><i aria-hidden="true"></i>PEMBARUAN SISTEM</div>
+
+ <h1>Cakra lagi <em>diperbarui.</em></h1>
+ <p class="sub">Kami sedang menyempurnakan sistem MCI Cakra supaya makin cepat dan nyaman dipakai.</p>
+
+ <section class="kartu" aria-label="Status akses">
+  <div class="baris">
+   <span class="ikon a" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+   <div><b>TETAP BISA MASUK</b><span>Akun yang sudah terdaftar dan anggota MCI</span></div>
+  </div>
+  <div class="garis"></div>
+  <div class="baris">
+   <span class="ikon b" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F2CF7A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+   <div><b>DITUTUP SEMENTARA</b><span>Pendaftaran akun baru dan akses umum</span></div>
+  </div>
+ </section>
+
+ <div class="aksi">
+  <a class="btn emas" href="/cakra?masuk=1">Masuk dengan akun Cakra</a>
+  <a class="btn garis2" href="/login">Anggota MCI: masuk lewat HQ</a>
+ </div>
+ <p class="info">Mau tahu apa yang bisa dilakukan Cakra? Lihat <a href="/cakra/kemampuan">kemampuan Cakra</a>.</p>
+
+ <div class="bawah">
+  <div class="bar"><b>SEGERA KEMBALI</b><span>mci-ai.my.id/cakra</span></div>
+ </div>
+</main>
+</body>
+</html>

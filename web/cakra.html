@@ -509,6 +509,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 <div class="toast" id="toast" role="status"></div>
 <div class="akunw" id="akunW" role="dialog" aria-modal="true" aria-labelledby="akunJ"><form class="akun" id="akunF" autocomplete="on">
   <h2 id="akunJ">Masuk ke MCI Cakra</h2><p>Gratis: 30 pertanyaan riset dan 10 Adu Model per hari.</p>
+  <div id="akunPem" role="status" hidden style="background:#FFF6DD;border:1px solid #E3B54F;color:#3A2A08;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13.5px;line-height:1.45"><b>Cakra sedang diperbarui.</b> Akun yang sudah terdaftar dan anggota MCI tetap bisa masuk. Pendaftaran akun baru dibuka lagi setelah pembaruan selesai.</div>
   <div class="tab"><button type="button" data-tab="masuk" aria-pressed="true">Masuk</button><button type="button" data-tab="daftar" aria-pressed="false">Daftar</button></div>
   <label>Nama pengguna<input type="text" name="nama" autocomplete="username" maxlength="20" required placeholder="huruf kecil, angka, titik, _"></label>
   <label>Kata sandi<input type="password" name="sandi" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="minimal 8 karakter"></label>
@@ -1028,7 +1029,11 @@ $("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { m
 function kuotaTampil(k) { $("#kuotaku").textContent = k ? `Kuota hari ini: tanya ${k.tanya.pakai}/${k.tanya.batas} · adu ${k.adu.pakai}/${k.adu.batas}` + (k.gambar ? ` · gambar ${k.gambar.pakai}/${k.gambar.batas}` : "") : ""; }
 async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", { credentials: "same-origin" })).json(); } catch (e) { SAYA = { masuk: false }; }
   $("#akunNama").textContent = SAYA.nama || ""; kuotaTampil(SAYA.kuota);
+  $("#akunPem").hidden = !SAYA.pemeliharaan;
+  const tabDaftar = $('#akunF [data-tab="daftar"]');
+  if (tabDaftar) { tabDaftar.disabled = !!SAYA.pemeliharaan; tabDaftar.style.opacity = SAYA.pemeliharaan ? ".45" : ""; tabDaftar.title = SAYA.pemeliharaan ? "Pendaftaran ditutup sementara" : ""; }
   if (!SAYA.masuk) { akunBuka(); return; }
+  if (SAYA.pemeliharaan) { try { if (!sessionStorage.getItem("cakra_pem_info")) { sessionStorage.setItem("cakra_pem_info", "1"); toast("Cakra sedang diperbarui: fitur baru sedang disiapkan. Kamu tetap bisa memakai Cakra seperti biasa."); } } catch (e) {} }
   $("#akunBox").hidden = false;
   if (!SAYA.ceo) {   // umum: Rakit & Adu BPR segera hadir, tabel checklist khusus CEO
     const n = $('.nav a[data-v="rakit"]'); if (n) n.remove();
