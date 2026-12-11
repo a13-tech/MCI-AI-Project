@@ -19117,6 +19117,11 @@ def _ck_tabel():
         sql(c, f"CREATE TABLE IF NOT EXISTS cakra_api_kunci (id {pk}, pemilik TEXT NOT NULL, nama TEXT, hash TEXT UNIQUE NOT NULL, awalan TEXT, dibuat TEXT, terakhir TEXT, dipakai INTEGER NOT NULL DEFAULT 0)")
         # Desember 2026: paket Plus + uji coba 3 hari, kecerdasan personal, server MCP milik pengguna
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_paket (kunci TEXT PRIMARY KEY, coba_mulai TEXT, coba_sampai TEXT, langganan_sampai TEXT, catatan TEXT, ubah TEXT)")
+        try:   # 12 Des 2026: tingkat langganan ('plus' / 'pro')
+            with db() as c2:
+                sql(c2, "ALTER TABLE cakra_paket ADD COLUMN tingkat TEXT")
+        except Exception:
+            pass   # sudah ada
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_personal (kunci TEXT PRIMARY KEY, aktif INTEGER NOT NULL DEFAULT 1, profil TEXT, fakta TEXT, statistik TEXT, diberitahu INTEGER NOT NULL DEFAULT 0, ubah TEXT)")
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_kanvas (id TEXT NOT NULL, kunci TEXT NOT NULL, judul TEXT, jenis TEXT, bahasa TEXT, isi TEXT, versi INTEGER NOT NULL DEFAULT 1, riwayat TEXT, dibuat TEXT, ubah TEXT, PRIMARY KEY (kunci, id))")   # Kanvas (11 Des 2026)
         sql(c, f"CREATE TABLE IF NOT EXISTS cakra_mcp (id {pk}, kunci TEXT NOT NULL, nama TEXT NOT NULL, url TEXT NOT NULL, token TEXT, aktif INTEGER NOT NULL DEFAULT 1, alat TEXT, dibuat TEXT, cek TEXT, galat TEXT)")
@@ -19210,7 +19215,56 @@ def _ck_set_sesi(resp, akun_id):
 CK_PLUS_KUOTA = {"tanya": 150, "adu": 40, "gambar": 15, "api": 1000}
 CK_PLUS_HARGA = 25000
 CK_COBA_JAM = 72
-CK_COBA_TUTUP = datetime(2026, 12, 13, 16, 59, 59, tzinfo=timezone.utc)   # = Minggu 13 Des 2026 23.59.59 WIB
+CK_COBA_TUTUP = datetime(2026, 12, 20, 16, 59, 59, tzinfo=timezone.utc)   # = Minggu 20 Des 2026 23.59.59 WIB (CEO 11 Des: dimundurkan dari 13 Des)
+# Rilis Cakra (CEO 11 Des 2026): Sabtu 12 Des 2026 14.00 WIB -> pemeliharaan selesai, Kanvas untuk publik, Cakra Professional bisa dibeli.
+CK_RILIS_1212 = datetime(2026, 12, 12, 7, 0, 0, tzinfo=timezone.utc)
+CK_PRO_KUOTA = {"tanya": 400, "adu": 100, "gambar": 40, "api": 5000}
+CK_KANVAS_PRO = {"baru": 10, "revisi": 20}
+CK_MCP_MAKS_PRO = 10
+_CK_RILIS_KUNCI = threading.Lock()
+
+
+def ck_rilis_cek():
+    """Sekali saja, pada atau setelah CK_RILIS_1212: matikan pemeliharaan, buka Kanvas dan Professional, kirim pengumuman ke Inbox anggota."""
+    if SET.get("rilis_cakra_1212") or datetime.now(timezone.utc) < CK_RILIS_1212:
+        return
+    with _CK_RILIS_KUNCI:
+        if SET.get("rilis_cakra_1212"):
+            return
+        SET["rilis_cakra_1212"] = True
+        SET["cakra_pemeliharaan"] = False
+        SET["kanvas_publik"] = True
+        SET["cakra_pro_rilis"] = True
+        tutup = _ck_waktu(SET.get("cakra_coba_tutup"))
+        if not tutup or tutup < CK_COBA_TUTUP:
+            SET["cakra_coba_tutup"] = CK_COBA_TUTUP.astimezone(WIB).isoformat(timespec="seconds")
+        try:
+            set_save()
+        except Exception:
+            log.exception("simpan rilis Cakra gagal")
+    threading.Thread(target=_ck_rilis_umumkan, daemon=True).start()
+
+
+def _ck_rilis_umumkan():
+    try:
+        judul = "MCI Cakra resmi dibuka lagi: Kanvas + Cakra Professional"
+        isi = ("Pemeliharaan selesai. Mulai hari ini, Sabtu 12 Desember 2026 pukul 14.00 WIB, MCI Cakra kembali dibuka untuk semua, dan pendaftaran akun baru sudah bisa lagi.\n\n"
+               "Yang baru:\n"
+               "• Kanvas: Cakra membuat halaman web, dokumen, tabel, atau kode di panel samping, lalu bisa kamu revisi lewat chat atau edit langsung. Khusus Cakra Plus dan Professional.\n"
+               "• Tampilan HP baru yang lebih lega: kolom ketik menempel di bawah dan menu dalam laci.\n"
+               "• Cakra Professional Rp50.000/bulan: 400 pertanyaan riset, 100 Adu Model, 40 gambar, dan 5.000 permintaan API per hari, Kanvas 10 baru + 20 revisi per bulan, sampai 10 server MCP.\n\n"
+               "Promo: uji coba Cakra Plus GRATIS 3 hari diperpanjang sampai Minggu, 20 Desember 2026 pukul 23.59 WIB. Klaim di Cakra → ikon gerigi → Paket.\n\n"
+               "Coba sekarang: mci-ai.my.id/cakra\nTrimatra Vijaya Mahe.")
+        sid = rk_simpan_raw("pengumuman", {"kategori": "umum", "judul": judul, "isi": isi, "sematkan": True, "kirim": False}, "admin")
+        inbox_kirim(sorted(rk_anggota_ids()), "pengumuman", "📣 " + judul, isi, sid, tg=False, maks=8200)
+        panel_catat("Rilis Cakra 12 Des: pemeliharaan selesai, Kanvas + Professional dibuka, pengumuman dikirim ke Inbox anggota")
+    except Exception:
+        log.exception("Pengumuman rilis Cakra gagal")
+
+
+def ck_pro_tersedia():
+    ck_rilis_cek()
+    return SET.get("cakra_pro_rilis") is True
 CK_WA_BAYAR = "628119511312"   # CEO 10 Des 2026: pembayaran langganan lewat WA (QRIS/VA)
 
 # Mode pemeliharaan (CEO 10 Des 2026 malam): pendaftaran akun baru ditutup; akun yang sudah ada, anggota MCI, CEO, dan kunci API lama tetap jalan.
@@ -19220,6 +19274,7 @@ SET.setdefault("cakra_pemeliharaan", True)
 
 
 def cakra_pemeliharaan():
+    ck_rilis_cek()
     return SET.get("cakra_pemeliharaan") is True
 
 
@@ -19248,11 +19303,13 @@ def _ck_waktu(t):
 def _ck_paket(k):
     out = {"beta": ck_beta(k), "plus": False, "jenis": None, "sampai": None, "bisa_coba": False, "sudah_coba": False,
            "coba_tutup": ck_coba_tutup().astimezone(WIB).isoformat(timespec="seconds"), "harga": CK_PLUS_HARGA, "coba_jam": CK_COBA_JAM,
-           "kuota_plus": CK_PLUS_KUOTA, "kuota_gratis": CAKRA_KUOTA, "wa": None}
+           "kuota_plus": CK_PLUS_KUOTA, "kuota_gratis": CAKRA_KUOTA, "wa": None, "tingkat": None,
+           "pro_tersedia": ck_pro_tersedia(), "harga_pro": CK_PRO_HARGA, "kuota_pro": CK_PRO_KUOTA, "kanvas_plus": CK_KANVAS_PLUS, "kanvas_pro": CK_KANVAS_PRO,
+           "mcp_plus": CK_MCP_MAKS, "mcp_pro": CK_MCP_MAKS_PRO, "wa_pro": None}
     if not k:
         return out
     if k["ceo"]:
-        out.update(plus=True, jenis="ceo")
+        out.update(plus=True, jenis="ceo", tingkat="pro")
         return out
     if not out["beta"]:
         return out
@@ -19260,25 +19317,32 @@ def _ck_paket(k):
     if cache and k["kunci"] in cache:
         return cache[k["kunci"]]
     with db() as c:
-        x = sql(c, "SELECT coba_mulai, coba_sampai, langganan_sampai FROM cakra_paket WHERE kunci=?", (k["kunci"],)).fetchone()
+        x = sql(c, "SELECT coba_mulai, coba_sampai, langganan_sampai, tingkat FROM cakra_paket WHERE kunci=?", (k["kunci"],)).fetchone()
     now = datetime.now(WIB)
     ls, cs = (_ck_waktu(x[2]), _ck_waktu(x[1])) if x else (None, None)
     if ls and ls > now:
-        out.update(plus=True, jenis="langganan", sampai=ls.isoformat(timespec="seconds"))
+        out.update(plus=True, jenis="langganan", sampai=ls.isoformat(timespec="seconds"), tingkat="pro" if (x[3] == "pro" and out["pro_tersedia"]) else "plus")
     elif cs and cs > now:
-        out.update(plus=True, jenis="coba", sampai=cs.isoformat(timespec="seconds"))
+        out.update(plus=True, jenis="coba", sampai=cs.isoformat(timespec="seconds"), tingkat="plus")
     out["sudah_coba"] = bool(x and x[0])
     out["coba_habis"] = bool(cs and cs <= now)
     out["langganan_habis"] = bool(ls and ls <= now)
     out["bisa_coba"] = (not out["sudah_coba"]) and now <= ck_coba_tutup().astimezone(WIB) and not out["plus"]
     out["wa"] = f"https://wa.me/{CK_WA_BAYAR}?text=" + quote(f"Halo MCI, saya mau langganan MCI Cakra Plus Rp25.000/bulan. Nama akun: {k['nama'] or '-'} ({k['kunci']})")
+    if out["pro_tersedia"]:
+        out["wa_pro"] = f"https://wa.me/{CK_WA_BAYAR}?text=" + quote(f"Halo MCI, saya mau langganan MCI Cakra Professional Rp50.000/bulan. Nama akun: {k['nama'] or '-'} ({k['kunci']})")
     if has_request_context():
         g._ck_paket = dict(cache or {}, **{k["kunci"]: out})
     return out
 
 
 def _ck_batas(k, jenis):
-    return (CK_PLUS_KUOTA if _ck_paket(k)["plus"] else CAKRA_KUOTA)[jenis]
+    p = _ck_paket(k)
+    return (CK_PRO_KUOTA if p.get("tingkat") == "pro" else CK_PLUS_KUOTA if p["plus"] else CAKRA_KUOTA)[jenis]
+
+
+def _ck_pro(k):
+    return bool(k) and _ck_paket(k).get("tingkat") == "pro"
 
 
 def _ck_beta_wajib():
@@ -19355,21 +19419,25 @@ def api_cakra_admin_paket():
         with db() as c:
             if kunci.startswith("a:") and not sql(c, "SELECT 1 FROM cakra_akun WHERE id=?", (int(kunci[2:]),)).fetchone():
                 return jsonify({"error": "Akun tidak ditemukan"}), 404
-            x = sql(c, "SELECT langganan_sampai FROM cakra_paket WHERE kunci=?", (kunci,)).fetchone()
+            x = sql(c, "SELECT langganan_sampai, tingkat FROM cakra_paket WHERE kunci=?", (kunci,)).fetchone()
             now = datetime.now(WIB)
+            tingkat = "pro" if str(d.get("tingkat") or "") == "pro" else "plus"
+            if tingkat == "pro" and not ck_pro_tersedia():
+                return jsonify({"error": "Cakra Professional belum dirilis"}), 400
             if d.get("cabut"):
                 baru = now.isoformat(timespec="seconds")
+                tingkat = (x[1] if x else None) or "plus"
             else:
                 hari = int(d.get("hari") or 30)
                 if hari not in (30, 90, 180, 365):
                     return jsonify({"error": "Lama langganan: 30, 90, 180, atau 365 hari"}), 400
                 dasar = max(now, _ck_waktu(x[0]) or now) if x else now
                 baru = (dasar + timedelta(days=hari)).isoformat(timespec="seconds")
-            sql(c, "INSERT INTO cakra_paket (kunci,langganan_sampai,catatan,ubah) VALUES (?,?,?,?) ON CONFLICT (kunci) DO UPDATE SET langganan_sampai=excluded.langganan_sampai, catatan=excluded.catatan, ubah=excluded.ubah",
-                    (kunci, baru, str(d.get("catatan") or "")[:200], _now()))
+            sql(c, "INSERT INTO cakra_paket (kunci,langganan_sampai,catatan,ubah,tingkat) VALUES (?,?,?,?,?) ON CONFLICT (kunci) DO UPDATE SET langganan_sampai=excluded.langganan_sampai, catatan=excluded.catatan, ubah=excluded.ubah, tingkat=excluded.tingkat",
+                    (kunci, baru, str(d.get("catatan") or "")[:200], _now(), tingkat))
     q = str(request.args.get("q") or (request.get_json(silent=True) or {}).get("q") or "").strip().lower()[:40]
     with db() as c:
-        pak = {row[0]: row[1:] for row in sql(c, "SELECT kunci, coba_mulai, coba_sampai, langganan_sampai FROM cakra_paket").fetchall()}
+        pak = {row[0]: row[1:] for row in sql(c, "SELECT kunci, coba_mulai, coba_sampai, langganan_sampai, tingkat FROM cakra_paket").fetchall()}
         if q:
             akun = sql(c, "SELECT id, nama FROM cakra_akun WHERE nama LIKE ? ORDER BY nama LIMIT 30", (f"%{q}%",)).fetchall()
         else:
@@ -19386,9 +19454,10 @@ def api_cakra_admin_paket():
         x = pak.get(kk)
         ls, cs = (_ck_waktu(x[2]), _ck_waktu(x[1])) if x else (None, None)
         st = "langganan" if ls and ls > now else ("coba" if cs and cs > now else "gratis")
-        out.append({"kunci": kk, "nama": nama, "jenis": jenis, "status": st, "langganan_sampai": x[2] if x else None, "coba_sampai": x[1] if x else None})
+        out.append({"kunci": kk, "nama": nama, "jenis": jenis, "status": st, "langganan_sampai": x[2] if x else None, "coba_sampai": x[1] if x else None,
+                    "tingkat": ((x[3] or "plus") if st == "langganan" else "plus" if st == "coba" else None) if x else None})
     out.sort(key=lambda z: ({"langganan": 0, "coba": 1, "gratis": 2}[z["status"]], z["nama"]))
-    return jsonify({"akun": out})
+    return jsonify({"akun": out, "pro_tersedia": ck_pro_tersedia()})
 
 
 # --- kecerdasan personal: belajar dari obrolan, profil, mode/gaya favorit, folder Library ---
@@ -19742,7 +19811,7 @@ def _mcp_publik(srv):
 
 def _mcp_out(k):
     p = _ck_paket(k)
-    return {"server": [_mcp_publik(s_) for s_ in _mcp_milik(k["kunci"])], "boleh": bool(p["plus"]), "paket": p, "maks": CK_MCP_MAKS}
+    return {"server": [_mcp_publik(s_) for s_ in _mcp_milik(k["kunci"])], "boleh": bool(p["plus"]), "paket": p, "maks": CK_MCP_MAKS_PRO if _ck_pro(k) else CK_MCP_MAKS}
 
 
 @app.route("/api/cakra/mcp", methods=["GET", "POST"])
@@ -19760,8 +19829,9 @@ def api_cakra_mcp():
             url = _mcp_url_cek(d.get("url"))
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
-        if len(_mcp_milik(k["kunci"])) >= CK_MCP_MAKS:
-            return jsonify({"error": f"Maksimal {CK_MCP_MAKS} server MCP per akun"}), 400
+        maks = CK_MCP_MAKS_PRO if _ck_pro(k) else CK_MCP_MAKS
+        if len(_mcp_milik(k["kunci"])) >= maks:
+            return jsonify({"error": f"Maksimal {maks} server MCP per akun" + ("" if maks == CK_MCP_MAKS_PRO else ". Cakra Professional bisa sampai 10.")}), 400
         enc = _sandi().encrypt(token.encode()).decode() if token else ""
         srv = {"id": -secrets.randbelow(10 ** 9) - 1, "url": url, "token": enc}
         try:
@@ -20194,7 +20264,7 @@ def api_cakra_saya():
     return jsonify({"masuk": bool(k), "ceo": bool(k and k["ceo"]), "nama": k["nama"] if k else "", "kuota": _ck_kuota_out(k),
                     "buka": cakra_terbuka(), "pemeliharaan": cakra_pemeliharaan(), "anggota": bool(k and str(k["kunci"]).startswith("m:")),
                     "beta": beta, "paket": _ck_paket(k) if beta else None, "personal": ck_personal_ringkas(k["kunci"]) if beta else None,
-                    "kanvas": kv_status(k), "pro_tampil": bool(kanvas_publik() or (k and k["ceo"]))})
+                    "kanvas": kv_status(k), "pro_tampil": bool(kanvas_publik() or (k and k["ceo"])), "pro_tersedia": ck_pro_tersedia()})
 
 
 @app.route("/api/cakra/daftar", methods=["POST"])
@@ -20317,7 +20387,7 @@ CK_HAL_ISI = {
 <section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>30 pertanyaan riset per hari</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, kecerdasan personal, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li><!--KVGRATIS--></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
 <section class="paket utama"><h2>Cakra Plus</h2><p class="hrg">Rp25.000 <small>per bulan</small></p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul><li>150 pertanyaan riset per hari</li><li>40 Adu Model per hari</li><li>15 gambar per hari</li><li>1.000 permintaan API per hari</li><li>Sambungkan sampai 5 server MCP</li><!--KVPLUS--></ul><a class="btn" href="/cakra#paket">Coba gratis 3 hari</a></section><!--PRO-->
 </div>
-<h2>Uji coba dan pembayaran</h2><ul><li>Uji coba gratis berlaku 3 hari sejak diklaim, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 13 Desember 2026 pukul 23.59 WIB.</li><li>Setelah uji coba, langganan lewat tombol WhatsApp di tab Paket. Bayar dengan QRIS atau virtual account; Cakra Plus diaktifkan setelah pembayaran dikonfirmasi.</li></ul>
+<h2>Uji coba dan pembayaran</h2><ul><li>Uji coba gratis berlaku 3 hari sejak diklaim, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 20 Desember 2026 pukul 23.59 WIB.</li><li>Setelah uji coba, langganan lewat tombol WhatsApp di tab Paket. Bayar dengan QRIS atau virtual account; paket diaktifkan setelah pembayaran dikonfirmasi.</li></ul>
 <p class="catat">Kuota dihitung ulang setiap hari pukul 00.00 WIB.</p>"""),
 "dokumentasi": ("Dokumentasi API", """
 <p class="lead">API Cakra mengikuti format chat completions yang sama dengan OpenAI, jadi pustaka OpenAI bisa langsung dipakai.</p>
@@ -20339,7 +20409,7 @@ print(jawab.choices[0].message.content)</code></pre>
 <h2>Batas</h2><ul><li>100 permintaan per hari per akun dan 20 per menit per kunci.</li><li>API tidak menelusuri web; untuk jawaban bersumber pakai aplikasi Cakra.</li><li>Galat memakai format OpenAI: <code>{"error": {"message", "type", "code"}}</code>.</li></ul>"""),
 "changelog": ("Changelog", """
 <p class="lead">Perubahan terbaru MCI Cakra.</p>
-<article><h2>10 Desember 2026: Pengaturan, MCP, dan Cakra Plus</h2><ul><li>Ikon gerigi di kiri bawah membuka Pengaturan: Umum, Kecerdasan personal, MCP, Paket, Kunci API, Suara.</li><li>Kecerdasan personal: Cakra belajar dari obrolan, profil, mode dan gaya favorit, serta folder Library. Semuanya bisa dilihat, dihapus, atau dimatikan.</li><li>MCP: sambungkan Cakra ke server MCP jarak jauh (https) supaya bisa memakai alat luar saat menjawab.</li><li>Cakra Plus Rp25.000 per bulan dengan kuota lebih dan MCP. Uji coba gratis 3 hari, klaim sampai 13 Desember 2026.</li></ul></article>
+<!--RILIS1212--><article><h2>10 Desember 2026: Pengaturan, MCP, dan Cakra Plus</h2><ul><li>Ikon gerigi di kiri bawah membuka Pengaturan: Umum, Kecerdasan personal, MCP, Paket, Kunci API, Suara.</li><li>Kecerdasan personal: Cakra belajar dari obrolan, profil, mode dan gaya favorit, serta folder Library. Semuanya bisa dilihat, dihapus, atau dimatikan.</li><li>MCP: sambungkan Cakra ke server MCP jarak jauh (https) supaya bisa memakai alat luar saat menjawab.</li><li>Cakra Plus Rp25.000 per bulan dengan kuota lebih dan MCP. Uji coba gratis 3 hari, klaim sampai 13 Desember 2026.</li></ul></article>
 <article><h2>8 Desember 2026: Cakra Update</h2><ul><li>Kedalaman nalar Kilat, Seimbang, Mendalam.</li><li>Chip gaya Riset, Belajar, Rakit, Kode, dan Gambar.</li><li>Tombol tindak lanjut: ringkas, sederhanakan, bandingkan sumber, beri contoh.</li><li>Dikte suara dan tombol Dengarkan.</li><li>Lampiran foto dan PDF.</li><li>Riwayat tersimpan di akun, pencarian obrolan, dan Library folder riset.</li><li>Memori dan instruksi khusus.</li><li>Unduh jawaban sebagai PDF berkop MCI.</li><li>Pembuat gambar dari teks.</li><li>API developer dengan kunci <code>sk-mci-</code>.</li><li>Halaman Kemampuan, Model, Harga, Dokumentasi, dan Changelog.</li></ul></article>
 <article><h2>7 Desember 2026</h2><ul><li>Adu Catur: mesin MCI bertanding catur dengan peringkat Elo.</li><li>Tombol Lapor bug.</li><li>Penguatan keamanan akun dan kuota.</li></ul></article>
 <article><h2>6 Desember 2026: Rilis umum</h2><ul><li>MCI Cakra dibuka untuk umum dengan akun gratis untuk umur 13 tahun ke atas.</li><li>Tanya bersumber, Adu Model lima mesin seri MCI, dan AI milik sendiri.</li></ul></article>"""),
@@ -20367,6 +20437,15 @@ CK_HARGA_KV_GRATIS = "<li>Kanvas: khusus Cakra Plus</li>"
 CK_HARGA_KV_PLUS = "<li>Kanvas: 1 kanvas baru dan 1 revisi per bulan</li>"
 CK_HARGA_PRO = ('<section class="paket"><h2>Cakra Professional</h2><p class="hrg">Rp50.000 <small>per bulan</small></p><p>Untuk yang butuh Kanvas dan kuota jauh lebih besar.</p>'
                 '<ul><li>Semua yang ada di Cakra Plus</li><li>Jatah Kanvas jauh lebih banyak per bulan</li></ul><span class="btn mati" aria-disabled="true">Segera hadir</span></section>')
+CK_CHANGELOG_1212 = ('<article><h2>12 Desember 2026: Kanvas, tampilan HP baru, dan Cakra Professional</h2><ul>'
+                     '<li>Pemeliharaan selesai: pendaftaran akun baru dibuka lagi.</li>'
+                     '<li>Kanvas: Cakra membuat halaman web, dokumen, tabel, atau kode di panel samping, lalu bisa direvisi lewat chat atau diedit langsung. Khusus Cakra Plus dan Professional.</li>'
+                     '<li>Tampilan HP baru: kolom ketik menempel di bawah, menu dalam laci, panel Sumber jadi lembar bawah, Kanvas layar penuh.</li>'
+                     '<li>Cakra Professional Rp50.000 per bulan: kuota jauh lebih besar, 10 kanvas baru dan 20 revisi per bulan, sampai 10 server MCP.</li>'
+                     '<li>Uji coba gratis Cakra Plus diperpanjang sampai 20 Desember 2026.</li></ul></article>')
+CK_HARGA_PRO_RILIS = ('<section class="paket"><h2>Cakra Professional</h2><p class="hrg">Rp50.000 <small>per bulan</small></p><p>Untuk yang butuh Kanvas dan kuota jauh lebih besar.</p>'
+                      '<ul><li>400 pertanyaan riset per hari</li><li>100 Adu Model per hari</li><li>40 gambar per hari</li><li>5.000 permintaan API per hari</li>'
+                      '<li>Kanvas: 10 kanvas baru dan 20 revisi per bulan</li><li>Sambungkan sampai 10 server MCP</li></ul><a class="btn" href="/cakra#paket">Langganan Professional</a></section>')
 
 
 @app.route("/cakra/<hal>")
@@ -20375,11 +20454,13 @@ def cakra_hal_publik(hal):
         abort(404)
     judul, isi = CK_HAL_ISI[hal]
     cache = "public, max-age=600"
+    if hal == "changelog":   # entri rilis 12 Des baru muncul setelah jamnya tiba
+        isi = isi.replace("<!--RILIS1212-->", CK_CHANGELOG_1212 if ck_pro_tersedia() else "")
     if hal == "harga":   # Kanvas + kartu Professional baru tampil bila Kanvas dirilis ke publik; sebelum itu hanya untuk CEO
         r_ = role()
         publik, ceo_ = kanvas_publik(), bool(r_ and is_admin(r_))
         tampil = publik or ceo_
-        isi = isi.replace("<!--KVGRATIS-->", CK_HARGA_KV_GRATIS if tampil else "").replace("<!--KVPLUS-->", CK_HARGA_KV_PLUS if tampil else "").replace("<!--PRO-->", CK_HARGA_PRO if tampil else "")
+        isi = isi.replace("<!--KVGRATIS-->", CK_HARGA_KV_GRATIS if tampil else "").replace("<!--KVPLUS-->", CK_HARGA_KV_PLUS if tampil else "").replace("<!--PRO-->", (CK_HARGA_PRO_RILIS if ck_pro_tersedia() else CK_HARGA_PRO) if tampil else "")
         if tampil and not publik:
             cache = "private, no-store"
     nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
@@ -20653,6 +20734,7 @@ MODE REVISI: kamu menerima kanvas saat ini secara lengkap dan permintaan perubah
 
 
 def kanvas_publik():
+    ck_rilis_cek()
     return SET.get("kanvas_publik") is True
 
 
@@ -20669,14 +20751,18 @@ def _kv_pakai(kunci, jenis):
 def _kv_kuota(k):
     if not k or k["ceo"]:
         return None
-    return {j: {"pakai": _kv_pakai(k["kunci"], j), "batas": b} for j, b in CK_KANVAS_PLUS.items()}
+    return {j: {"pakai": _kv_pakai(k["kunci"], j), "batas": b} for j, b in _kv_batas(k).items()}
+
+
+def _kv_batas(k):
+    return CK_KANVAS_PRO if _ck_pro(k) else CK_KANVAS_PLUS
 
 
 def kv_status(k):
     """None = Kanvas disembunyikan (belum dirilis ke publik). Selain itu: keadaan untuk UI (terkunci / kuota / CEO)."""
     if not k:
         return None
-    pro = {"harga": CK_PRO_HARGA, "segera": True}
+    pro = {"harga": CK_PRO_HARGA, "segera": not ck_pro_tersedia(), "aktif": _ck_pro(k), "kanvas": CK_KANVAS_PRO}
     if k["ceo"]:
         return {"ceo": True, "terkunci": False, "kuota": None, "pro": pro, "publik": kanvas_publik()}
     if not kanvas_publik():
@@ -20706,12 +20792,15 @@ def _kv_potong(k, jenis):
     nm, bln = "kv_" + jenis, _kv_bulan()
     with db() as c:
         sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (k["kunci"], bln, nm))
-        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], bln, nm, CK_KANVAS_PLUS[jenis])).rowcount
+        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], bln, nm, _kv_batas(k)[jenis])).rowcount
     if not ok:
         apa = "kanvas baru" if jenis == "baru" else "revisi"
         harga = f"{CK_PRO_HARGA:,}".replace(",", ".")
-        abort(make_response(jsonify({"error": f"Jatah {apa} bulan ini sudah habis ({CK_KANVAS_PLUS[jenis]} per bulan di Cakra Plus) dan direset tiap awal bulan. "
-                                              f"Paket Cakra Professional (Rp{harga} per bulan) dengan jatah jauh lebih banyak segera hadir.", "habis": True, "kuota": _kv_kuota(k)}), 429))
+        nama_pk = "Cakra Professional" if _ck_pro(k) else "Cakra Plus"
+        saran = ("" if _ck_pro(k) else f"Cakra Professional (Rp{harga} per bulan) memberi {CK_KANVAS_PRO['baru']} kanvas baru dan {CK_KANVAS_PRO['revisi']} revisi per bulan: Pengaturan → Paket."
+                 if ck_pro_tersedia() else f"Paket Cakra Professional (Rp{harga} per bulan) dengan jatah jauh lebih banyak segera hadir.")
+        abort(make_response(jsonify({"error": f"Jatah {apa} bulan ini sudah habis ({_kv_batas(k)[jenis]} per bulan di {nama_pk}) dan direset tiap awal bulan. " + saran,
+                                     "habis": True, "kuota": _kv_kuota(k)}), 429))
 
 
 def _kv_balik(k, jenis):
