@@ -32,7 +32,7 @@ button{cursor:pointer}
 .merek b{font-family:"MCI Serif",serif;font-size:25px;font-weight:600}
 .baru{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:1px solid var(--sideLine2);border-radius:10px;background:transparent;color:var(--sideInk);font-weight:500;text-align:left}
 .nav{display:flex;flex-direction:column;gap:2px}
-.nav a{text-decoration:none;padding:10px 12px;border-radius:8px;font-size:15px;color:var(--sideInk)}
+.nav a{text-decoration:none;padding:10px 12px;border-radius:8px;font-size:15px;color:var(--sideInk);display:flex;align-items:center;gap:11px}.nav a[hidden]{display:none}.nav a .ni{flex:none;opacity:.8}.nav a[aria-current=page] .ni{opacity:1}
 .nav a[aria-current=page]{background:var(--sideLine);font-weight:600}
 .riw{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;overflow:auto;max-height:42vh}
 .riw li{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--sideLine)}
@@ -169,7 +169,11 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .paket ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:14.5px;line-height:1.5;flex:1}
 .paket .data{margin:0;padding:12px 14px;border-radius:10px;background:var(--hi);font-size:13.5px;line-height:1.5}
 .akunw{position:fixed;inset:0;z-index:20;background:rgba(4,10,24,.72);display:none;align-items:center;justify-content:center;padding:16px}
-.akunw.on{display:flex}.akun{width:100%;max-width:400px;background:var(--panel,#0F1F3B);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:24px}
+.akunw.on{display:flex}
+#upsellW{z-index:95}.up{width:100%;max-width:520px;max-height:calc(100vh - 32px);overflow:auto;background:var(--panel,#0F1F3B);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.up h2{margin:0 0 6px;font:600 22px "MCI Serif",Georgia,serif}.up .alasan{margin:0 0 14px;color:var(--mute);font-size:14.5px;line-height:1.55}
+.up .pk{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 10px;background:var(--panel2)}.up .pk.u{border-color:var(--accent)}.up .pk b{font-size:16px}.up .pk .hg{float:right;font-weight:700}.up .pk p{margin:6px 0 10px;font-size:13.5px;color:var(--mute);line-height:1.5}
+.up .promo{background:var(--hi);border-radius:10px;padding:8px 12px;font-size:13.5px;margin:0 0 12px}.up .tt{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px}.up .bawah{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}.akun{width:100%;max-width:400px;background:var(--panel,#0F1F3B);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:24px}
 .akun h2{margin:0 0 4px;font-size:22px}.akun p{margin:0 0 14px;font-size:14px;color:var(--mute)}.akun label{display:flex;flex-direction:column;gap:6px;font-size:14px;margin:0 0 12px}
 .akun input[type=text],.akun input[type=password]{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 .akun .cb{flex-direction:row;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.45}.akun .cb input{margin-top:3px}
@@ -386,13 +390,12 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
     <a class="merek" href="#tanya"><img src="/aset/logo-mci-192.webp" alt="Logo MCI"><b>Cakra</b></a>
     <button type="button" class="baru" id="btnBaru"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pertanyaan baru</button>
     <nav class="nav" aria-label="Halaman">
-      <a href="#tanya" data-v="tanya">Tanya</a>
-      <a href="#adu" data-v="adu">Adu Model</a>
-      <a href="#catur" data-v="catur">Adu Catur</a>
-      <a href="#rakit" data-v="rakit">Rakit</a>
-      <a href="#pustaka" data-v="pustaka">Library</a>
-      <a href="#proyek" data-v="proyek" hidden>Proyek</a>
-      <a href="#paket" data-v="paket">Paket dan kuota</a>
+      <a href="#tanya" data-v="tanya"><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Tanya</span></a>
+      <a href="#adu" data-v="adu"><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg><span>Adu Model</span></a>
+      <a href="#catur" data-v="catur"><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="6.5" r="3"/><path d="M9.5 11h5l1.2 6H8.3zM6.5 21h11M8 17.5V21M16 17.5V21"/></svg><span>Adu Catur</span></a>
+      <a href="#rakit" data-v="rakit"><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span>Rakit</span></a>
+      <a href="#pustaka" data-v="pustaka"><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4v16M9 4v16M13.5 5.5l3.6-1 3.4 14.5-3.6 1z"/></svg><span>Library</span></a>
+      <a href="#proyek" data-v="proyek" hidden><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Proyek</span></a>
       <a href="#atur" data-v="atur">Memori dan pengaturan</a>
     </nav>
     <div>
@@ -401,7 +404,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
       <div style="font-size:13px;color:var(--sideMute);margin-bottom:4px" id="riwJudul">Riwayat obrolan</div>
       <ul class="riw" id="riw"></ul>
     </div>
-    <div class="kaki"><button type="button" class="gerigi" id="btnGerigi" hidden aria-haspopup="dialog" aria-controls="aturW"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg><span>Pengaturan</span></button><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/kemampuan">Kemampuan</a> · <a href="/cakra/harga">Harga</a> · <a href="/cakra/dokumentasi">API</a> · <a href="/cakra/changelog">Changelog</a><br><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
+    <div class="kaki"><button type="button" class="gerigi" id="btnGerigi" hidden aria-haspopup="dialog" aria-controls="aturW"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg><span>Pengaturan</span></button><div class="kuotaku" id="kuotaku"></div><span id="akunBox" hidden><span id="akunNama"></span> · <button type="button" class="link" id="btnKeluar" style="color:inherit">Keluar</button><br></span><a href="/cakra/kemampuan">Kemampuan</a> · <a href="/cakra/dokumentasi">API</a> · <a href="/cakra/changelog">Changelog</a><br><a href="/cakra/syarat">Syarat & privasi</a> · <button type="button" class="link" data-lapor style="color:inherit">Lapor bug</button></div>
   </aside>
 
   <div class="utama">
@@ -747,7 +750,7 @@ async function api(path, opt = {}) {
   const r = await fetch(path, o);
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (r.status === 401) { akunBuka(); throw new Error(d.error || "Masuk dulu untuk memakai MCI Cakra"); }
-  if (!r.ok) throw new Error(d.error || ("Galat " + r.status));
+  if (!r.ok) { const e = new Error(d.error || ("Galat " + r.status)); if (r.status === 429 && d.habis) { e.habis = true; try { upsellBuka(d.error); } catch (x) {} } throw e; }
   return d;
 }
 function salin(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Tersalin"), () => toast("Gagal menyalin")); }
@@ -808,6 +811,7 @@ function buka() {
   if (v === "catur") ctkMuat();
   if (v === "pustaka") pkMuat();
   if (v === "proyek") pjMuat();
+  if (v === "paket" && SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); buka(); aturBuka("paket"); return; }
   if (v === "atur") { if (SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); buka(); aturBuka("personal"); return; } atMuat(); }
   document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", pustaka: "Library · MCI Cakra", proyek: "Proyek · MCI Cakra", atur: "Memori · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
 }
@@ -1597,6 +1601,30 @@ async function apiMuat(d) {
 $("#atApiF").onsubmit = async e => { e.preventDefault(); try { const d = await api("/api/cakra/apikey", { method: "POST", body: { nama: $("#atApiNama").value } }); $("#atApiNama").value = ""; $("#atApiBaru").hidden = false; $("#atApiKunci").textContent = d.kunci_baru; apiMuat(d); } catch (er) { toast(er.message); } };
 $("#atApiSalin").onclick = () => salin($("#atApiKunci").textContent);
 $("#atApiDaftar").onclick = async e => { const b = e.target.closest("[data-apix]"); if (!b || !confirm("Hapus kunci ini? Aplikasi yang memakainya langsung berhenti bekerja.")) return; try { apiMuat(await api("/api/cakra/apikey/" + b.dataset.apix, { method: "DELETE" })); } catch (er) { toast(er.message); } };
+
+/* ---------- PENAWARAN PAKET SAAT KENA LIMIT (seperti Claude): paket tidak dipajang di layar utama, baru muncul ketika jatah habis ---------- */
+function upsellTutup() { const w = $("#upsellW"); if (w) w.classList.remove("on"); }
+async function upsellBuka(alasan) {
+  if (!SAYA || SAYA.ceo) return;
+  let p = AT.paket || SAYA.paket;
+  if (!p || p.coba_jam === undefined) { try { p = await api("/api/cakra/paket"); AT.paket = p; } catch (e) { return; } }
+  const jenis = p.jenis, tingkat = p.tingkat;
+  if (jenis === "tim" || jenis === "ceo" || (jenis === "langganan" && tingkat === "pro")) return;   // paket tertinggi atau kuota tim: cukup pesan galat biasa
+  const rb = x => (+x).toLocaleString("id-ID"), q = p.kuota_plus || {}, r = p.kuota_pro || {}, pro = !!p.pro_tersedia;
+  const adaPlus = p.plus && jenis === "langganan";
+  let h = `<h2>Batas hari ini habis</h2><p class="alasan">${esc(alasan || "Kuota harianmu sudah terpakai.")} Kuota dipulihkan besok, atau naik paket supaya bisa lanjut sekarang.</p>`;
+  if (p.bisa_coba) h += `<div class="promo">Promo: Cakra Plus gratis 3 hari, sekali per akun. Klaim sampai ${esc(tglPanjang(p.coba_tutup))}.</div>`;
+  if (!adaPlus) h += `<div class="pk u"><span class="hg">Rp${rb(p.harga)}<small>/bln</small></span><b>Cakra Plus</b><p>${q.tanya || ""} pertanyaan, ${q.adu || ""} Adu Model, ${q.gambar || ""} gambar per hari, API ${rb(q.api || 0)}/hari, Kanvas dan Proyek.</p><div class="tt">${p.bisa_coba ? `<button type="button" class="btn utama-b" id="upCoba">Coba gratis 3 hari</button>` : ""}<a class="btn${p.bisa_coba ? "" : " utama-b"}" href="${esc(p.wa)}" target="_blank" rel="noopener">Langganan lewat WhatsApp</a></div></div>`;
+  if (pro) h += `<div class="pk"><span class="hg">Rp${rb(p.harga_pro)}<small>/bln</small></span><b>Cakra Professional</b><p>${r.tanya ? rb(r.tanya) : ""} pertanyaan, ${r.adu ? rb(r.adu) : ""} Adu Model, ${r.gambar || ""} gambar per hari, API ${rb(r.api || 0)}/hari, Kanvas lebih banyak.</p><div class="tt"><a class="btn" href="${esc(p.wa_pro || p.wa)}" target="_blank" rel="noopener">Langganan lewat WhatsApp</a></div></div>`;
+  if (timLihat()) h += `<div class="pk"><b>Punya tim?</b><p>Cakra Startup untuk tim sampai 10 orang, kuota gambar dan API dipakai bersama. Startup Select: bulan pertama gratis lewat seleksi.</p><div class="tt"><button type="button" class="btn" id="upTim">Lihat paket tim</button></div></div>`;
+  h += `<div class="bawah"><button type="button" class="link" id="upSemua">Bandingkan semua paket</button><button type="button" class="btn" id="upTutup">Nanti saja</button></div>`;
+  let w = $("#upsellW"); if (!w) { w = document.createElement("div"); w.className = "akunw"; w.id = "upsellW"; w.setAttribute("role", "dialog"); w.setAttribute("aria-modal", "true"); w.innerHTML = '<div class="up" id="upIsi"></div>'; document.body.appendChild(w); w.addEventListener("click", e => { if (e.target === w) upsellTutup(); }); addEventListener("keydown", e => { if (e.key === "Escape") upsellTutup(); }); }
+  $("#upIsi").innerHTML = h; w.classList.add("on");
+  $("#upTutup").onclick = upsellTutup;
+  $("#upSemua").onclick = () => { upsellTutup(); aturBuka("paket"); };
+  if ($("#upTim")) $("#upTim").onclick = () => { upsellTutup(); aturBuka("paket"); };
+  if ($("#upCoba")) $("#upCoba").onclick = async e => { e.target.disabled = true; try { const d = await api("/api/cakra/paket/coba", { method: "POST" }); AT.paket = d; SAYA.paket = d; if (d.kuota) { SAYA.kuota = d.kuota; kuotaTampil(d.kuota); } betaPasang(); upsellTutup(); toast("Cakra Plus aktif sampai " + tglPanjang(d.sampai)); } catch (x) { toast(x.message); e.target.disabled = false; } };
+}
 
 /* ---------- PENGATURAN (gerigi): rilis bertahap, CEO & anggota MCI dulu ---------- */
 const AT = { tab: "umum", pasang: false, paket: null, ps: null, mcp: null, admQ: "", favDipakai: false };

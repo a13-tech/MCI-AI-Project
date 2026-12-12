@@ -19216,7 +19216,7 @@ def _ck(jenis=None):
             saran = " Coba gratis Cakra Plus 3 hari di Pengaturan → Paket." if pk_.get("bisa_coba") else (" Kuota lebih ada di Cakra Plus (Pengaturan → Paket)." if pk_.get("beta") and not pk_.get("plus") else "")
             if kk != k["kunci"]:
                 saran = " Ini kuota patungan seluruh tim."
-            abort(make_response(jsonify({"error": f"Kuota {jenis} hari ini sudah habis ({_ck_batas(k, jenis)}/hari). Coba lagi besok, atau pakai kunci API / AI lokal milikmu." + saran}), 429))
+            abort(make_response(jsonify({"error": f"Kuota {jenis} hari ini sudah habis ({_ck_batas(k, jenis)}/hari). Coba lagi besok, atau pakai kunci API / AI lokal milikmu." + saran, "habis": True, "jenis": jenis}), 429))
     return k
 
 
