@@ -11358,11 +11358,11 @@ def seo_jsonld(faq=True):
     return "".join('<script type="application/ld+json">' + aman(d) + "</script>" for d in data)
 
 
-def seo_head(judul, desk, path, faq=False):
+def seo_head(judul, desk, path, faq=False, og_img="app-512.png"):
     e = lambda s: str(s).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
     return (f'<meta name="description" content="{e(desk)}"><link rel="canonical" href="{SITE_URL}{path}">'
             f'<meta property="og:type" content="website"><meta property="og:site_name" content="{e(SEO["nama"])}"><meta property="og:title" content="{e(judul)}">'
-            f'<meta property="og:description" content="{e(desk)}"><meta property="og:url" content="{SITE_URL}{path}"><meta property="og:image" content="{SITE_URL}/aset/app-512.png">'
+            f'<meta property="og:description" content="{e(desk)}"><meta property="og:url" content="{SITE_URL}{path}"><meta property="og:image" content="{SITE_URL}/aset/{og_img}">'
             f'<meta property="og:locale" content="id_ID"><meta name="twitter:card" content="summary">'
             + (f'<meta name="google-site-verification" content="{e(GSC_META)}">' if GSC_META else "") + seo_jsonld(faq))
 
@@ -20868,7 +20868,7 @@ CK_HAL_CSS = """<style>
 :root{color-scheme:light dark;--bg:light-dark(#F1E8D6,#081428);--ink:light-dark(#081428,#F1E8D6);--mute:light-dark(#4A5873,#A9B4C8);--line:light-dark(#D9CFBC,#1F3358);--panel:light-dark(#FBF7EF,#0F1F3B);--acc:#19E3FF;--acc2:light-dark(#1F4FE0,#19E3FF)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Instrument Sans",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:16px max(5vw,18px);border-bottom:1px solid var(--line)}
-header a{color:var(--ink);text-decoration:none;font-size:15px}header a.on{color:var(--acc2);font-weight:600}header .merek{font:600 22px "MCI Serif",Georgia,serif;margin-right:auto}
+header a{color:var(--ink);text-decoration:none;font-size:15px}header a.on{color:var(--acc2);font-weight:600}header .merek{font:600 22px "MCI Serif",Georgia,serif;margin-right:auto;display:flex;align-items:center;gap:10px}header .merek img{width:34px;height:34px;border-radius:9px}
 header .coba{background:var(--acc);color:#041029;font-weight:700;padding:9px 16px;border-radius:999px}
 main{max-width:980px;margin:0 auto;padding:40px max(5vw,18px) 70px}h1{font:500 clamp(34px,6vw,52px)/1.05 "MCI Serif",Georgia,serif;margin:0 0 12px}
 h2{font:600 22px/1.25 "MCI Serif",Georgia,serif;margin:28px 0 8px}.lead{font-size:19px;color:var(--mute);max-width:62ch;margin:0 0 26px}
@@ -20987,8 +20987,8 @@ def cakra_hal_publik(hal):
             cache = "private, no-store"
     nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
     h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-         f'<title>{judul} · MCI Cakra</title><meta name="robots" content="index,follow">' + seo_head(f"{judul} · MCI Cakra", f"{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI).", f"/cakra/{hal}") +
-         f'<link rel="icon" href="/aset/favicon.ico">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
+         f'<title>{judul} · MCI Cakra</title><meta name="robots" content="index,follow">' + seo_head(f"{judul} · MCI Cakra", f"{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI).", f"/cakra/{hal}", og_img="logo-cakra-ikon-512.png") +
+         f'<link rel="icon" type="image/png" href="/aset/logo-cakra-ikon-64.png">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan"><img src="/aset/logo-cakra-ikon-64.png" width="34" height="34" alt="Logo Cakra">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
          f'<main><h1>{judul}</h1>{isi}</main><footer><span>Mahardika Cakrawala Indonesia</span><a href="/cakra/syarat">Syarat dan privasi</a><span>mci.corp.indonesia@gmail.com</span></footer></body></html>')
     return Response(h, mimetype="text/html", headers={"Cache-Control": cache})
 
@@ -21691,7 +21691,7 @@ def api_cakra_bagikan_cabut(tok):
 
 CK_BAGI_CSS = """:root{--n:#0E2350;--e:#1F4FE0;--g:#E3B54F;--k:#FAF5EA;--t:#16213A;--m:#5A6378;--l:#E6E0D2}*{box-sizing:border-box}
 body{margin:0;background:var(--k);color:var(--t);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-header{background:var(--n);color:#F2EBDD;padding:14px 20px;display:flex;align-items:center;gap:12px}header img{width:34px;height:34px;border-radius:50%}
+header{background:var(--n);color:#F2EBDD;padding:14px 20px;display:flex;align-items:center;gap:12px}header img{width:30px;height:35px;object-fit:contain}
 header b{font:600 20px Georgia,serif}header a.coba{margin-left:auto;background:var(--g);color:var(--n);font-weight:700;text-decoration:none;padding:10px 16px;border-radius:999px;font-size:15px}
 main{max-width:780px;margin:0 auto;padding:28px 20px 60px}h1{font:600 clamp(26px,4.5vw,36px)/1.2 Georgia,serif;color:var(--n);margin:0 0 6px}.meta{color:var(--m);font-size:14px;margin:0 0 26px}
 .tanya{color:var(--m);font-size:13px;font-weight:700;letter-spacing:.04em;margin:30px 0 4px}h2.q{font:600 22px/1.35 Georgia,serif;color:var(--n);margin:0 0 12px}
@@ -21750,9 +21750,9 @@ def cakra_bagi_halaman(tok):
     desk = "Jawaban riset dari MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI)."
     h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<meta name="robots" content="noindex,nofollow"><title>{e(judul)} · MCI Cakra</title><meta name="description" content="{e(desk)}">'
-         f'<meta property="og:title" content="{e(judul)}"><meta property="og:description" content="{e(desk)}"><meta property="og:image" content="{SITE_URL}/aset/app-512.png">'
-         f'<meta property="og:site_name" content="MCI Cakra"><meta name="twitter:card" content="summary"><link rel="icon" href="/aset/favicon.ico"><style>{CK_BAGI_CSS}</style></head><body>'
-         f'<header><img src="/aset/logo-mci-64.png" alt="Logo MCI"><b>MCI Cakra</b><a class="coba" href="/cakra">Coba gratis</a></header>'
+         f'<meta property="og:title" content="{e(judul)}"><meta property="og:description" content="{e(desk)}"><meta property="og:image" content="{SITE_URL}/aset/logo-cakra-ikon-512.png">'
+         f'<meta property="og:site_name" content="MCI Cakra"><meta name="twitter:card" content="summary"><link rel="icon" type="image/png" href="/aset/logo-cakra-ikon-64.png"><style>{CK_BAGI_CSS}</style></head><body>'
+         f'<header><img src="/aset/logo-cakra-simbol-192.png" alt="Logo Cakra"><b>MCI Cakra</b><a class="coba" href="/cakra">Coba gratis</a></header>'
          f'<main><h1>{e(judul)}</h1><p class="meta">Obrolan yang dibagikan{(" · " + tgl) if tgl else ""} · Cakra bisa keliru, periksa sumbernya.</p>{"".join(isi)}'
          f'<div class="ajak"><b style="font:600 22px Georgia,serif">Punya pertanyaan riset sendiri?</b><br>MCI Cakra membaca sumber, mencocokkan isinya, lalu menjawab dengan rujukan.<br>'
          f'<a href="/cakra">Coba MCI Cakra gratis</a></div></main><footer>Mahardika Cakrawala Indonesia (MCI) · <a href="/cakra/syarat">Syarat dan privasi</a></footer></body></html>')
