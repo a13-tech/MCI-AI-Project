@@ -19181,12 +19181,15 @@ def _ck(jenis=None):
     if not k:
         abort(make_response(jsonify({"error": "Masuk dulu untuk memakai MCI Cakra", "masuk": False}), 401))
     if jenis and not k["ceo"]:
+        kk = ck_kunci_kuota(k, jenis)   # gambar/API anggota tim Startup: kolam patungan tim
         with db() as c:   # satu UPDATE bersyarat: dua permintaan serentak tidak bisa sama-sama lolos di sisa kuota terakhir
-            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (k["kunci"], today(), jenis))
-            ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], today(), jenis, _ck_batas(k, jenis))).rowcount
+            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (kk, today(), jenis))
+            ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (kk, today(), jenis, _ck_batas(k, jenis))).rowcount
         if not ok:
             pk_ = _ck_paket(k)
             saran = " Coba gratis Cakra Plus 3 hari di Pengaturan → Paket." if pk_.get("bisa_coba") else (" Kuota lebih ada di Cakra Plus (Pengaturan → Paket)." if pk_.get("beta") and not pk_.get("plus") else "")
+            if kk != k["kunci"]:
+                saran = " Ini kuota patungan seluruh tim."
             abort(make_response(jsonify({"error": f"Kuota {jenis} hari ini sudah habis ({_ck_batas(k, jenis)}/hari). Coba lagi besok, atau pakai kunci API / AI lokal milikmu." + saran}), 429))
     return k
 
@@ -19194,7 +19197,7 @@ def _ck(jenis=None):
 def _ck_balik(k, jenis):
     if k and not k["ceo"]:
         try:
-            _ck_tambah(k["kunci"], jenis, -1)
+            _ck_tambah(ck_kunci_kuota(k, jenis), jenis, -1)
         except Exception:
             pass
 
@@ -19202,7 +19205,7 @@ def _ck_balik(k, jenis):
 def _ck_kuota_out(k):
     if not k or k["ceo"]:
         return None
-    return {j: {"pakai": _ck_pakai(k["kunci"], j), "batas": _ck_batas(k, j)} for j in CAKRA_KUOTA}
+    return {j: {"pakai": _ck_pakai(ck_kunci_kuota(k, j), j), "batas": _ck_batas(k, j), "patungan": ck_kunci_kuota(k, j) != k["kunci"]} for j in CAKRA_KUOTA}
 
 
 def _ck_set_sesi(resp, akun_id):
@@ -19333,6 +19336,17 @@ def _ck_paket(k):
     out["coba_habis"] = bool(cs and cs <= now)
     out["langganan_habis"] = bool(ls and ls <= now)
     out["bisa_coba"] = (not out["sudah_coba"]) and now <= ck_coba_tutup().astimezone(WIB) and not out["plus"]
+    try:   # paket tim (Startup / Startup Select) mengalahkan Plus pribadi, tapi tidak mengalahkan Professional pribadi
+        tim = ck_tim(k["kunci"])
+    except Exception:
+        log.exception("cek tim Cakra gagal")
+        tim = None
+    if tim:
+        out["tim"] = {"id": tim["id"], "nama": tim["nama"], "jenis": tim["jenis"], "aktif": tim["aktif"], "sampai": tim["sampai"], "peran": tim["peran"],
+                      "nama_paket": tim["nama_paket"], "select_akhir": tim["select_akhir"]}
+        if tim["aktif"] and out.get("tingkat") != "pro":
+            out.update(plus=True, jenis="tim", sampai=tim["sampai"], tingkat=tim["jenis"])
+            out["bisa_coba"] = False
     out["wa"] = f"https://wa.me/{CK_WA_BAYAR}?text=" + quote(f"Halo MCI, saya mau langganan MCI Cakra Plus Rp25.000/bulan. Nama akun: {k['nama'] or '-'} ({k['kunci']})")
     if out["pro_tersedia"]:
         out["wa_pro"] = f"https://wa.me/{CK_WA_BAYAR}?text=" + quote(f"Halo MCI, saya mau langganan MCI Cakra Professional Rp50.000/bulan. Nama akun: {k['nama'] or '-'} ({k['kunci']})")
@@ -19343,6 +19357,8 @@ def _ck_paket(k):
 
 def _ck_batas(k, jenis):
     p = _ck_paket(k)
+    if p.get("tingkat") in ("startup", "select"):
+        return CK_TIM_KUOTA[p["tingkat"]][jenis]   # gambar & API: kuota patungan seluruh tim
     return (CK_PRO_KUOTA if p.get("tingkat") == "pro" else CK_PLUS_KUOTA if p["plus"] else CAKRA_KUOTA)[jenis]
 
 
@@ -19357,6 +19373,396 @@ def _ck_beta_wajib():
     if not ck_beta(k):
         abort(make_response(jsonify({"error": "Fitur ini belum tersedia untuk akunmu"}), 403))
     return k
+
+
+# ---------- CAKRA STARTUP & STARTUP SELECT (CEO 12 Des 2026) ----------
+# Startup: Rp110.000 per tim per bulan, maksimal 10 anggota, langsung (bayar lewat WA, CEO mengaktifkan).
+# Startup Select: daftar + persetujuan CEO, 3 bulan (bulan 1 gratis, bulan 2-3 Rp90.000 per tim per bulan), sementara 2 slot tim.
+#   Setelah 3 bulan, tim otomatis turun ke Startup biasa (Rp110.000 per bulan untuk lanjut).
+# Kuota per anggota: tanya, adu, kuis, baca link, analisis data, Laporan Riset.
+# Kuota patungan tim: gambar, API (harian), Kanvas (bulanan), Proyek Tim.
+# Rilis bertahap: SET["cakra_startup_publik"] = False (bawaan) -> bagian Startup hanya terlihat oleh CEO sampai dibuka.
+SET.setdefault("cakra_startup_publik", False)
+CK_TIM_HARGA = {"startup": 110000, "select": 90000}
+CK_TIM_NAMA = {"startup": "Cakra Startup", "select": "Cakra Startup Select"}
+CK_TIM_MAKS = 10
+CK_SELECT_BULAN = 3
+CK_TIM_KUOTA = {"startup": {"tanya": 100, "adu": 25, "gambar": 40, "api": 5000},
+                "select": {"tanya": 120, "adu": 30, "gambar": 50, "api": 8000}}
+CK_TIM_PATUNGAN = ("gambar", "api")
+CK_TIM_FITUR = {"startup": {"kuis": 20, "baca": 40, "data": 10, "laporan": 2},
+                "select": {"kuis": 25, "baca": 50, "data": 15, "laporan": 3}}
+CK_TIM_KANVAS = {"startup": {"baru": 20, "revisi": 40}, "select": {"baru": 30, "revisi": 60}}
+CK_TIM_PROYEK = {"startup": 10, "select": 20}
+CK_TIM_PROYEK_FILE = 30
+_CK_TIM_SIAP = {"ok": False}
+
+
+def ck_startup_publik():
+    return SET.get("cakra_startup_publik") is True
+
+
+def ck_select_slot():
+    try:
+        return max(0, int(SET.get("cakra_select_slot", 2)))
+    except (TypeError, ValueError):
+        return 2
+
+
+def _ck_tim_tabel():
+    if _CK_TIM_SIAP["ok"]:
+        return
+    pk = "SERIAL PRIMARY KEY" if PG else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    with db() as c:
+        sql(c, f"CREATE TABLE IF NOT EXISTS cakra_tim (id {pk}, nama TEXT NOT NULL, jenis TEXT NOT NULL, pemilik TEXT NOT NULL, sampai TEXT, "
+               "select_mulai TEXT, select_akhir TEXT, dibuat TEXT)")
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_tim_anggota (kunci TEXT PRIMARY KEY, tim INTEGER NOT NULL, peran TEXT NOT NULL, bergabung TEXT)")
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_tim_kode (kode TEXT PRIMARY KEY, tim INTEGER NOT NULL, dibuat TEXT)")
+        sql(c, f"CREATE TABLE IF NOT EXISTS cakra_select_daftar (id {pk}, kunci TEXT NOT NULL, nama_startup TEXT, bidang TEXT, deskripsi TEXT, pengembangan TEXT, "
+               "jumlah INTEGER, wa TEXT, alasan TEXT, status TEXT NOT NULL, dibuat TEXT, diputus TEXT, tim INTEGER)")
+    _CK_TIM_SIAP["ok"] = True
+
+
+def _ck_tim_baris(x, peran=None):
+    now = datetime.now(WIB)
+    sampai, sa = _ck_waktu(x[4]), _ck_waktu(x[6])
+    return {"id": x[0], "nama": x[1], "jenis": x[2], "pemilik": x[3], "sampai": sampai.isoformat(timespec="seconds") if sampai else None,
+            "select_mulai": x[5], "select_akhir": sa.isoformat(timespec="seconds") if sa else None,
+            "aktif": bool(sampai and sampai > now), "peran": peran, "nama_paket": CK_TIM_NAMA.get(x[2], x[2]), "harga": CK_TIM_HARGA.get(x[2])}
+
+
+def _ck_tim_turun(c, x):
+    """Select yang sudah lewat 3 bulan otomatis turun ke Startup biasa."""
+    sa = _ck_waktu(x[6])
+    if x[2] == "select" and sa and sa <= datetime.now(WIB):
+        sql(c, "UPDATE cakra_tim SET jenis='startup' WHERE id=?", (x[0],))
+        x = (x[0], x[1], "startup") + tuple(x[3:])
+        try:
+            panel_catat(f"Tim {x[1]}: masa Startup Select 3 bulan selesai, otomatis turun ke Startup biasa")
+        except Exception:
+            pass
+    return x
+
+
+_CK_TIM_KOLOM = "t.id, t.nama, t.jenis, t.pemilik, t.sampai, t.select_mulai, t.select_akhir"
+
+
+def ck_tim(kunci):
+    """Tim milik akun ini (aktif atau tidak), atau None."""
+    if not kunci or kunci == "ceo":
+        return None
+    cache = getattr(g, "_ck_tim", None) if has_request_context() else None
+    if cache is not None and kunci in cache:
+        return cache[kunci]
+    _ck_tim_tabel()
+    with db() as c:
+        x = sql(c, f"SELECT {_CK_TIM_KOLOM}, a.peran FROM cakra_tim_anggota a JOIN cakra_tim t ON t.id = a.tim WHERE a.kunci=?", (kunci,)).fetchone()
+        out = _ck_tim_baris(_ck_tim_turun(c, x[:7]), x[7]) if x else None
+    if has_request_context():
+        g._ck_tim = dict(cache or {}, **{kunci: out})
+    return out
+
+
+def _ck_tim_aktif(k):
+    if not k or k["ceo"]:
+        return None
+    t = ck_tim(k["kunci"])
+    return t if t and t["aktif"] else None
+
+
+def ck_kunci_kuota(k, jenis):
+    """Kuota patungan (gambar, API) dihitung di kunci tim; kuota lain per akun."""
+    t = _ck_tim_aktif(k)
+    if t and jenis in CK_TIM_PATUNGAN and _ck_paket(k).get("tingkat") in ("startup", "select"):
+        return f"tim:{t['id']}"
+    return k["kunci"]
+
+
+def _kv_kunci(k):
+    t = _ck_tim_aktif(k)
+    return f"tim:{t['id']}" if t and _ck_paket(k).get("tingkat") in ("startup", "select") else k["kunci"]
+
+
+def _ck_akun_cari(nama):
+    """Cari akun Cakra (a:) dari nama pengguna, atau terima kunci langsung (a:12 / m:3)."""
+    nama = str(nama or "").strip()
+    if re.fullmatch(r"[am]:\d+", nama):
+        return nama
+    with db() as c:
+        x = sql(c, "SELECT id FROM cakra_akun WHERE LOWER(nama)=LOWER(?)", (nama,)).fetchone()
+    return f"a:{x[0]}" if x else None
+
+
+def _ck_nama_kunci(c, kunci):
+    if kunci.startswith("a:"):
+        x = sql(c, "SELECT nama FROM cakra_akun WHERE id=?", (int(kunci[2:]),)).fetchone()
+        return x[0] if x else kunci
+    if kunci.startswith("m:"):
+        try:
+            return (MEMBERS.get(int(kunci[2:])) or {}).get("nama") or "Anggota MCI"
+        except Exception:
+            return "Anggota MCI"
+    return kunci
+
+
+def _ck_tim_wajib():
+    k = _ck_konteks()
+    if not k:
+        abort(make_response(jsonify({"error": "Masuk dulu untuk memakai MCI Cakra", "masuk": False}), 401))
+    if not (k["ceo"] or ck_startup_publik() or ck_tim(k["kunci"])):
+        abort(make_response(jsonify({"error": "Paket Startup belum tersedia"}), 403))
+    _ck_tim_tabel()
+    return k
+
+
+def _ck_select_terisi(c):
+    """Slot Select terpakai = tim Select yang masa programnya belum selesai."""
+    rows = sql(c, "SELECT select_akhir FROM cakra_tim WHERE jenis='select'").fetchall()
+    now = datetime.now(WIB)
+    return sum(1 for r in rows if (_ck_waktu(r[0]) or now) > now)
+
+
+def _ck_tim_wa(k, jenis):
+    return f"https://wa.me/{CK_WA_BAYAR}?text=" + quote(
+        f"Halo MCI, saya mau langganan {CK_TIM_NAMA[jenis]} Rp{CK_TIM_HARGA[jenis]:,}/bulan untuk tim (maks {CK_TIM_MAKS} orang). ".replace(",", ".")
+        + f"Akun pemilik: {k['nama'] or '-'} ({k['kunci']})")
+
+
+def _ck_tim_detail(c, t, k):
+    ang = sql(c, "SELECT kunci, peran, bergabung FROM cakra_tim_anggota WHERE tim=? ORDER BY CASE WHEN peran='pemilik' THEN 0 ELSE 1 END, bergabung", (t["id"],)).fetchall()
+    tk = f"tim:{t['id']}"
+    anggota = [{"kunci": a[0] if t["peran"] == "pemilik" or k["ceo"] else None, "nama": _ck_nama_kunci(c, a[0]), "peran": a[1], "bergabung": a[2], "saya": a[0] == k["kunci"],
+                "pakai": {"tanya": _ck_pakai(a[0], "tanya"), "adu": _ck_pakai(a[0], "adu")}} for a in ang]
+    jn = t["jenis"] if t["jenis"] in CK_TIM_KUOTA else "startup"
+    with db() as c2:
+        n_pj = int(sql(c2, "SELECT COUNT(*) FROM cakra_proyek WHERE kunci=?", (tk,)).fetchone()[0])
+    patungan = {"gambar": {"pakai": _ck_pakai(tk, "gambar"), "batas": CK_TIM_KUOTA[jn]["gambar"], "per": "hari"},
+                "api": {"pakai": _ck_pakai(tk, "api"), "batas": CK_TIM_KUOTA[jn]["api"], "per": "hari"},
+                "kanvas_baru": {"pakai": _kv_pakai(tk, "baru"), "batas": CK_TIM_KANVAS[jn]["baru"], "per": "bulan"},
+                "kanvas_revisi": {"pakai": _kv_pakai(tk, "revisi"), "batas": CK_TIM_KANVAS[jn]["revisi"], "per": "bulan"},
+                "proyek": {"pakai": n_pj, "batas": CK_TIM_PROYEK[jn], "per": "total"}}
+    kode = None
+    if t["peran"] == "pemilik" or k["ceo"]:
+        x = sql(c, "SELECT kode FROM cakra_tim_kode WHERE tim=? ORDER BY dibuat DESC LIMIT 1", (t["id"],)).fetchone()
+        kode = x[0] if x else None
+    return dict(t, anggota=anggota, maks=CK_TIM_MAKS, patungan=patungan, kode=kode,
+                link=f"{SITE_URL}/cakra#gabung={kode}" if kode else None, wa=_ck_tim_wa(k, "startup"))
+
+
+@app.route("/api/cakra/tim")
+def api_cakra_tim():
+    k = _ck_tim_wajib()
+    with db() as c:
+        t = ck_tim(k["kunci"])
+        daftar = sql(c, "SELECT id, nama_startup, status, dibuat, diputus FROM cakra_select_daftar WHERE kunci=? ORDER BY id DESC LIMIT 1", (k["kunci"],)).fetchone()
+        terisi = _ck_select_terisi(c)
+        out = {"tim": _ck_tim_detail(c, t, k) if t else None, "harga": CK_TIM_HARGA, "kuota": CK_TIM_KUOTA, "fitur": CK_TIM_FITUR, "kanvas": CK_TIM_KANVAS,
+               "proyek": CK_TIM_PROYEK, "maks": CK_TIM_MAKS, "select_bulan": CK_SELECT_BULAN,
+               "select": {"slot": ck_select_slot(), "terisi": terisi, "buka": terisi < ck_select_slot()},
+               "daftar_saya": {"id": daftar[0], "nama": daftar[1], "status": daftar[2], "dibuat": daftar[3], "diputus": daftar[4]} if daftar else None,
+               "wa_startup": None if k["ceo"] else _ck_tim_wa(k, "startup"), "publik": ck_startup_publik()}
+    return jsonify(out)
+
+
+@app.route("/api/cakra/tim/kode", methods=["POST"])
+def api_cakra_tim_kode():
+    k = _ck_tim_wajib()
+    t = ck_tim(k["kunci"])
+    if not t or t["peran"] != "pemilik":
+        return jsonify({"error": "Hanya pemilik tim yang bisa membuat kode undangan"}), 403
+    kode = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")[:8].upper()
+    with db() as c:
+        sql(c, "DELETE FROM cakra_tim_kode WHERE tim=?", (t["id"],))
+        sql(c, "INSERT INTO cakra_tim_kode (kode,tim,dibuat) VALUES (?,?,?)", (kode, t["id"], _now()))
+    return jsonify({"kode": kode, "link": f"{SITE_URL}/cakra#gabung={kode}"})
+
+
+@app.route("/api/cakra/tim/gabung", methods=["POST"])
+def api_cakra_tim_gabung():
+    k = _ck_konteks()
+    if not k:
+        return jsonify({"error": "Masuk dulu untuk bergabung ke tim", "masuk": False}), 401
+    if k["ceo"]:
+        return jsonify({"error": "Akun CEO tidak perlu bergabung ke tim"}), 400
+    _ck_tim_tabel()
+    kode = re.sub(r"[^A-Za-z0-9]", "", str((request.get_json(silent=True) or {}).get("kode") or "")).upper()[:12]
+    with db() as c:
+        x = sql(c, "SELECT tim FROM cakra_tim_kode WHERE kode=?", (kode,)).fetchone()
+        if not x:
+            return jsonify({"error": "Kode undangan tidak dikenal atau sudah diganti pemilik tim"}), 404
+        if sql(c, "SELECT 1 FROM cakra_tim_anggota WHERE kunci=?", (k["kunci"],)).fetchone():
+            return jsonify({"error": "Akunmu sudah ada di sebuah tim. Keluar dulu dari tim lama."}), 400
+        tim = sql(c, f"SELECT {_CK_TIM_KOLOM} FROM cakra_tim t WHERE t.id=?", (x[0],)).fetchone()
+        if not tim:
+            return jsonify({"error": "Tim tidak ditemukan"}), 404
+        if int(sql(c, "SELECT COUNT(*) FROM cakra_tim_anggota WHERE tim=?", (x[0],)).fetchone()[0]) >= CK_TIM_MAKS:
+            return jsonify({"error": f"Tim ini sudah penuh ({CK_TIM_MAKS} orang)"}), 400
+        sql(c, "INSERT INTO cakra_tim_anggota (kunci,tim,peran,bergabung) VALUES (?,?,?,?)", (k["kunci"], x[0], "anggota", _now()))
+    if has_request_context():
+        g._ck_tim = {}
+        g._ck_paket = {}
+    return jsonify({"ok": True, "tim": tim[1]})
+
+
+@app.route("/api/cakra/tim/keluar", methods=["POST"])
+def api_cakra_tim_keluar():
+    k = _ck_tim_wajib()
+    t = ck_tim(k["kunci"])
+    if not t:
+        return jsonify({"error": "Kamu tidak ada di tim mana pun"}), 400
+    if t["peran"] == "pemilik":
+        return jsonify({"error": "Pemilik tim tidak bisa keluar. Hubungi MCI lewat WhatsApp untuk memindahkan atau menutup tim."}), 400
+    with db() as c:
+        sql(c, "DELETE FROM cakra_tim_anggota WHERE kunci=?", (k["kunci"],))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/cakra/tim/anggota", methods=["POST"])
+def api_cakra_tim_anggota():
+    """Pemilik: keluarkan anggota ({keluarkan: kunci}) atau ganti nama tim ({nama})."""
+    k = _ck_tim_wajib()
+    t = ck_tim(k["kunci"])
+    if not t or t["peran"] != "pemilik":
+        return jsonify({"error": "Hanya pemilik tim yang bisa mengatur anggota"}), 403
+    d = request.get_json(silent=True) or {}
+    with db() as c:
+        if d.get("keluarkan"):
+            kk = str(d["keluarkan"])[:40]
+            if kk == k["kunci"]:
+                return jsonify({"error": "Pemilik tidak bisa mengeluarkan dirinya sendiri"}), 400
+            sql(c, "DELETE FROM cakra_tim_anggota WHERE tim=? AND kunci=? AND peran<>'pemilik'", (t["id"], kk))
+        if d.get("nama"):
+            sql(c, "UPDATE cakra_tim SET nama=? WHERE id=?", (re.sub(r"\s+", " ", str(d["nama"])).strip()[:60], t["id"]))
+    g._ck_tim = {}
+    with db() as c:
+        return jsonify({"tim": _ck_tim_detail(c, ck_tim(k["kunci"]), k)})
+
+
+@app.route("/api/cakra/select/daftar", methods=["POST"])
+def api_cakra_select_daftar():
+    k = _ck_tim_wajib()
+    if k["ceo"]:
+        return jsonify({"error": "Akun CEO tidak perlu mendaftar"}), 400
+    d = request.get_json(silent=True) or {}
+    f = {n: re.sub(r"[ \t]+", " ", str(d.get(n) or "")).strip() for n in ("nama_startup", "bidang", "deskripsi", "pengembangan", "wa", "alasan")}
+    try:
+        jumlah = int(d.get("jumlah") or 0)
+    except (TypeError, ValueError):
+        jumlah = 0
+    wa = re.sub(r"[^\d+]", "", f["wa"])
+    if len(f["nama_startup"]) < 2 or len(f["bidang"]) < 2 or len(f["deskripsi"]) < 20 or len(f["pengembangan"]) < 10 or len(f["alasan"]) < 20:
+        return jsonify({"error": "Lengkapi semua isian (deskripsi dan alasan minimal 20 huruf, pengembangan minimal 10 huruf)"}), 400
+    if not (1 <= jumlah <= CK_TIM_MAKS):
+        return jsonify({"error": f"Jumlah anggota tim 1 sampai {CK_TIM_MAKS} orang"}), 400
+    if not re.fullmatch(r"\+?\d{9,15}", wa):
+        return jsonify({"error": "Nomor WhatsApp tidak valid"}), 400
+    with db() as c:
+        if ck_tim(k["kunci"]):
+            return jsonify({"error": "Akunmu sudah ada di sebuah tim"}), 400
+        if sql(c, "SELECT 1 FROM cakra_select_daftar WHERE kunci=? AND status='menunggu'", (k["kunci"],)).fetchone():
+            return jsonify({"error": "Pendaftaranmu masih menunggu keputusan"}), 400
+        if _ck_select_terisi(c) >= ck_select_slot():
+            return jsonify({"error": "Slot Startup Select sedang penuh. Kamu tetap bisa memakai paket Startup biasa."}), 400
+        sql(c, "INSERT INTO cakra_select_daftar (kunci,nama_startup,bidang,deskripsi,pengembangan,jumlah,wa,alasan,status,dibuat) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (k["kunci"], f["nama_startup"][:80], f["bidang"][:80], f["deskripsi"][:1500], f["pengembangan"][:1000], jumlah, wa[:16], f["alasan"][:1500], "menunggu", _now()))
+    try:
+        panel_catat(f"Pendaftaran Startup Select baru: {f['nama_startup'][:60]} ({k['nama'] or k['kunci']})")
+    except Exception:
+        pass
+    return jsonify({"ok": True})
+
+
+def _ck_tim_buat(c, nama, jenis, pemilik, hari, select=False):
+    now = datetime.now(WIB)
+    sa = (now + timedelta(days=30 * CK_SELECT_BULAN)).isoformat(timespec="seconds") if select else None
+    sql(c, "INSERT INTO cakra_tim (nama,jenis,pemilik,sampai,select_mulai,select_akhir,dibuat) VALUES (?,?,?,?,?,?,?)",
+        (nama[:60], jenis, pemilik, (now + timedelta(days=hari)).isoformat(timespec="seconds"), now.isoformat(timespec="seconds") if select else None, sa, _now()))
+    tid = sql(c, "SELECT id FROM cakra_tim WHERE pemilik=? ORDER BY id DESC LIMIT 1", (pemilik,)).fetchone()[0]
+    sql(c, "INSERT INTO cakra_tim_anggota (kunci,tim,peran,bergabung) VALUES (?,?,?,?)", (pemilik, tid, "pemilik", _now()))
+    kode = secrets.token_urlsafe(6).replace("-", "x").replace("_", "y")[:8].upper()
+    sql(c, "INSERT INTO cakra_tim_kode (kode,tim,dibuat) VALUES (?,?,?)", (kode, tid, _now()))
+    return tid
+
+
+@app.route("/api/cakra/admin/tim", methods=["GET", "POST"])
+def api_cakra_admin_tim():
+    k = _ck_konteks()
+    if not (k and k["ceo"]):
+        abort(403)
+    _ck_tim_tabel()
+    d = request.get_json(silent=True) or {} if request.method == "POST" else {}
+    pesan = ""
+    with db() as c:
+        if request.method == "POST":
+            aksi = d.get("aksi")
+            if aksi == "buat":   # aktifkan paket Startup untuk tim baru setelah pembayaran
+                pemilik = _ck_akun_cari(d.get("pemilik"))
+                if not pemilik:
+                    return jsonify({"error": "Akun pemilik tidak ditemukan. Tulis nama pengguna Cakra-nya persis."}), 400
+                if sql(c, "SELECT 1 FROM cakra_tim_anggota WHERE kunci=?", (pemilik,)).fetchone():
+                    return jsonify({"error": "Akun itu sudah ada di sebuah tim"}), 400
+                bulan = max(1, min(12, int(d.get("bulan") or 1)))
+                nama = re.sub(r"\s+", " ", str(d.get("nama") or "")).strip() or "Tim Startup"
+                _ck_tim_buat(c, nama, "startup", pemilik, 30 * bulan)
+                pesan = f"Tim {nama} (Startup) aktif {bulan} bulan"
+            elif aksi == "perpanjang":
+                x = sql(c, f"SELECT {_CK_TIM_KOLOM} FROM cakra_tim t WHERE t.id=?", (int(d.get("id") or 0),)).fetchone()
+                if not x:
+                    return jsonify({"error": "Tim tidak ditemukan"}), 404
+                x = _ck_tim_turun(c, x)
+                bulan = max(1, min(12, int(d.get("bulan") or 1)))
+                now = datetime.now(WIB)
+                dasar = max(_ck_waktu(x[4]) or now, now)
+                baru = dasar + timedelta(days=30 * bulan)
+                sa = _ck_waktu(x[6])
+                if x[2] == "select" and sa and baru > sa:
+                    baru = max(sa, dasar)   # bulan 2-3 Select tidak melewati akhir program; sesudahnya Startup biasa
+                    if baru <= dasar:
+                        return jsonify({"error": "Masa Startup Select sudah penuh 3 bulan. Setelah berakhir, tim otomatis menjadi Startup biasa (Rp110.000)."}), 400
+                sql(c, "UPDATE cakra_tim SET sampai=? WHERE id=?", (baru.isoformat(timespec="seconds"), x[0]))
+                pesan = f"Tim {x[1]} diperpanjang sampai {baru.strftime('%d-%m-%Y')}"
+            elif aksi == "hapus":
+                tid = int(d.get("id") or 0)
+                sql(c, "DELETE FROM cakra_tim_anggota WHERE tim=?", (tid,))
+                sql(c, "DELETE FROM cakra_tim_kode WHERE tim=?", (tid,))
+                sql(c, "DELETE FROM cakra_tim WHERE id=?", (tid,))
+                pesan = "Tim dihapus (proyek tim tetap tersimpan)"
+            elif aksi in ("terima", "tolak"):
+                x = sql(c, "SELECT id, kunci, nama_startup, status FROM cakra_select_daftar WHERE id=?", (int(d.get("id") or 0),)).fetchone()
+                if not x or x[3] != "menunggu":
+                    return jsonify({"error": "Pendaftaran tidak ditemukan atau sudah diputuskan"}), 400
+                if aksi == "terima":
+                    if _ck_select_terisi(c) >= ck_select_slot():
+                        return jsonify({"error": f"Slot Startup Select penuh ({ck_select_slot()} tim)"}), 400
+                    if sql(c, "SELECT 1 FROM cakra_tim_anggota WHERE kunci=?", (x[1],)).fetchone():
+                        return jsonify({"error": "Pendaftar sudah ada di tim lain"}), 400
+                    tid = _ck_tim_buat(c, x[2], "select", x[1], 30, select=True)   # bulan pertama gratis
+                    sql(c, "UPDATE cakra_select_daftar SET status='diterima', diputus=?, tim=? WHERE id=?", (_now(), tid, x[0]))
+                    pesan = f"{x[2]} diterima di Startup Select (bulan pertama gratis)"
+                else:
+                    sql(c, "UPDATE cakra_select_daftar SET status='ditolak', diputus=? WHERE id=?", (_now(), x[0]))
+                    pesan = f"Pendaftaran {x[2]} ditolak"
+            elif aksi == "publik":
+                SET["cakra_startup_publik"] = bool(d.get("aktif"))
+                set_save()
+                pesan = "Paket Startup " + ("DIBUKA untuk semua akun" if SET["cakra_startup_publik"] else "ditutup lagi (khusus CEO)")
+            else:
+                return jsonify({"error": "Aksi tidak dikenal"}), 400
+            panel_catat("Cakra Startup: " + pesan)
+        tims = []
+        for x in sql(c, f"SELECT {_CK_TIM_KOLOM} FROM cakra_tim t ORDER BY t.id DESC").fetchall():
+            x = _ck_tim_turun(c, x)
+            t = _ck_tim_baris(x)
+            t["pemilik_nama"] = _ck_nama_kunci(c, x[3])
+            t["n_anggota"] = int(sql(c, "SELECT COUNT(*) FROM cakra_tim_anggota WHERE tim=?", (x[0],)).fetchone()[0])
+            tims.append(t)
+        daftar = [{"id": r[0], "akun": _ck_nama_kunci(c, r[1]), "nama_startup": r[2], "bidang": r[3], "deskripsi": r[4], "pengembangan": r[5], "jumlah": r[6],
+                   "wa": r[7], "alasan": r[8], "status": r[9], "dibuat": r[10]}
+                  for r in sql(c, "SELECT id,kunci,nama_startup,bidang,deskripsi,pengembangan,jumlah,wa,alasan,status,dibuat FROM cakra_select_daftar "
+                                  "ORDER BY CASE WHEN status='menunggu' THEN 0 ELSE 1 END, id DESC LIMIT 50").fetchall()]
+        terisi = _ck_select_terisi(c)
+    return jsonify({"ok": True, "pesan": pesan, "tim": tims, "daftar": daftar, "select": {"slot": ck_select_slot(), "terisi": terisi},
+                    "publik": ck_startup_publik()})
 
 
 @app.route("/api/cakra/paket")
@@ -20008,7 +20414,14 @@ def _ck_proyek_id_sah(c, kunci, pid):
         pid = int(pid)
     except (TypeError, ValueError):
         return None
-    return pid if sql(c, "SELECT 1 FROM cakra_proyek WHERE kunci=? AND id=?", (kunci, pid)).fetchone() else None
+    kuncis = [kunci]
+    try:
+        t = ck_tim(kunci)
+        if t and t["aktif"]:
+            kuncis.append(f"tim:{t['id']}")
+    except Exception:
+        pass
+    return pid if _ck_proyek_ambil(c, kuncis, pid) else None
 
 
 @app.route("/api/cakra/obrolan")
@@ -20169,7 +20582,7 @@ def api_cakra_apikey_daftar(pemilik):
     with db() as c:
         rows = sql(c, "SELECT id,nama,awalan,dibuat,terakhir,dipakai FROM cakra_api_kunci WHERE pemilik=? ORDER BY id", (pemilik,)).fetchall()
     return {"kunci": [{"id": int(r[0]), "nama": r[1], "awalan": r[2] + "…", "dibuat": r[3], "terakhir": r[4], "dipakai": int(r[5] or 0)} for r in rows],
-            "batas_harian": _ck_batas(_ck_k_dari_kunci(pemilik), "api"), "pakai_hari_ini": _ck_pakai(pemilik, "api"), "model": list(CK_API_MODEL)}
+            "batas_harian": _ck_batas(_ck_k_dari_kunci(pemilik), "api"), "pakai_hari_ini": _ck_pakai(ck_kunci_kuota(_ck_k_dari_kunci(pemilik), "api"), "api"), "model": list(CK_API_MODEL)}
 
 
 @app.route("/api/cakra/apikey/<int:kid>", methods=["DELETE"])
@@ -20233,14 +20646,15 @@ def v1_chat():
         return _v1_galat("Model sedang tidak tersedia", 503, "server_error")
     if pemilik != "ceo":
         with db() as c:
-            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (pemilik, today(), "api"))
-            ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (pemilik, today(), "api", _ck_batas(_ck_k_dari_kunci(pemilik), "api"))).rowcount
+            kk_api = ck_kunci_kuota(_ck_k_dari_kunci(pemilik), "api")   # anggota tim Startup: kolam API patungan
+            sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (kk_api, today(), "api"))
+            ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (kk_api, today(), "api", _ck_batas(_ck_k_dari_kunci(pemilik), "api"))).rowcount
         if not ok:
             return _v1_galat(f"Kuota API harian habis ({_ck_batas(_ck_k_dari_kunci(pemilik), 'api')} permintaan/hari)", 429, "rate_limit_error")
     r = adu_satu(_CAKRA_ASLI[alias], percakapan + ("\n\nAsisten:" if len(msgs) > 1 else ""), sistem)
     if not r["ok"]:
         if pemilik != "ceo":
-            _ck_tambah(pemilik, "api", -1)
+            _ck_tambah(ck_kunci_kuota(_ck_k_dari_kunci(pemilik), "api"), "api", -1)
         return _v1_galat("Model gagal menjawab: " + _cakra_galat(r["teks"]), 502, "server_error")
     jawab = r["teks"]
     rid, dibuat = "chatcmpl-mci" + secrets.token_hex(8), int(time.time())
@@ -20267,7 +20681,8 @@ def api_cakra_saya():
                     "buka": cakra_terbuka(), "pemeliharaan": cakra_pemeliharaan(), "anggota": bool(k and str(k["kunci"]).startswith("m:")),
                     "beta": beta, "paket": _ck_paket(k) if beta else None, "personal": ck_personal_ringkas(k["kunci"]) if beta else None,
                     "kanvas": kv_status(k), "pro_tampil": bool(kanvas_publik() or (k and k["ceo"])), "pro_tersedia": ck_pro_tersedia(),
-                    "fitur": (_ck_f8_siap() or ck_fitur(k)) if k else {}, "fitur8_publik": ck_f8_publik() if (k and k["ceo"]) else None})
+                    "fitur": (_ck_f8_siap() or ck_fitur(k)) if k else {}, "fitur8_publik": ck_f8_publik() if (k and k["ceo"]) else None,
+                    "startup_publik": ck_startup_publik()})
 
 
 @app.route("/api/cakra/daftar", methods=["POST"])
@@ -20867,6 +21282,9 @@ def _ck_f_tingkat(k):
 
 
 def _ck_f_batas(k, nama):
+    t = _ck_paket(k).get("tingkat") if ck_beta(k) else None
+    if t in ("startup", "select"):
+        return CK_TIM_FITUR[t][nama]
     return CK_F_KUOTA[nama][_ck_f_tingkat(k)]
 
 
@@ -21723,21 +22141,40 @@ def _ck_proyek_batas(k):
     return CK_PROYEK_BATAS["pro" if p.get("tingkat") == "pro" else "plus"]
 
 
+def _ck_proyek_tim(k):
+    """(kunci proyek tim, batas jumlah proyek tim) untuk anggota tim Startup yang aktif, atau (None, 0)."""
+    t = _ck_tim_aktif(k)
+    if t and _ck_paket(k).get("tingkat") in ("startup", "select"):
+        return f"tim:{t['id']}", CK_TIM_PROYEK[t["jenis"]] if t["jenis"] in CK_TIM_PROYEK else 0
+    return None, 0
+
+
+def _ck_proyek_kunci(k):
+    """Kunci pemilik proyek yang boleh dibuka akun ini: proyek pribadi + proyek tim."""
+    tk, _ = _ck_proyek_tim(k)
+    return [k["kunci"]] + ([tk] if tk else [])
+
+
 def _ck_proyek_wajib():
     k = _ck_f_wajib("proyek")
     if not _ck_proyek_batas(k):
-        abort(make_response(jsonify({"error": "Proyek khusus Cakra Plus dan Professional. Buka Pengaturan → Paket untuk mencoba atau berlangganan.", "terkunci": True}), 403))
+        abort(make_response(jsonify({"error": "Proyek khusus Cakra Plus, Professional, dan Startup. Buka Pengaturan → Paket untuk mencoba atau berlangganan.", "terkunci": True}), 403))
     return k
 
 
-def _ck_proyek_ambil(c, kunci, pid):
-    return sql(c, "SELECT id,nama,instruksi,dibuat,ubah FROM cakra_proyek WHERE kunci=? AND id=?", (kunci, int(pid))).fetchone()
+def _ck_proyek_ambil(c, kuncis, pid):
+    """Baris proyek (id, nama, instruksi, dibuat, ubah, kunci) bila pid milik salah satu kunci."""
+    if isinstance(kuncis, str):
+        kuncis = [kuncis]
+    tanda = ",".join("?" for _ in kuncis)
+    return sql(c, f"SELECT id,nama,instruksi,dibuat,ubah,kunci FROM cakra_proyek WHERE id=? AND kunci IN ({tanda})", (int(pid),) + tuple(kuncis)).fetchone()
 
 
-def _ck_proyek_out(c, x, kunci):
-    files = sql(c, "SELECT id,nama,tipe,ukuran,dibuat FROM cakra_proyek_file WHERE kunci=? AND proyek=? ORDER BY id", (kunci, x[0])).fetchall()
-    ob = sql(c, "SELECT id,judul,ubah FROM cakra_obrolan WHERE kunci=? AND proyek=? ORDER BY ubah DESC LIMIT 50", (kunci, x[0])).fetchall()
-    return {"id": x[0], "nama": x[1], "instruksi": x[2] or "", "dibuat": x[3], "ubah": x[4],
+def _ck_proyek_out(c, x, kunci_saya):
+    pk = x[5]
+    files = sql(c, "SELECT id,nama,tipe,ukuran,dibuat FROM cakra_proyek_file WHERE kunci=? AND proyek=? ORDER BY id", (pk, x[0])).fetchall()
+    ob = sql(c, "SELECT id,judul,ubah FROM cakra_obrolan WHERE kunci=? AND proyek=? ORDER BY ubah DESC LIMIT 50", (kunci_saya, x[0])).fetchall()
+    return {"id": x[0], "nama": x[1], "instruksi": x[2] or "", "dibuat": x[3], "ubah": x[4], "tim": pk.startswith("tim:"),
             "file": [{"id": f[0], "nama": f[1], "tipe": f[2], "ukuran": int(f[3] or 0), "dibuat": f[4]} for f in files],
             "obrolan": [{"id": o[0], "judul": o[1], "waktu": o[2]} for o in ob]}
 
@@ -21747,23 +22184,29 @@ def api_cakra_proyek():
     _ck_f8_siap()
     k = _ck_f_wajib("proyek")
     batas = _ck_proyek_batas(k)
+    tk, tbatas = _ck_proyek_tim(k)
     with db() as c:
         if request.method == "GET":
+            kuncis = _ck_proyek_kunci(k)
+            tanda = ",".join("?" for _ in kuncis)
             rows = sql(c, "SELECT p.id,p.nama,p.ubah,(SELECT COUNT(*) FROM cakra_proyek_file f WHERE f.proyek=p.id AND f.kunci=p.kunci),"
-                          "(SELECT COUNT(*) FROM cakra_obrolan o WHERE o.proyek=p.id AND o.kunci=p.kunci) FROM cakra_proyek p WHERE p.kunci=? ORDER BY p.ubah DESC", (k["kunci"],)).fetchall()
-            return jsonify({"proyek": [{"id": r[0], "nama": r[1], "ubah": r[2], "n_file": int(r[3] or 0), "n_obrolan": int(r[4] or 0)} for r in rows],
-                            "terkunci": not batas, "batas": {"proyek": batas[0], "file": batas[1]} if batas else None})
+                          f"(SELECT COUNT(*) FROM cakra_obrolan o WHERE o.proyek=p.id AND o.kunci=?),p.kunci FROM cakra_proyek p WHERE p.kunci IN ({tanda}) ORDER BY p.ubah DESC",
+                       (k["kunci"],) + tuple(kuncis)).fetchall()
+            return jsonify({"proyek": [{"id": r[0], "nama": r[1], "ubah": r[2], "n_file": int(r[3] or 0), "n_obrolan": int(r[4] or 0), "tim": str(r[5]).startswith("tim:")} for r in rows],
+                            "terkunci": not batas, "batas": {"proyek": batas[0], "file": batas[1]} if batas else None,
+                            "tim": {"batas": tbatas, "file": CK_TIM_PROYEK_FILE} if tk else None})
         if not batas:
-            return jsonify({"error": "Proyek khusus Cakra Plus dan Professional. Buka Pengaturan → Paket untuk mencoba atau berlangganan.", "terkunci": True}), 403
+            return jsonify({"error": "Proyek khusus Cakra Plus, Professional, dan Startup. Buka Pengaturan → Paket untuk mencoba atau berlangganan.", "terkunci": True}), 403
         d = request.get_json(silent=True) or {}
         nama = re.sub(r"\s+", " ", str(d.get("nama") or "")).strip()[:60]
         if len(nama) < 2:
             return jsonify({"error": "Beri nama proyeknya"}), 400
-        if int(sql(c, "SELECT COUNT(*) FROM cakra_proyek WHERE kunci=?", (k["kunci"],)).fetchone()[0]) >= batas[0]:
-            return jsonify({"error": f"Maksimal {batas[0]} proyek di paketmu. Hapus proyek lama dulu."}), 400
-        sql(c, "INSERT INTO cakra_proyek (kunci,nama,instruksi,dibuat,ubah) VALUES (?,?,?,?,?)", (k["kunci"], nama, str(d.get("instruksi") or "")[:4000], _now(), _now()))
-        x = sql(c, "SELECT id,nama,instruksi,dibuat,ubah FROM cakra_proyek WHERE kunci=? ORDER BY id DESC LIMIT 1", (k["kunci"],)).fetchone()
-        return jsonify(_ck_proyek_out(c, x, k["kunci"]))
+        pemilik, maks = (tk, tbatas) if (d.get("tim") and tk) else (k["kunci"], batas[0])
+        if int(sql(c, "SELECT COUNT(*) FROM cakra_proyek WHERE kunci=?", (pemilik,)).fetchone()[0]) >= maks:
+            return jsonify({"error": f"Maksimal {maks} {'proyek tim' if pemilik == tk else 'proyek'} di paketmu. Hapus proyek lama dulu."}), 400
+        sql(c, "INSERT INTO cakra_proyek (kunci,nama,instruksi,dibuat,ubah) VALUES (?,?,?,?,?)", (pemilik, nama, str(d.get("instruksi") or "")[:4000], _now(), _now()))
+        pid = sql(c, "SELECT id FROM cakra_proyek WHERE kunci=? ORDER BY id DESC LIMIT 1", (pemilik,)).fetchone()[0]
+        return jsonify(_ck_proyek_out(c, _ck_proyek_ambil(c, pemilik, pid), k["kunci"]))
 
 
 @app.route("/api/cakra/proyek/<int:pid>", methods=["GET", "POST", "DELETE"])
@@ -21771,20 +22214,23 @@ def api_cakra_proyek_satu(pid):
     _ck_f8_siap()
     k = _ck_proyek_wajib() if request.method != "GET" else _ck_f_wajib("proyek")
     with db() as c:
-        x = _ck_proyek_ambil(c, k["kunci"], pid)
+        x = _ck_proyek_ambil(c, _ck_proyek_kunci(k), pid)
         if not x:
             return jsonify({"error": "Proyek tidak ditemukan"}), 404
+        pk = x[5]
         if request.method == "DELETE":
-            sql(c, "DELETE FROM cakra_proyek_file WHERE kunci=? AND proyek=?", (k["kunci"], pid))
-            sql(c, "UPDATE cakra_obrolan SET proyek=NULL WHERE kunci=? AND proyek=?", (k["kunci"], pid))
-            sql(c, "DELETE FROM cakra_proyek WHERE kunci=? AND id=?", (k["kunci"], pid))
+            if pk.startswith("tim:") and not k["ceo"] and (ck_tim(k["kunci"]) or {}).get("peran") != "pemilik":
+                return jsonify({"error": "Proyek tim hanya bisa dihapus oleh pemilik tim"}), 403
+            sql(c, "DELETE FROM cakra_proyek_file WHERE kunci=? AND proyek=?", (pk, pid))
+            sql(c, "UPDATE cakra_obrolan SET proyek=NULL WHERE proyek=?" + ("" if pk.startswith("tim:") else " AND kunci=?"), (pid,) if pk.startswith("tim:") else (pid, pk))
+            sql(c, "DELETE FROM cakra_proyek WHERE kunci=? AND id=?", (pk, pid))
             return jsonify({"ok": True})
         if request.method == "POST":
             d = request.get_json(silent=True) or {}
             nama = re.sub(r"\s+", " ", str(d.get("nama") if "nama" in d else x[1])).strip()[:60] or x[1]
             ins = str(d.get("instruksi") if "instruksi" in d else (x[2] or ""))[:4000]
-            sql(c, "UPDATE cakra_proyek SET nama=?, instruksi=?, ubah=? WHERE kunci=? AND id=?", (nama, ins, _now(), k["kunci"], pid))
-            x = _ck_proyek_ambil(c, k["kunci"], pid)
+            sql(c, "UPDATE cakra_proyek SET nama=?, instruksi=?, ubah=? WHERE kunci=? AND id=?", (nama, ins, _now(), pk, pid))
+            x = _ck_proyek_ambil(c, pk, pid)
         return jsonify(_ck_proyek_out(c, x, k["kunci"]))
 
 
@@ -21817,15 +22263,18 @@ def api_cakra_proyek_file(pid):
     else:
         return jsonify({"error": "Berkas proyek harus PDF atau teks (txt, md, csv, json, atau kode)"}), 400
     with db() as c:
-        if not _ck_proyek_ambil(c, k["kunci"], pid):
+        x = _ck_proyek_ambil(c, _ck_proyek_kunci(k), pid)
+        if not x:
             return jsonify({"error": "Proyek tidak ditemukan"}), 404
-        if int(sql(c, "SELECT COUNT(*) FROM cakra_proyek_file WHERE kunci=? AND proyek=?", (k["kunci"], pid)).fetchone()[0]) >= batas[1]:
-            return jsonify({"error": f"Maksimal {batas[1]} berkas per proyek di paketmu"}), 400
-        if tipe == "pdf" and int(sql(c, "SELECT COUNT(*) FROM cakra_proyek_file WHERE kunci=? AND proyek=? AND tipe='pdf'", (k["kunci"], pid)).fetchone()[0]) >= 3:
+        pk = x[5]
+        maks_f = CK_TIM_PROYEK_FILE if pk.startswith("tim:") else batas[1]
+        if int(sql(c, "SELECT COUNT(*) FROM cakra_proyek_file WHERE kunci=? AND proyek=?", (pk, pid)).fetchone()[0]) >= maks_f:
+            return jsonify({"error": f"Maksimal {maks_f} berkas per proyek di paketmu"}), 400
+        if tipe == "pdf" and int(sql(c, "SELECT COUNT(*) FROM cakra_proyek_file WHERE kunci=? AND proyek=? AND tipe='pdf'", (pk, pid)).fetchone()[0]) >= 3:
             return jsonify({"error": "Maksimal 3 PDF per proyek"}), 400
-        sql(c, "INSERT INTO cakra_proyek_file (proyek,kunci,nama,tipe,isi,ukuran,dibuat) VALUES (?,?,?,?,?,?,?)", (pid, k["kunci"], nama, tipe, isi, len(data), _now()))
-        sql(c, "UPDATE cakra_proyek SET ubah=? WHERE kunci=? AND id=?", (_now(), k["kunci"], pid))
-        return jsonify(_ck_proyek_out(c, _ck_proyek_ambil(c, k["kunci"], pid), k["kunci"]))
+        sql(c, "INSERT INTO cakra_proyek_file (proyek,kunci,nama,tipe,isi,ukuran,dibuat) VALUES (?,?,?,?,?,?,?)", (pid, pk, nama, tipe, isi, len(data), _now()))
+        sql(c, "UPDATE cakra_proyek SET ubah=? WHERE kunci=? AND id=?", (_now(), pk, pid))
+        return jsonify(_ck_proyek_out(c, _ck_proyek_ambil(c, pk, pid), k["kunci"]))
 
 
 @app.route("/api/cakra/proyek/<int:pid>/file/<int:fid>", methods=["DELETE"])
@@ -21833,15 +22282,15 @@ def api_cakra_proyek_file_hapus(pid, fid):
     _ck_f8_siap()
     k = _ck_proyek_wajib()
     with db() as c:
-        sql(c, "DELETE FROM cakra_proyek_file WHERE kunci=? AND proyek=? AND id=?", (k["kunci"], pid, fid))
-        x = _ck_proyek_ambil(c, k["kunci"], pid)
+        x = _ck_proyek_ambil(c, _ck_proyek_kunci(k), pid)
         if not x:
             return jsonify({"error": "Proyek tidak ditemukan"}), 404
-        return jsonify(_ck_proyek_out(c, x, k["kunci"]))
+        sql(c, "DELETE FROM cakra_proyek_file WHERE kunci=? AND proyek=? AND id=?", (x[5], pid, fid))
+        return jsonify(_ck_proyek_out(c, _ck_proyek_ambil(c, x[5], pid), k["kunci"]))
 
 
 def ck_proyek_konteks(k, pid):
-    """(teks sistem tambahan, part PDF, nama proyek) untuk pertanyaan di dalam proyek. None kalau bukan milik akun."""
+    """(teks sistem tambahan, part PDF, nama proyek) untuk pertanyaan di dalam proyek. None kalau bukan milik akun / timnya."""
     try:
         pid = int(pid)
     except (TypeError, ValueError):
@@ -21849,11 +22298,11 @@ def ck_proyek_konteks(k, pid):
     if not _ck_proyek_batas(k):
         return None
     with db() as c:
-        x = _ck_proyek_ambil(c, k["kunci"], pid)
+        x = _ck_proyek_ambil(c, _ck_proyek_kunci(k), pid)
         if not x:
             return None
-        files = sql(c, "SELECT nama,tipe,isi FROM cakra_proyek_file WHERE kunci=? AND proyek=? ORDER BY id", (k["kunci"], pid)).fetchall()
-    teks = [f"\nKamu sedang bekerja di PROYEK pengguna bernama \"{x[1]}\"."]
+        files = sql(c, "SELECT nama,tipe,isi FROM cakra_proyek_file WHERE kunci=? AND proyek=? ORDER BY id", (x[5], pid)).fetchall()
+    teks = [f"\nKamu sedang bekerja di PROYEK {'TIM ' if x[5].startswith('tim:') else ''}pengguna bernama \"{x[1]}\"."]
     if (x[2] or "").strip():
         teks.append("Instruksi proyek dari pengguna (ikuti selama tidak bertentangan dengan aturan di atas):\n" + x[2][:4000])
     sisa, pdf = CK_PROYEK_KONTEKS, []
@@ -21973,11 +22422,12 @@ def _kv_pakai(kunci, jenis):
 def _kv_kuota(k):
     if not k or k["ceo"]:
         return None
-    return {j: {"pakai": _kv_pakai(k["kunci"], j), "batas": b} for j, b in _kv_batas(k).items()}
+    return {j: {"pakai": _kv_pakai(_kv_kunci(k), j), "batas": b, "patungan": _kv_kunci(k) != k["kunci"]} for j, b in _kv_batas(k).items()}
 
 
 def _kv_batas(k):
-    return CK_KANVAS_PRO if _ck_pro(k) else CK_KANVAS_PLUS
+    t = _ck_paket(k).get("tingkat") if k else None
+    return CK_TIM_KANVAS[t] if t in ("startup", "select") else CK_KANVAS_PRO if _ck_pro(k) else CK_KANVAS_PLUS
 
 
 def kv_status(k):
@@ -22013,12 +22463,14 @@ def _kv_potong(k, jenis):
         return
     nm, bln = "kv_" + jenis, _kv_bulan()
     with db() as c:
-        sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (k["kunci"], bln, nm))
-        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], bln, nm, _kv_batas(k)[jenis])).rowcount
+        kk = _kv_kunci(k)   # anggota tim Startup: jatah Kanvas patungan tim
+        sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (kk, bln, nm))
+        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (kk, bln, nm, _kv_batas(k)[jenis])).rowcount
     if not ok:
         apa = "kanvas baru" if jenis == "baru" else "revisi"
         harga = f"{CK_PRO_HARGA:,}".replace(",", ".")
-        nama_pk = "Cakra Professional" if _ck_pro(k) else "Cakra Plus"
+        tk_ = _ck_paket(k).get("tingkat")
+        nama_pk = CK_TIM_NAMA[tk_] + " (patungan tim)" if tk_ in ("startup", "select") else "Cakra Professional" if _ck_pro(k) else "Cakra Plus"
         saran = ("" if _ck_pro(k) else f"Cakra Professional (Rp{harga} per bulan) memberi {CK_KANVAS_PRO['baru']} kanvas baru dan {CK_KANVAS_PRO['revisi']} revisi per bulan: Pengaturan → Paket."
                  if ck_pro_tersedia() else f"Paket Cakra Professional (Rp{harga} per bulan) dengan jatah jauh lebih banyak segera hadir.")
         abort(make_response(jsonify({"error": f"Jatah {apa} bulan ini sudah habis ({_kv_batas(k)[jenis]} per bulan di {nama_pk}) dan direset tiap awal bulan. " + saran,
@@ -22029,7 +22481,7 @@ def _kv_balik(k, jenis):
     if k and not k["ceo"]:
         try:
             with db() as c:
-                sql(c, "UPDATE cakra_kuota SET n = n - 1 WHERE kunci=? AND tgl=? AND jenis=? AND n > 0", (k["kunci"], _kv_bulan(), "kv_" + jenis))
+                sql(c, "UPDATE cakra_kuota SET n = n - 1 WHERE kunci=? AND tgl=? AND jenis=? AND n > 0", (_kv_kunci(k), _kv_bulan(), "kv_" + jenis))
         except Exception:
             pass
 

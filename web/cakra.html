@@ -363,6 +363,14 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .sw-aksi .btn:not(.utama-b){color:#F1E8D6;border-color:#4A5F86}.sw-ket{font-size:12.5px;color:#9AA6BA!important;margin:0}
 @media (prefers-reduced-motion:reduce){.sw-bola{animation:none!important}.kz-muka,.kz-blk{transition:none}}
 @media (max-width:460px){body.ada-suara .tulis #tqMic{display:none}}   /* HP sempit: dikte keyboard sudah ada, tombol mode suara yang ditampilkan */
+.tm-bar{display:flex;flex-direction:column;gap:4px}.tm-trek{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.tm-trek i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.tm-dua{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.tm-kartu{border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}.tm-kartu.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.tm-harga{font-size:24px;font-family:Georgia,serif}.tm-harga small{font-size:13px;font-family:inherit;font-weight:400;color:var(--mute)}
+.tm-l{margin:6px 0 0;padding-left:18px;font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+.tm-sel,.tm-undang,.tm-gabung{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:14px}
+.tm-form{display:flex;flex-direction:column;gap:10px}.tm-form label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
+.tm-form input,.tm-form textarea,.tm-form select,#tmKodeIn,#tmLink{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:400}
 </style>
 </head>
 <body>
@@ -1634,6 +1642,7 @@ function statusPaket(p) {
   if (p.jenis === "ceo") return "Akun CEO: semua fitur tanpa batas";
   if (p.jenis === "coba") return "Uji coba Cakra Plus sampai " + tglPanjang(p.sampai);
   if (p.jenis === "langganan") return (p.tingkat === "pro" ? "Cakra Professional" : "Cakra Plus") + " aktif sampai " + tglPanjang(p.sampai);
+  if (p.jenis === "tim" && p.tim) return (p.tingkat === "select" ? "Cakra Startup Select" : "Cakra Startup") + " (tim " + p.tim.nama + ") aktif sampai " + tglPanjang(p.sampai);
   return "Paket Gratis";
 }
 function umumRender() {
@@ -1664,7 +1673,7 @@ function paketRender() {
     p.plus && p.jenis === "langganan" ? "Perpanjang lewat WhatsApp sebelum masa aktif habis." + (pro && p.tingkat !== "pro" ? " Mau kuota dan Kanvas lebih banyak? Naik ke Professional lewat tombol di atas." : "") :
     `Plus Rp${rb(p.harga)}${pro ? ` dan Professional Rp${rb(p.harga_pro)}` : ""} per bulan, bayar lewat QRIS atau virtual account. Paket diaktifkan setelah pembayaran dikonfirmasi.` + (p.coba_habis ? " Uji coba gratismu sudah selesai." : "");
   const kp = p.kanvas_plus || { baru: 1, revisi: 1 }, kr = p.kanvas_pro || { baru: 10, revisi: 20 };
-  $("#pkPaket").innerHTML = `<div class="kotak" style="display:flex;flex-direction:column;gap:12px"><div class="baris"><b style="font-size:17px">${esc(statusPaket(p))}</b>${p.plus ? `<span class="lencana plus">${p.jenis === "ceo" ? "CEO" : p.tingkat === "pro" ? "Professional" : "Plus"}</span>` : ""}</div>
+  $("#pkPaket").innerHTML = `<div class="kotak" style="display:flex;flex-direction:column;gap:12px"><div class="baris"><b style="font-size:17px">${esc(statusPaket(p))}</b>${p.plus ? `<span class="lencana plus">${p.jenis === "ceo" ? "CEO" : p.tingkat === "pro" ? "Professional" : p.tingkat === "select" ? "Startup Select" : p.tingkat === "startup" ? "Startup" : "Plus"}</span>` : ""}</div>
     <div class="scroll" style="overflow-x:auto"><table class="banding"><thead><tr><th>Per hari</th><th>Gratis</th><th>Plus</th>${pro ? "<th>Professional</th>" : ""}</tr></thead><tbody>
     ${row("Pertanyaan riset", g.tanya, q.tanya, rb(r.tanya))}${row("Adu Model", g.adu, q.adu, rb(r.adu))}${row("Gambar dari teks", g.gambar, q.gambar, rb(r.gambar))}${row("Permintaan API", rb(g.api), rb(q.api), rb(r.api))}
     ${row("Kanvas per bulan", "—", `${kp.baru} baru + ${kp.revisi} revisi`, `${kr.baru} baru + ${kr.revisi} revisi`)}${row("Server MCP", "—", "Sampai " + (p.mcp_plus || 5), "Sampai " + (p.mcp_pro || 10))}</tbody></table></div>
@@ -1908,7 +1917,7 @@ function lapProgresHtml(m) {
 /* ----- 6. Proyek ----- */
 async function pjMuat() {
   if (!F("proyek")) { $("#pjIsi").innerHTML = `<p class="mute">Proyek belum tersedia untuk akunmu.</p>`; return; }
-  try { const d = await api("/api/cakra/proyek"); PJ.daftar = d.proyek; PJ.batas = d.batas; PJ.terkunci = d.terkunci; }
+  try { const d = await api("/api/cakra/proyek"); PJ.daftar = d.proyek; PJ.batas = d.batas; PJ.terkunci = d.terkunci; PJ.tim = d.tim; }
   catch (e) { $("#pjIsi").innerHTML = `<p class="galat">${esc(e.message)}</p>`; return; }
   if (PJ.d && PJ.d.id) return pjDetail(PJ.d.id);
   pjRenderDaftar();
@@ -1917,11 +1926,11 @@ function pjRenderDaftar() {
   PJ.d = null;
   $("#pjIsi").innerHTML = `<div><h1>Proyek</h1><p class="lead">Satu proyek adalah satu ruang kerja. Simpan instruksi dan berkas sekali, lalu semua obrolan di dalam proyek itu otomatis ingat konteksnya.</p></div>
     ${PJ.terkunci ? `<div class="kotak" style="padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start"><b>Proyek khusus Cakra Plus dan Professional</b><p class="mute" style="margin:0">Coba gratis Cakra Plus 3 hari atau berlangganan dari Pengaturan, tab Paket.</p><button type="button" class="btn utama-b" id="pjKePaket">Buka Paket</button></div>`
-      : `<form id="pjBaru" class="kotak" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap"><label class="sr" for="pjNama">Nama proyek baru</label><input id="pjNama" type="text" maxlength="60" required placeholder="Nama proyek baru, misalnya Radar Arduino" style="flex:1 1 220px"><button type="submit" class="btn utama-b">Buat proyek</button></form>`}
-    <div class="pj-grid">${PJ.daftar.length ? PJ.daftar.map(p => `<button type="button" class="pj-kartu" data-pj="${p.id}"><b>${esc(p.nama)}</b><small>${p.n_file} berkas · ${p.n_obrolan} obrolan · diubah ${tglPendek(p.ubah)}</small></button>`).join("") : `<p class="mute">Belum ada proyek.</p>`}</div>
+      : `<form id="pjBaru" class="kotak" style="padding:14px;display:flex;gap:10px;flex-wrap:wrap"><label class="sr" for="pjNama">Nama proyek baru</label><input id="pjNama" type="text" maxlength="60" required placeholder="Nama proyek baru, misalnya Radar Arduino" style="flex:1 1 220px">${PJ.tim ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px;flex-basis:100%"><input type="checkbox" id="pjTim"> Proyek tim (dipakai bersama semua anggota tim, maks ${PJ.tim.batas})</label>` : ""}<button type="submit" class="btn utama-b">Buat proyek</button></form>`}
+    <div class="pj-grid">${PJ.daftar.length ? PJ.daftar.map(p => `<button type="button" class="pj-kartu" data-pj="${p.id}"><b>${esc(p.nama)}${p.tim ? ' <span class="lencana" style="padding:1px 8px;font-size:11.5px">Tim</span>' : ""}</b><small>${p.n_file} berkas · ${p.n_obrolan} obrolan · diubah ${tglPendek(p.ubah)}</small></button>`).join("") : `<p class="mute">Belum ada proyek.</p>`}</div>
     ${PJ.batas ? `<p class="mute" style="font-size:13px;margin:0">Paketmu: maksimal ${PJ.batas.proyek} proyek dan ${PJ.batas.file} berkas per proyek.</p>` : ""}`;
   const kp = $("#pjKePaket"); if (kp) kp.onclick = () => aturBuka("paket");
-  const f = $("#pjBaru"); if (f) f.onsubmit = async e => { e.preventDefault(); try { PJ.d = await api("/api/cakra/proyek", { method: "POST", body: { nama: $("#pjNama").value } }); toast("Proyek dibuat"); pjRenderDetail(); pjMuatDaftarDiam(); } catch (er) { toast(er.message); } };
+  const f = $("#pjBaru"); if (f) f.onsubmit = async e => { e.preventDefault(); try { PJ.d = await api("/api/cakra/proyek", { method: "POST", body: { nama: $("#pjNama").value, tim: !!($("#pjTim") && $("#pjTim").checked) } }); toast("Proyek dibuat"); pjRenderDetail(); pjMuatDaftarDiam(); } catch (er) { toast(er.message); } };
   $$(".pj-kartu").forEach(b => b.onclick = () => pjDetail(+b.dataset.pj));
 }
 async function pjMuatDaftarDiam() { try { const d = await api("/api/cakra/proyek"); PJ.daftar = d.proyek; PJ.batas = d.batas; PJ.terkunci = d.terkunci; } catch (e) {} }
@@ -1929,7 +1938,7 @@ async function pjDetail(id) { try { PJ.d = await api("/api/cakra/proyek/" + id);
 function pjRenderDetail() {
   const p = PJ.d;
   $("#pjIsi").innerHTML = `<button type="button" class="link" id="pjKembali" style="align-self:flex-start;text-decoration:none">← Semua proyek</button>
-    <div class="baris" style="align-items:flex-end;flex-wrap:wrap;gap:12px"><div><p class="mute" style="margin:0;font-size:13.5px">Proyek</p><h1 style="margin:0">${esc(p.nama)}</h1></div><button type="button" class="btn utama-b" id="pjChat">Obrolan baru di proyek ini</button></div>
+    <div class="baris" style="align-items:flex-end;flex-wrap:wrap;gap:12px"><div><p class="mute" style="margin:0;font-size:13.5px">${p.tim ? "Proyek tim · instruksi dan berkas dipakai bersama" : "Proyek"}</p><h1 style="margin:0">${esc(p.nama)}</h1></div><button type="button" class="btn utama-b" id="pjChat">Obrolan baru di proyek ini</button></div>
     <div class="pj-dua"><div class="kotak" style="padding:16px;display:flex;flex-direction:column;gap:10px"><b>Instruksi proyek</b><p class="mute" style="margin:0;font-size:13.5px">Cakra mengikuti instruksi ini di setiap obrolan proyek. Contoh: "Aku pakai ESP32 DevKit V4. Jawab dengan kode Arduino lengkap dan tabel wiring."</p>
       <label class="sr" for="pjIns">Instruksi proyek</label><textarea id="pjIns" rows="6" maxlength="4000">${esc(p.instruksi)}</textarea>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn utama-b kecil" id="pjSimpan">Simpan instruksi</button><button type="button" class="btn kecil" id="pjGanti">Ganti nama</button><button type="button" class="btn kecil" id="pjHapus">Hapus proyek</button></div></div>
@@ -2045,6 +2054,98 @@ umumRender = function () {
       try { const d = await api("/api/cakra/admin/fitur8", { method: "POST", body: { aktif: mau } }); SAYA.fitur8_publik = d.aktif; toast(d.aktif ? "8 fitur baru dibuka untuk semua" : "8 fitur baru ditutup lagi"); umumRender(); } catch (e) { toast(e.message); } };
   }
 };
+
+/* ---------- PAKET STARTUP & STARTUP SELECT (12 Des 2026) ---------- */
+var TIM = { d: null, adm: null, kode: "" };
+const TIM_NAMA = { startup: "Cakra Startup", select: "Cakra Startup Select" };
+function timLihat() { return SAYA && (SAYA.ceo || SAYA.startup_publik || (SAYA.paket && SAYA.paket.tim)); }
+async function timMuat() {
+  const box = $("#timBox"); if (!box) return;
+  if (!timLihat()) { box.innerHTML = ""; return; }
+  try { TIM.d = await api("/api/cakra/tim"); } catch (e) { box.innerHTML = `<p class="galat">${esc(e.message)}</p>`; return; }
+  timRender();
+  if (SAYA.ceo) timAdmMuat();
+}
+function timBar(nama, x) {
+  const pct = x.batas ? Math.min(100, Math.round(100 * x.pakai / x.batas)) : 0;
+  return `<div class="tm-bar"><div class="baris" style="font-size:14px"><span>${esc(nama)}</span><span class="mute">${(+x.pakai).toLocaleString("id-ID")} / ${(+x.batas).toLocaleString("id-ID")} per ${x.per}</span></div><div class="tm-trek"><i style="width:${pct}%"></i></div></div>`;
+}
+function timRender() {
+  const d = TIM.d, rb = x => (+x).toLocaleString("id-ID"), box = $("#timBox"); if (!d) return;
+  let h = "";
+  if (d.tim) {
+    const t = d.tim, pml = t.peran === "pemilik";
+    h += `<div class="kotak" style="display:flex;flex-direction:column;gap:12px">
+      <div class="baris" style="flex-wrap:wrap;gap:8px"><b style="font-size:17px">${esc(t.nama)}</b><span class="lencana plus">${esc(TIM_NAMA[t.jenis] || t.jenis)}</span></div>
+      <p class="mute" style="margin:0;font-size:14px">${t.aktif ? "Aktif sampai " + tglPanjang(t.sampai) : "Masa aktif habis " + tglPanjang(t.sampai) + ". Perpanjang lewat WhatsApp."}${t.jenis === "select" && t.select_akhir ? ` · Program Select berakhir ${tglPanjang(t.select_akhir)}, setelah itu otomatis menjadi Startup biasa (Rp${rb(d.harga.startup)}/bulan).` : ""}</p>
+      <b style="font-size:15px">Kuota patungan tim</b>
+      ${timBar("Gambar dari teks", t.patungan.gambar)}${timBar("Permintaan API", t.patungan.api)}${timBar("Kanvas baru", t.patungan.kanvas_baru)}${timBar("Revisi Kanvas", t.patungan.kanvas_revisi)}${timBar("Proyek Tim", t.patungan.proyek)}
+      <b style="font-size:15px">Anggota (${t.anggota.length}/${t.maks})</b>
+      <ul class="daftar2">${t.anggota.map(a => `<li><span>${esc(a.nama)}${a.saya ? " (kamu)" : ""} <small class="mute">· ${a.peran === "pemilik" ? "Pemilik" : "Anggota"} · hari ini ${a.pakai.tanya} tanya, ${a.pakai.adu} adu</small></span>${pml && a.peran !== "pemilik" && a.kunci ? `<button type="button" class="link" data-tmout="${esc(a.kunci)}" style="color:var(--bad)">Keluarkan</button>` : ""}</li>`).join("")}</ul>
+      ${pml ? `<div class="tm-undang"><b style="font-size:15px">Undang anggota</b><p class="mute" style="margin:0;font-size:13.5px">Bagikan link ini. Anggota masuk atau daftar akun Cakra dulu, lalu otomatis bergabung.</p>
+        ${t.link ? `<div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" readonly value="${esc(t.link)}" id="tmLink" style="flex:1 1 220px"><button type="button" class="btn" id="tmSalin">Salin</button></div><p class="mute" style="margin:0;font-size:13px">Kode: <b>${esc(t.kode)}</b></p>` : ""}
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn kecil" id="tmKode">Buat link baru</button><button type="button" class="btn kecil" id="tmNama">Ganti nama tim</button></div></div>`
+      : `<button type="button" class="btn kecil" id="tmKeluar" style="align-self:flex-start">Keluar dari tim</button>`}
+      ${!t.aktif && t.wa ? `<a class="btn utama-b" href="${esc(t.wa)}" target="_blank" rel="noopener" style="align-self:flex-start">Perpanjang lewat WhatsApp</a>` : ""}</div>`;
+  } else if (!SAYA.ceo) {
+    const q = d.kuota, f = d.fitur, kv = d.kanvas, pj = d.proyek, ds = d.daftar_saya;
+    const kartu = (jn, judul, harga, ket) => `<div class="tm-kartu${jn === "select" ? " sel" : ""}"><span class="mute" style="font-size:13px">${judul}</span><b class="tm-harga">${harga}</b><p class="mute" style="margin:0;font-size:13.5px">${ket}</p>
+      <ul class="tm-l"><li>Tanya riset ${q[jn].tanya}/hari, Adu Model ${q[jn].adu}/hari per anggota</li><li>Kuis ${f[jn].kuis}, baca link ${f[jn].baca}, analisis data ${f[jn].data}, Laporan Riset ${f[jn].laporan} per hari per anggota</li>
+      <li>Patungan tim: gambar ${q[jn].gambar}/hari, API ${rb(q[jn].api)}/hari, Kanvas ${kv[jn].baru} baru + ${kv[jn].revisi} revisi/bulan</li><li>${pj[jn]} Proyek Tim yang dipakai bersama + panel admin tim</li>${jn === "select" ? `<li>Lencana MCI Startup Select</li>` : ""}</ul></div>`;
+    h += `<div class="kotak" style="display:flex;flex-direction:column;gap:14px"><b style="font-size:17px">Paket untuk tim startup</b>
+      <p class="mute" style="margin:0;font-size:14px">Satu paket untuk satu tim, maksimal ${d.maks} orang. Kuota riset dihitung per anggota; gambar, API, Kanvas, dan Proyek Tim dipakai bersama.</p>
+      <div class="tm-dua">${kartu("startup", "Cakra Startup", "Rp" + rb(d.harga.startup) + "<small>/tim/bulan</small>", "Langsung aktif setelah pembayaran.")}
+      ${kartu("select", "Cakra Startup Select", "Gratis<small> bulan pertama</small>", `Program ${d.select_bulan} bulan lewat seleksi. Bulan 2-${d.select_bulan} Rp${rb(d.harga.select)}/tim/bulan, lalu otomatis menjadi Startup biasa.`)}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn utama-b" href="${esc(d.wa_startup)}" target="_blank" rel="noopener">Langganan Startup lewat WhatsApp</a></div>
+      <div class="tm-sel"><b style="font-size:15px">Daftar Startup Select</b><p class="mute" style="margin:0;font-size:13.5px">Slot: <b>${d.select.terisi} dari ${d.select.slot}</b> tim terisi. Pendaftaran diseleksi langsung oleh CEO MCI.</p>
+      ${ds && ds.status === "menunggu" ? `<p style="margin:0">Pendaftaran <b>${esc(ds.nama)}</b> sedang ditinjau. Hasilnya muncul di sini.</p>`
+        : ds && ds.status === "ditolak" && !d.select.buka ? `<p style="margin:0">Pendaftaran <b>${esc(ds.nama)}</b> belum diterima kali ini.</p>`
+        : !d.select.buka ? `<p style="margin:0">Slot sedang penuh. Paket Startup biasa tetap bisa dipakai.</p>`
+        : `${ds && ds.status === "ditolak" ? `<p class="mute" style="margin:0;font-size:13.5px">Pendaftaran sebelumnya belum diterima. Kamu boleh mendaftar lagi.</p>` : ""}
+        <form id="tmDaftar" class="tm-form"><label>Nama startup<input name="nama_startup" maxlength="80" required></label><label>Bidang<input name="bidang" maxlength="80" placeholder="Misalnya edukasi, kesehatan, IoT" required></label>
+        <label>Deskripsi singkat<textarea name="deskripsi" rows="3" maxlength="1500" required placeholder="Apa masalah yang kalian selesaikan?"></textarea></label>
+        <label>Yang sedang kalian kembangkan<textarea name="pengembangan" rows="2" maxlength="1000" required placeholder="Salah satu produk atau fitur yang sedang dibangun"></textarea></label>
+        <div class="tm-dua"><label>Jumlah anggota<input name="jumlah" type="number" min="1" max="${d.maks}" required></label><label>Nomor WhatsApp<input name="wa" inputmode="tel" required placeholder="08…"></label></div>
+        <label>Kenapa ingin ikut Startup Select?<textarea name="alasan" rows="3" maxlength="1500" required></textarea></label><button type="submit" class="btn utama-b" style="align-self:flex-start">Kirim pendaftaran</button></form>`}</div>
+      <form id="tmGabung" class="tm-gabung"><label for="tmKodeIn" style="font-weight:600;font-size:14.5px">Punya kode undangan tim?</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="tmKodeIn" maxlength="12" placeholder="Kode dari pemilik tim" value="${esc(TIM.kode)}" style="flex:1 1 160px;text-transform:uppercase"><button type="submit" class="btn">Gabung</button></div></form></div>`;
+  }
+  if (SAYA.ceo) h += `<div class="kotak" style="display:flex;flex-direction:column;gap:12px" id="tmAdm"><b style="font-size:16px">Kelola Startup (khusus CEO)</b><p class="mute" style="margin:0">Memuat…</p></div>`;
+  box.innerHTML = h;
+  const on = (id, fn) => { const el = $("#" + id); if (el) el.onclick = fn; };
+  on("tmSalin", () => salin($("#tmLink").value));
+  on("tmKode", async () => { if (!confirm("Buat link undangan baru? Link lama tidak berlaku lagi.")) return; try { await api("/api/cakra/tim/kode", { method: "POST" }); timMuat(); } catch (e) { toast(e.message); } });
+  on("tmNama", async () => { const n = prompt("Nama tim", d.tim.nama); if (!n) return; try { const r = await api("/api/cakra/tim/anggota", { method: "POST", body: { nama: n } }); TIM.d.tim = Object.assign(d.tim, r.tim); timRender(); } catch (e) { toast(e.message); } });
+  on("tmKeluar", async () => { if (!confirm("Keluar dari tim? Kuota kembali ke paket pribadimu.")) return; try { await api("/api/cakra/tim/keluar", { method: "POST" }); toast("Kamu sudah keluar dari tim"); await sayaMuat(); timMuat(); } catch (e) { toast(e.message); } });
+  $$("[data-tmout]").forEach(b => b.onclick = async () => { if (!confirm("Keluarkan anggota ini dari tim?")) return; try { const r = await api("/api/cakra/tim/anggota", { method: "POST", body: { keluarkan: b.dataset.tmout } }); TIM.d.tim = r.tim; timRender(); } catch (e) { toast(e.message); } });
+  const fd = $("#tmDaftar"); if (fd) fd.onsubmit = async e => { e.preventDefault(); const body = Object.fromEntries(new FormData(fd)); const bt = fd.querySelector("button"); bt.disabled = true;
+    try { await api("/api/cakra/select/daftar", { method: "POST", body }); toast("Pendaftaran terkirim. Hasilnya muncul di tab Paket."); timMuat(); } catch (er) { toast(er.message); bt.disabled = false; } };
+  const fg = $("#tmGabung"); if (fg) fg.onsubmit = async e => { e.preventDefault(); try { const r = await api("/api/cakra/tim/gabung", { method: "POST", body: { kode: $("#tmKodeIn").value } }); TIM.kode = ""; toast("Bergabung ke tim " + r.tim); await sayaMuat(); timMuat(); } catch (er) { toast(er.message); } };
+}
+async function timAdmMuat(body) {
+  let d; try { d = body ? await api("/api/cakra/admin/tim", { method: "POST", body }) : await api("/api/cakra/admin/tim"); } catch (e) { const el = $("#tmAdm"); if (el) el.innerHTML += `<p class="galat">${esc(e.message)}</p>`; return; }
+  if (d.pesan) toast(d.pesan);
+  TIM.adm = d; const el = $("#tmAdm"); if (!el) return;
+  const menunggu = d.daftar.filter(x => x.status === "menunggu");
+  el.innerHTML = `<b style="font-size:16px">Kelola Startup (khusus CEO)</b>
+    <div class="baris" style="flex-wrap:wrap;gap:8px"><span>Bagian Startup untuk publik: <b>${d.publik ? "TERBUKA" : "hanya CEO"}</b></span><button type="button" class="btn kecil ${d.publik ? "" : "utama-b"}" id="tmPublik">${d.publik ? "Tutup lagi" : "Buka untuk semua akun"}</button></div>
+    <b style="font-size:15px">Pendaftaran Startup Select (${menunggu.length} menunggu · slot ${d.select.terisi}/${d.select.slot})</b>
+    <ul class="daftar2">${d.daftar.length ? d.daftar.map(x => `<li style="flex-direction:column;align-items:stretch;gap:6px"><span><b>${esc(x.nama_startup)}</b> <small class="mute">· ${esc(x.bidang)} · ${x.jumlah} orang · akun ${esc(x.akun)} · WA ${esc(x.wa)} · ${esc(x.status)}</small></span>
+      <small>${esc(x.deskripsi)}</small><small><b>Sedang dikembangkan:</b> ${esc(x.pengembangan)}</small><small><b>Alasan:</b> ${esc(x.alasan)}</small>
+      ${x.status === "menunggu" ? `<span style="display:flex;gap:8px"><button type="button" class="btn utama-b kecil" data-tmsel="terima" data-id="${x.id}">Terima</button><button type="button" class="btn kecil" data-tmsel="tolak" data-id="${x.id}">Tolak</button></span>` : ""}</li>`).join("") : `<li class="mute">Belum ada pendaftaran.</li>`}</ul>
+    <b style="font-size:15px">Tim aktif</b>
+    <ul class="daftar2">${d.tim.length ? d.tim.map(t => `<li style="flex-wrap:wrap"><span><b>${esc(t.nama)}</b> <small class="mute">· ${esc(TIM_NAMA[t.jenis] || t.jenis)} · pemilik ${esc(t.pemilik_nama)} · ${t.n_anggota}/10 orang · ${t.aktif ? "aktif sampai " + tglPanjang(t.sampai) : "habis " + tglPanjang(t.sampai)}</small></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn kecil" data-tmper="${t.id}">+1 bulan (Rp${(t.jenis === "select" ? 90000 : 110000).toLocaleString("id-ID")})</button><button type="button" class="btn kecil" data-tmhapus="${t.id}">Hapus</button></span></li>`).join("") : `<li class="mute">Belum ada tim.</li>`}</ul>
+    <form id="tmBuat" class="tm-form"><b style="font-size:15px">Aktifkan Startup untuk tim baru (setelah bayar)</b><div class="tm-dua"><label>Nama tim<input name="nama" required maxlength="60"></label><label>Nama akun pemilik<input name="pemilik" required placeholder="Nama pengguna Cakra"></label></div>
+      <label>Lama<select name="bulan"><option value="1">1 bulan</option><option value="3">3 bulan</option><option value="6">6 bulan</option><option value="12">12 bulan</option></select></label><button type="submit" class="btn utama-b" style="align-self:flex-start">Aktifkan Startup</button></form>`;
+  $("#tmPublik").onclick = () => { if (confirm(d.publik ? "Tutup lagi bagian Startup untuk publik?" : "Buka paket Startup dan pendaftaran Select untuk semua akun?")) timAdmMuat({ aksi: "publik", aktif: !d.publik }); };
+  $$("[data-tmsel]").forEach(b => b.onclick = () => { const nm = b.closest("li").querySelector("b").textContent; if (confirm(`${b.dataset.tmsel === "terima" ? "Terima" : "Tolak"} ${nm} di Startup Select?${b.dataset.tmsel === "terima" ? " Bulan pertama gratis langsung aktif." : ""}`)) timAdmMuat({ aksi: b.dataset.tmsel, id: +b.dataset.id }); });
+  $$("[data-tmper]").forEach(b => b.onclick = () => { if (confirm("Perpanjang tim ini 1 bulan (pembayaran sudah masuk)?")) timAdmMuat({ aksi: "perpanjang", id: +b.dataset.tmper, bulan: 1 }); });
+  $$("[data-tmhapus]").forEach(b => b.onclick = () => { if (confirm("Hapus tim ini? Anggota kembali ke paket pribadi masing-masing.")) timAdmMuat({ aksi: "hapus", id: +b.dataset.tmhapus }); });
+  $("#tmBuat").onsubmit = e => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.target)); if (confirm(`Aktifkan Cakra Startup ${body.bulan} bulan untuk tim ${body.nama} (pemilik ${body.pemilik})?`)) timAdmMuat(Object.assign({ aksi: "buat" }, body)); };
+}
+const _paketAsli = paketRender;
+paketRender = function () { _paketAsli(); const pk = $("#pkPaket"); if (pk && !$("#timBox")) { const el = document.createElement("div"); el.id = "timBox"; el.style.cssText = "display:flex;flex-direction:column;gap:16px"; pk.appendChild(el); } timMuat(); };
+(function () { const m = location.hash.match(/gabung=([A-Za-z0-9]+)/); if (m) { TIM.kode = m[1].toUpperCase(); history.replaceState(null, "", "#tanya"); setTimeout(() => { if (SAYA && SAYA.masuk === false) toast("Masuk atau daftar akun Cakra dulu, lalu buka lagi link undangannya."); else aturBuka("paket"); }, 1200); } })();
 
 sayaMuat().then(async () => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); await obMuatServer(); });
 </script>
