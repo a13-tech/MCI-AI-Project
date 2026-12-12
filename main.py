@@ -100,6 +100,7 @@ KUOTA = {"boss": max(0, int(os.getenv("KUOTA_BOSS", "3"))), "gambar": max(0, int
 MAIL_WEBHOOK = os.getenv("MAIL_WEBHOOK", "").strip()       # URL Google Apps Script (Render gratis memblokir port SMTP)
 MAIL_SECRET = os.getenv("MAIL_SECRET", "").strip()
 MAIL_TO = os.getenv("MAIL_TO", "mci.corp.indonesia@gmail.com").strip()
+CAKRA_CS_EMAIL = os.getenv("CAKRA_CS_EMAIL", "cakra.cs@mci-ai.my.id").strip()   # CEO 12 Des 2026: aduan bug Cakra + pendaftar Startup Select masuk ke sini
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 SITE_URL = os.getenv("SITE_URL", "https://mci-ai-hq.onrender.com").rstrip("/")   # alamat publik web (link di Telegram, SEO, sitemap)
 PG = bool(DATABASE_URL and psycopg2)
@@ -17542,6 +17543,23 @@ async def kirim_email(subjek, isi):
         return False
 
 
+def kirim_email_cs(subjek, isi, to=None):
+    """Kirim email ke kotak CS Cakra lewat Apps Script yang sama dengan kirim_email, di thread terpisah supaya permintaan pengguna tidak menunggu.
+    Gagal diam-diam (hanya dicatat di log): laporan dan pendaftaran sudah tersimpan di database."""
+    if not MAIL_WEBHOOK:
+        log.info("MAIL_WEBHOOK kosong: email CS tidak dikirim (%s)", subjek)
+        return
+
+    def _kerja():
+        try:
+            r = httpx.post(MAIL_WEBHOOK, json={"secret": MAIL_SECRET, "to": to or CAKRA_CS_EMAIL, "subject": subjek[:200], "body": isi[:4800]}, timeout=20, follow_redirects=True)
+            if not (r.status_code < 400 and "ok" in r.text.lower()):
+                log.warning("Email CS gagal: %s %s", r.status_code, r.text[:200])
+        except Exception:
+            log.exception("Email CS gagal")
+    threading.Thread(target=_kerja, daemon=True).start()
+
+
 def _tg_app(key):
     return TG_APPS.get(key) or CANVAS_APP.get("app")
 
@@ -19070,6 +19088,12 @@ def api_bug():
         inbox_kirim([0], "bug", f"🐞 Laporan bug baru: {judul}", f"Dari {dari}.\n{isi[:400]}", tg=False)
     except Exception:
         log.exception("inbox laporan bug gagal")
+    if sumber in ("cakra", "tamu"):   # aduan dari sisi Cakra / pengunjung ke kotak CS; laporan internal HQ tidak
+        try:
+            kirim_email_cs(f"[Cakra] Aduan bug: {judul}",
+                           f"Aduan bug baru ({_now()})\n\nDari: {dari}\nHalaman: {str(d.get('halaman') or '-')[:300]}\nPerangkat: {request.headers.get('User-Agent', '-')[:200]}\n\nJudul: {judul}\n\n{isi}\n\nDaftar lengkap: Inbox MCI HQ, menu Lapor bug.")
+        except Exception:
+            log.exception("email aduan bug gagal")
     return jsonify({"ok": True})
 
 
@@ -19672,6 +19696,12 @@ def api_cakra_select_daftar():
         panel_catat(f"Pendaftaran Startup Select baru: {f['nama_startup'][:60]} ({k['nama'] or k['kunci']})")
     except Exception:
         pass
+    try:
+        kirim_email_cs(f"[Cakra] Pendaftar Startup Select: {f['nama_startup'][:60]}",
+                       f"Pendaftaran Startup Select baru ({_now()})\n\nAkun Cakra: {k['nama'] or k['kunci']}\nNama startup: {f['nama_startup']}\nBidang: {f['bidang']}\nJumlah anggota tim: {jumlah}\nWhatsApp: {wa}\n\n"
+                       f"Yang sedang dikembangkan:\n{f['pengembangan']}\n\nDeskripsi:\n{f['deskripsi']}\n\nAlasan mendaftar:\n{f['alasan']}\n\nKeputusan diambil CEO di Cakra, Pengaturan, Paket, Kelola Startup.")
+    except Exception:
+        log.exception("email pendaftar Select gagal")
     return jsonify({"ok": True})
 
 
