@@ -20988,7 +20988,7 @@ def cakra_hal_publik(hal):
     nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
     h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>{judul} · MCI Cakra</title><meta name="robots" content="index,follow">' + seo_head(f"{judul} · MCI Cakra", f"{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI).", f"/cakra/{hal}") +
-         f'<link rel="icon" href="/aset/favicon.ico">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
+         f'<link rel="icon" href="/aset/cakra-ikon-64.png" type="image/png">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan"><img src="/aset/cakra-ikon-64.png" alt="" width="32" height="32" style="vertical-align:-8px;margin-right:10px;border-radius:8px">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
          f'<main><h1>{judul}</h1>{isi}</main><footer><span>Mahardika Cakrawala Indonesia</span><a href="/cakra/syarat">Syarat dan privasi</a><span>mci.corp.indonesia@gmail.com</span></footer></body></html>')
     return Response(h, mimetype="text/html", headers={"Cache-Control": cache})
 
@@ -21750,9 +21750,9 @@ def cakra_bagi_halaman(tok):
     desk = "Jawaban riset dari MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI)."
     h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<meta name="robots" content="noindex,nofollow"><title>{e(judul)} · MCI Cakra</title><meta name="description" content="{e(desk)}">'
-         f'<meta property="og:title" content="{e(judul)}"><meta property="og:description" content="{e(desk)}"><meta property="og:image" content="{SITE_URL}/aset/app-512.png">'
-         f'<meta property="og:site_name" content="MCI Cakra"><meta name="twitter:card" content="summary"><link rel="icon" href="/aset/favicon.ico"><style>{CK_BAGI_CSS}</style></head><body>'
-         f'<header><img src="/aset/logo-mci-64.png" alt="Logo MCI"><b>MCI Cakra</b><a class="coba" href="/cakra">Coba gratis</a></header>'
+         f'<meta property="og:title" content="{e(judul)}"><meta property="og:description" content="{e(desk)}"><meta property="og:image" content="{SITE_URL}/aset/cakra-og.png">'
+         f'<meta property="og:site_name" content="MCI Cakra"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="/aset/cakra-ikon-64.png" type="image/png"><style>{CK_BAGI_CSS}</style></head><body>'
+         f'<header><img src="/aset/cakra-mark.png" alt="Logo Cakra" style="border-radius:0;width:30px;height:35px"><b>MCI Cakra</b><a class="coba" href="/cakra">Coba gratis</a></header>'
          f'<main><h1>{e(judul)}</h1><p class="meta">Obrolan yang dibagikan{(" · " + tgl) if tgl else ""} · Cakra bisa keliru, periksa sumbernya.</p>{"".join(isi)}'
          f'<div class="ajak"><b style="font:600 22px Georgia,serif">Punya pertanyaan riset sendiri?</b><br>MCI Cakra membaca sumber, mencocokkan isinya, lalu menjawab dengan rujukan.<br>'
          f'<a href="/cakra">Coba MCI Cakra gratis</a></div></main><footer>Mahardika Cakrawala Indonesia (MCI) · <a href="/cakra/syarat">Syarat dan privasi</a></footer></body></html>')
