@@ -714,7 +714,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   <p class="sw-ket">Mode suara memakai kuota tanya. Percakapan tersimpan di obrolan.</p>
 </div></div>
 <div class="akunw" id="akunW" role="dialog" aria-modal="true" aria-labelledby="akunJ"><form class="akun" id="akunF" autocomplete="on">
-  <h2 id="akunJ">Masuk ke MCI Cakra</h2><p>Gratis: 30 pertanyaan riset dan 10 Adu Model per hari.</p>
+  <h2 id="akunJ">Masuk ke MCI Cakra</h2><p>Gratis: 15 pertanyaan riset dan 10 Adu Model per hari.</p>
   <div id="akunPem" role="status" hidden style="background:#FFF6DD;border:1px solid #E3B54F;color:#3A2A08;border-radius:10px;padding:10px 12px;margin:8px 0;font-size:13.5px;line-height:1.45"><b>Cakra sedang diperbarui.</b> Akun yang sudah terdaftar dan anggota MCI tetap bisa masuk. Pendaftaran akun baru dibuka lagi setelah pembaruan selesai.</div>
   <div class="tab"><button type="button" data-tab="masuk" aria-pressed="true">Masuk</button><button type="button" data-tab="daftar" aria-pressed="false">Daftar</button></div>
   <label>Nama pengguna<input type="text" name="nama" autocomplete="username" maxlength="20" required placeholder="huruf kecil, angka, titik, _"></label>
@@ -949,7 +949,7 @@ function renderPanel() {
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar]"); if (!a) return;
+  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar],[data-kepaket]"); if (!a) return;
   e.preventDefault();
   if (f8Klik(a)) return;
   if (a.dataset.kv) { kvBuka(a.dataset.kv); return; }
@@ -994,7 +994,7 @@ async function kirimTanya() {
   try {
     const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id, proyek: o.proyek || undefined } });
     const mb = { role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] };
-    if (d.grafik) mb.grafik = d.grafik; if (d.tautan) mb.tautan = d.tautan; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
+    if (d.grafik) mb.grafik = d.grafik; if (d.tautan) mb.tautan = d.tautan; if (d.hemat) mb.hemat = true; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
     o.pesan.push(mb);
     if (d.diingat) toast("Cakra mengingat: " + d.diingat);
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: "Cakra gagal menjawab: " + err.message }); }
@@ -1802,6 +1802,7 @@ function f8Kepala(o) {
 }
 function f8Atas(m) {
   let s = "";
+  if (m.hemat) s += `<p class="catat">Mode hemat: 2 jawaban lengkap gratis hari ini sudah terpakai, jadi jawaban ini dibuat ringkas (tetap bersumber). <a href="#" data-kepaket="1">Jawaban lengkap tanpa batas ada di Cakra Plus</a></p>`;
   if (m.jenis === "copilot") s += `<p class="catat"><span class="lencana" style="padding:2px 9px;margin-right:6px">Copilot MCI</span>${m.alat_copilot && m.alat_copilot.length ? "Memakai alat: " + m.alat_copilot.map(esc).join(", ") : ""}</p>`;
   if (m.tautan && m.tautan.length) s += `<p class="catat">Membaca link: ${m.tautan.map(t => `<a href="${esc(t.url)}" target="_blank" rel="noopener noreferrer">${esc(t.judul || t.url)}</a> (${esc(t.ket || (t.ok ? "terbaca" : "gagal dibaca"))})`).join("; ")}</p>`;
   return s;
@@ -2018,6 +2019,7 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && SW.on) swA
 function f8Klik(a) {
   const d = a.dataset, o = obAktif();
   if (d.pjkeluar) { PROYEK_AKTIF = null; renderObrol(); return true; }
+  if (d.kepaket) { aturBuka("paket"); return true; }
   if (d.bagi) { bagiBuka(); return true; }
   if (d.pjbuka) { PJ.d = { id: +d.pjbuka }; location.hash = "#proyek"; return true; }
   if (!o) return false;

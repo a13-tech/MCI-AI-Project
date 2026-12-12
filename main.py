@@ -18210,6 +18210,8 @@ CAKRA_MODE = {   # nama: (telusuri web, batas token jawaban, tambahan instruksi)
     "seimbang": (True, 2500, ""),
     "mendalam": (True, 6000, "Mode Mendalam: analisis bertahap dan menyeluruh. Bandingkan beberapa sumber, sebut di mana mereka sepakat dan berbeda, "
                              "beri batasan/ketidakpastian, lalu tutup dengan kesimpulan dan langkah lanjut yang bisa dicoba."),
+    # Paket Gratis setelah CK_GRATIS_PENUH jawaban lengkap per hari (CEO 12 Des 2026): tetap menelusuri web dan memberi sumber, jawaban lebih ringkas.
+    "hemat": (True, 1200, "Mode Hemat: tetap telusuri sumber, lalu jawab ringkas dan akurat, maksimal 3 paragraf pendek. Utamakan inti jawaban dan sumber terpenting."),
 }
 CAKRA_JENIS = {
     "riset": "",
@@ -19096,7 +19098,7 @@ def api_bug_daftar():
 
 # ---------- MCI CAKRA UMUM: akun, kuota harian, jadwal buka (CEO 6 Des 2026: buka 12.00 WIB) ----------
 CAKRA_BUKA = datetime(2026, 12, 6, 5, 0, tzinfo=timezone.utc)   # = 6 Des 2026 12.00 WIB
-CAKRA_KUOTA = {"tanya": 30, "adu": 10, "gambar": 3, "api": 100}          # per akun per hari (WIB); CEO tanpa batas. Rakit & Adu BPR: segera hadir untuk umum
+CAKRA_KUOTA = {"tanya": 15, "adu": 10, "gambar": 3, "api": 100}          # per akun per hari (WIB); CEO tanpa batas. Rakit & Adu BPR: segera hadir untuk umum
 CAKRA_DAFTAR_IP_HARI = 3
 _CK_GAGAL = {}
 
@@ -19221,6 +19223,7 @@ def _ck_set_sesi(resp, akun_id):
 # Rilis bertahap (CEO 10 Des 2026): mula-mula CEO & anggota, lalu dibuka untuk semua akun 10 Des 2026 sore (acc CEO).
 # SET["cakra_plus_publik"] = False menutupnya lagi untuk akun umum.
 CK_PLUS_KUOTA = {"tanya": 150, "adu": 40, "gambar": 15, "api": 1000}
+CK_GRATIS_PENUH = 2   # Paket Gratis: 2 jawaban lengkap per hari, sesudahnya mode hemat (ringkas, tetap bersumber, berlabel jelas)
 CK_PLUS_HARGA = 25000
 CK_COBA_JAM = 72
 CK_COBA_TUTUP = datetime(2026, 12, 20, 16, 59, 59, tzinfo=timezone.utc)   # = Minggu 20 Des 2026 23.59.59 WIB (CEO 11 Des: dimundurkan dari 13 Des)
@@ -20764,7 +20767,7 @@ CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8
 <li>Pemakaian mesin MCI: pertanyaan dan jawaban disimpan <b>tanpa nama akunmu</b> untuk riset dan pengembangan AI MCI.</li>
 <li>Kunci API dan AI lokal milikmu dipanggil langsung dari browsermu dan tidak lewat server MCI.</li>
 <li>Kuota harian: jumlah pemakaian per akun per hari.</li></ul>
-<h2>Kuota gratis</h2><ul><li>30 pertanyaan riset dan 10 Adu Model per hari. Paket kuota lebih segera hadir.</li></ul>
+<h2>Kuota gratis</h2><ul><li>15 pertanyaan riset per hari (2 jawaban lengkap, sisanya mode hemat yang ringkas tapi tetap bersumber) dan 10 Adu Model per hari. Kuota lebih ada di Cakra Plus.</li></ul>
 <h2>Kontak</h2><p>Email: mci.corp.indonesia@gmail.com</p><p><a href="/cakra">Kembali ke MCI Cakra</a></p></main></body></html>"""
 
 
@@ -20802,7 +20805,7 @@ CK_HAL_ISI = {
 "harga": ("Harga", """
 <p class="lead">Mulai gratis. Butuh lebih? Cakra Plus bisa dicoba gratis 3 hari.</p>
 <div class="grid dua">
-<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>30 pertanyaan riset per hari</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, kecerdasan personal, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li><!--KVGRATIS--></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
+<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>15 pertanyaan riset per hari (2 jawaban lengkap, sisanya mode hemat: ringkas, tetap bersumber)</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, kecerdasan personal, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li><!--KVGRATIS--></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
 <section class="paket utama"><h2>Cakra Plus</h2><p class="hrg">Rp25.000 <small>per bulan</small></p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul><li>150 pertanyaan riset per hari</li><li>40 Adu Model per hari</li><li>15 gambar per hari</li><li>1.000 permintaan API per hari</li><li>Sambungkan sampai 5 server MCP</li><!--KVPLUS--></ul><a class="btn" href="/cakra#paket">Coba gratis 3 hari</a></section><!--PRO-->
 </div>
 <h2>Uji coba dan pembayaran</h2><ul><li>Uji coba gratis berlaku 3 hari sejak diklaim, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 20 Desember 2026 pukul 23.59 WIB.</li><li>Setelah uji coba, langganan lewat tombol WhatsApp di tab Paket. Bayar dengan QRIS atau virtual account; paket diaktifkan setelah pembayaran dikonfirmasi.</li></ul>
@@ -20949,6 +20952,13 @@ def api_cakra_tanya():
         return jsonify({"jawaban": latex_bersih(jawab), "sumber": [], "kueri": [], "jalur": jalur, "detik": detik, "dicari": False, "catatan": "", "mode": "copilot",
                         "alat": [], "alat_copilot": alat, "jenis": "copilot"})
     ck = _ck("tanya")
+    d["_hemat"] = False
+    try:   # Paket Gratis: 2 jawaban lengkap per hari, selebihnya mode hemat (kecuali pengguna memang memilih Kilat atau Mode suara)
+        if (not ck["ceo"] and not _ck_paket(ck).get("plus") and str(d.get("jenis") or "") != "suara"
+                and str(d.get("mode") or "seimbang").lower() in ("seimbang", "mendalam") and _ck_pakai(ck["kunci"], "tanya") > CK_GRATIS_PENUH):
+            d["mode"], d["_hemat"] = "hemat", True
+    except Exception:
+        log.debug("cek mode hemat gagal", exc_info=True)
     d["_ingatan"] = ""   # hanya diisi server dari memori akun, tidak dari kiriman pengguna
     d["_mcp"] = []
     d["_proyek"] = d["_tautan"] = d["_data"] = None
@@ -21196,10 +21206,13 @@ def _cakra_tanya_jalan(d, pesan):
         sm["dikutip"] = str(i + 1) in dik
     detik = round(time.time() - t0, 1)
     jalur = [{"judul": "Memahami pertanyaan", "ket": pesan[:90] + (f" (+{len(lampiran)} lampiran)" if lampiran else "")},
-             {"judul": f"Mode {mode.capitalize()}" + (f" · gaya {jenis.capitalize()}" if jenis != "riset" and jenis in CAKRA_JENIS else ""), "ket": {"kilat": "Jawaban cepat tanpa penelusuran", "seimbang": "Telusuri web secukupnya", "mendalam": "Telusuri dan bandingkan banyak sumber"}[mode]}]
+             {"judul": f"Mode {mode.capitalize()}" + (f" · gaya {jenis.capitalize()}" if jenis != "riset" and jenis in CAKRA_JENIS else ""), "ket": {"kilat": "Jawaban cepat tanpa penelusuran", "seimbang": "Telusuri web secukupnya", "mendalam": "Telusuri dan bandingkan banyak sumber",
+                                                                                                                                    "hemat": "Telusuri web, jawab ringkas"}.get(mode, "")}]
     if dicari:
         jalur.append({"judul": f"Menelusuri web ({len(kueri)} kata kunci)", "ket": ", ".join(kueri)[:200] or "-"})
         jalur.append({"judul": f"Menemukan {len(sumber)} sumber", "ket": f"{sum(1 for x in sumber if x['dikutip'])} dikutip langsung"})
+    if d.get("_hemat"):
+        jalur.insert(1, {"judul": "Mode hemat (paket Gratis)", "ket": f"{CK_GRATIS_PENUH} jawaban lengkap gratis hari ini sudah terpakai; jawaban dibuat ringkas, tetap bersumber"})
     if pj:
         jalur.insert(1, {"judul": f"Membuka proyek {pj[2]}", "ket": "Instruksi dan berkas proyek ikut dibaca"})
     if dt:
@@ -21212,6 +21225,8 @@ def _cakra_tanya_jalan(d, pesan):
     if not dipakai and not pj and not dt:   # jawaban dari server MCP pribadi, berkas proyek, atau data milik pengguna tidak masuk data riset
         _cakra_catat("tanya", pesan, teks, sumber, "zahravi", detik)
     out = {"jawaban": latex_bersih(teks), "sumber": sumber, "kueri": kueri, "jalur": jalur, "detik": detik, "dicari": dicari, "catatan": catatan, "mode": mode, "alat": dipakai}
+    if d.get("_hemat"):
+        out["hemat"] = True
     if grafik:
         out["grafik"] = grafik
     if tt:
@@ -21449,6 +21464,8 @@ def ck_pesan_bersih(daftar):
             x["jalur"] = [{"judul": str(j.get("judul") or "")[:120], "ket": str(j.get("ket") or "")[:240]} for j in m["jalur"][:10] if isinstance(j, dict)]
         if "dicari" in m:
             x["dicari"] = bool(m["dicari"])
+        if m.get("hemat"):
+            x["hemat"] = True
         jn = str(m.get("jenis") or "")
         if jn in ("kanvas", "gambar", "kuis", "data", "laporan", "copilot", "suara"):
             x["jenis"] = jn
