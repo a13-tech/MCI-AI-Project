@@ -58,6 +58,18 @@ textarea.isi{padding:10px 12px;line-height:1.5;resize:vertical}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}
 .view{display:none}
 .view.on{display:flex}
+/* transisi halus antarhalaman dan kartu -> halaman (View Transitions). Nama dipasang lewat JS hanya selama transisi supaya tidak mengubah tata letak. */
+.merek img{view-transition-name:logo}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(isi){animation:vtKeluar .16s ease both}
+  ::view-transition-new(isi){animation:vtMasuk .28s cubic-bezier(.2,.8,.2,1) both}
+  ::view-transition-group(kartu){animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+  ::view-transition-old(kartu),::view-transition-new(kartu){height:100%;width:100%;object-fit:cover;overflow:clip}
+  ::view-transition-group(logo){animation-duration:.4s}
+}
+@keyframes vtKeluar{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vtMasuk{from{opacity:0;transform:translateY(10px)}}
 /* tanya */
 #v-tanya{flex:1 1 auto;flex-wrap:wrap}
 .obrol{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
@@ -801,7 +813,35 @@ $("#btnTema").onclick = () => pasangTema(document.documentElement.dataset.tema =
 
 /* ---------- navigasi ---------- */
 const VIEWS = ["tanya", "sumber", "adu", "catur", "rakit", "pustaka", "proyek", "paket", "atur"];
+/* Transisi halus: kartu yang diklik "membesar" jadi halaman tujuan (shared element), atau halaman bergeser lembut.
+   Dimatikan otomatis bila browser belum mendukung atau pengguna memilih gerak dikurangi. */
+const VT_OK = typeof document.startViewTransition === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let VT_DARI = null;
+function vtJalan(update, dari, tujuan) {
+  const lama = dari || $(".view.on");
+  if (!VT_OK || !lama) return update();
+  const nama = dari ? "kartu" : "isi";
+  lama.style.viewTransitionName = nama;
+  let t;
+  try {
+    t = document.startViewTransition(() => {
+      lama.style.viewTransitionName = "";
+      const pasang = () => { const baru = (dari && tujuan ? tujuan() : null) || $(".view.on"); if (baru) baru.style.viewTransitionName = nama; };
+      const r = update();
+      return r && r.then ? r.then(pasang) : (pasang(), r);
+    });
+  } catch (e) { lama.style.viewTransitionName = ""; return update(); }
+  t.finished.catch(() => {}).finally(() => $$("[style*='view-transition-name']").forEach(el => el.style.viewTransitionName = ""));
+  return t;
+}
 function buka() {
+  const d = VT_DARI; VT_DARI = null;
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tanya";
+  const skrg = $(".view.on");
+  if (!VT_OK || !skrg || skrg.id === "v-" + v) return bukaIsi();
+  vtJalan(bukaIsi, d && d.isConnected ? d : null);
+}
+function bukaIsi() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "tanya";
   $$(".view").forEach(el => el.classList.toggle("on", el.id === "v-" + v));
   $$(".nav a").forEach(a => { if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -811,8 +851,8 @@ function buka() {
   if (v === "catur") ctkMuat();
   if (v === "pustaka") pkMuat();
   if (v === "proyek") pjMuat();
-  if (v === "paket" && SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); buka(); aturBuka("paket"); return; }
-  if (v === "atur") { if (SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); buka(); aturBuka("personal"); return; } atMuat(); }
+  if (v === "paket" && SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); bukaIsi(); aturBuka("paket"); return; }
+  if (v === "atur") { if (SAYA && SAYA.beta) { history.replaceState(null, "", "#tanya"); bukaIsi(); aturBuka("personal"); return; } atMuat(); }
   document.title = { tanya: "MCI Cakra", sumber: "Sumber · MCI Cakra", adu: "Adu Model · MCI Cakra", catur: "Adu Catur · MCI Cakra", pustaka: "Library · MCI Cakra", proyek: "Proyek · MCI Cakra", atur: "Memori · MCI Cakra", rakit: "Rakit · MCI Cakra", paket: "Paket · MCI Cakra" }[v];
 }
 addEventListener("hashchange", buka);
@@ -908,7 +948,7 @@ async function bukaOb(id) {
   let o = OB.find(x => x.id === id);
   if (!o && CARI) { const c = CARI.find(x => x.id === id); if (c) { o = { id: c.id, judul: c.judul, waktu: c.waktu, folder: c.folder }; OB.unshift(o); } }
   if (!o) return;
-  AKTIF = id; PILIH = null; location.hash = "#tanya"; renderRiw(); await obPastikan(o); renderObrol();
+  AKTIF = id; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); await obPastikan(o); renderObrol();
 }
 function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
@@ -1544,7 +1584,7 @@ async function pkMuat() {
 $("#pkIsi").onclick = async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.pkf !== undefined) { PK_F = b.dataset.pkf; pkMuat(); return; }
-  if (b.dataset.pkbuka) { bukaOb(b.dataset.pkbuka); return; }
+  if (b.dataset.pkbuka) { VT_DARI = b.closest("li") || b; bukaOb(b.dataset.pkbuka); return; }
   if (b.dataset.pkhapus) { if (!confirm("Hapus folder ini? Obrolan di dalamnya tidak ikut terhapus.")) return; try { await api("/api/cakra/folder/" + b.dataset.pkhapus, { method: "DELETE" }); if (String(PK_F) === b.dataset.pkhapus) PK_F = ""; pkMuat(); } catch (er) { toast(er.message); } return; }
   if (b.dataset.pkganti) { const n = prompt("Nama baru folder:"); if (!n) return; try { await api("/api/cakra/folder/" + b.dataset.pkganti, { method: "POST", body: { nama: n } }); pkMuat(); } catch (er) { toast(er.message); } }
 };
@@ -1960,10 +2000,10 @@ function pjRenderDaftar() {
     ${PJ.batas ? `<p class="mute" style="font-size:13px;margin:0">Paketmu: maksimal ${PJ.batas.proyek} proyek dan ${PJ.batas.file} berkas per proyek.</p>` : ""}`;
   const kp = $("#pjKePaket"); if (kp) kp.onclick = () => aturBuka("paket");
   const f = $("#pjBaru"); if (f) f.onsubmit = async e => { e.preventDefault(); try { PJ.d = await api("/api/cakra/proyek", { method: "POST", body: { nama: $("#pjNama").value, tim: !!($("#pjTim") && $("#pjTim").checked) } }); toast("Proyek dibuat"); pjRenderDetail(); pjMuatDaftarDiam(); } catch (er) { toast(er.message); } };
-  $$(".pj-kartu").forEach(b => b.onclick = () => pjDetail(+b.dataset.pj));
+  $$(".pj-kartu").forEach(b => b.onclick = () => pjDetail(+b.dataset.pj, b));
 }
 async function pjMuatDaftarDiam() { try { const d = await api("/api/cakra/proyek"); PJ.daftar = d.proyek; PJ.batas = d.batas; PJ.terkunci = d.terkunci; } catch (e) {} }
-async function pjDetail(id) { try { PJ.d = await api("/api/cakra/proyek/" + id); } catch (e) { toast(e.message); PJ.d = null; return pjRenderDaftar(); } pjRenderDetail(); }
+async function pjDetail(id, dari) { try { PJ.d = await api("/api/cakra/proyek/" + id); } catch (e) { toast(e.message); PJ.d = null; return pjRenderDaftar(); } if (dari && dari.isConnected) vtJalan(pjRenderDetail, dari); else pjRenderDetail(); }
 function pjRenderDetail() {
   const p = PJ.d;
   $("#pjIsi").innerHTML = `<button type="button" class="link" id="pjKembali" style="align-self:flex-start;text-decoration:none">← Semua proyek</button>

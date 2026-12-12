@@ -20882,7 +20882,13 @@ footer{border-top:1px solid var(--line);padding:22px max(5vw,18px);color:var(--m
 .grid.tiga{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.grid.dua{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}h2.sub{font:600 26px "MCI Serif",Georgia,serif;margin:34px 0 14px}
 .paket{position:relative;display:flex;flex-direction:column}.paket .btn{margin-top:auto;align-self:flex-start}.paket ul{margin-bottom:14px}.paket h3{font:600 13px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:16px 0 4px}.paket ul{padding-left:20px;margin:6px 0 4px}.paket li{margin:4px 0;font-size:15px}
 .lencana{position:absolute;top:-11px;right:16px;background:#E3B54F;color:#0E2350;font:700 12px system-ui;padding:4px 12px;border-radius:999px}.promo{background:light-dark(#FFF3D6,#2a2410);border:1px solid #E3B54F;border-radius:12px;padding:9px 12px;font-size:14.5px;margin:10px 0}
-@media(max-width:600px){table{font-size:13.5px}th,td{padding:8px 6px}}</style>"""
+@media(max-width:600px){table{font-size:13.5px}th,td{padding:8px 6px}}
+header{view-transition-name:hdr}header .merek img{view-transition-name:logo}main h1{view-transition-name:judul}main{view-transition-name:isi}
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}
+::view-transition-old(isi){animation:vtKeluar .16s ease both}::view-transition-new(isi){animation:vtMasuk .28s cubic-bezier(.2,.8,.2,1) both}
+::view-transition-group(judul),::view-transition-group(logo){animation-duration:.4s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}}
+@keyframes vtKeluar{to{opacity:0;transform:translateY(-6px)}}@keyframes vtMasuk{from{opacity:0;transform:translateY(10px)}}
+</style>"""
 
 
 CK_HARGA_KV_GRATIS = "<li>Kanvas: khusus Cakra Plus</li>"
