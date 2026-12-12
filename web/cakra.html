@@ -9,6 +9,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-regular.woff) format("woff");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-medium.woff) format("woff");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-bold.woff) format("woff");font-weight:600 800;font-style:normal;font-display:swap}
 @font-face{font-family:"MCI Serif";src:url(/aset/mci-serif-roman.woff) format("woff");font-weight:400 600;font-style:normal;font-display:swap}
 @font-face{font-family:"MCI Serif";src:url(/aset/mci-serif-italic.woff) format("woff");font-weight:400 600;font-style:italic;font-display:swap}
 :root[data-tema=gelap]{--bg:#081428;--panel:#0F1F3B;--panel2:#0B1A33;--ink:#F1E8D6;--mute:#9AA6BA;--line:#294167;--line2:#1C2E4E;--accent:#38D6FF;--accentInk:#061229;--accentText:#38D6FF;--signal:#F2A65A;--hi:#13284A;
@@ -16,7 +19,7 @@
 :root[data-tema=terang]{--bg:#E7EDEF;--panel:#FFFFFF;--panel2:#EEF3F4;--ink:#0D2B36;--mute:#4E6670;--line:#C9D6DB;--line2:#DCE5E8;--accent:#0E5A6B;--accentInk:#FFFFFF;--accentText:#0E5A6B;--signal:#E8702A;--hi:#DCEBEE;
   --side:#0D2B36;--sideInk:#E2ECEF;--sideMute:#9FB8C1;--sideLine:#23485A;--sideLine2:#3A6272;--sideAccent:#9FE3F0;--ok:#17703F;--bad:#B4321F;color-scheme:light}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Instrument Sans",system-ui,sans-serif;font-size:16px}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"MCI Sans",system-ui,sans-serif;font-size:16px;letter-spacing:.004em;font-feature-settings:"calt","kern"}
 a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -80,15 +83,15 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 .saran a span{font-size:13.5px;color:var(--mute);white-space:nowrap}
 .tanyaku{margin:26px 0 6px;font-size:14px;color:var(--mute)}
 .tanyaku+h2{font-family:"MCI Serif",serif;font-weight:400;font-size:clamp(24px,3vw,32px);line-height:1.22;margin:0 0 22px}
-.jwb{font-family:"MCI Serif",serif;font-size:19px;line-height:1.65}
+.jwb{font-family:"MCI Sans",system-ui,sans-serif;font-size:17.5px;line-height:1.72;letter-spacing:.006em}
 .jwb p{margin:0 0 14px}
 .jwb ul,.jwb ol{margin:0 0 14px;padding-left:24px}
 .jwb li{margin-bottom:6px}
-.jwb h3{font-family:"Instrument Sans",sans-serif;font-size:17px;margin:20px 0 8px}
+.jwb h3{font-family:"MCI Sans",sans-serif;font-size:17px;margin:20px 0 8px}
 .jwb code{font-family:ui-monospace,Menlo,monospace;font-size:14.5px;background:var(--panel2);padding:1px 5px;border-radius:4px}
 .jwb pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.55}
 .jwb pre code{background:none;padding:0}
-sup.rj a{font-family:"Instrument Sans",sans-serif;font-size:11.5px;font-weight:600;color:var(--accentText);text-decoration:none;padding:0 1px}
+sup.rj a{font-family:"MCI Sans",sans-serif;font-size:11.5px;font-weight:600;color:var(--accentText);text-decoration:none;padding:0 1px}
 .aksi{display:flex;flex-wrap:wrap;gap:22px;margin:4px 0 8px}
 .catat{font-size:13.5px;color:var(--mute);margin:0 0 10px}
 .tunggu{font-size:15px;color:var(--mute);display:flex;align-items:center;gap:10px;padding:10px 0}
@@ -233,7 +236,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 @media (max-width:760px){.aturp{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 16px)}.aturp nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}.aturp nav h2{display:none}.aturp nav button{flex:none}.aturp .isi-p{padding:18px 16px 26px}}
 /* kanvas (11 Des 2026) */
 .tblw{overflow-x:auto;margin:0 0 16px}
-.jwb table,.kv-dok table,.kv-tbl table{border-collapse:collapse;width:100%;font-family:"Instrument Sans",system-ui,sans-serif;font-size:14.5px;line-height:1.45}
+.jwb table,.kv-dok table,.kv-tbl table{border-collapse:collapse;width:100%;font-family:"MCI Sans",system-ui,sans-serif;font-size:14.5px;line-height:1.45}
 .jwb th,.jwb td,.kv-dok th,.kv-dok td,.kv-tbl th,.kv-tbl td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 .jwb th,.kv-dok th,.kv-tbl th{background:var(--panel);font-weight:600}
 .kvp{flex:1.5 1 480px;min-width:0;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel2);position:sticky;top:0;height:calc(100vh - 62px);align-self:flex-start}
@@ -1618,7 +1621,7 @@ function cetakPdf(m, tanya) {
   const S = m.sumber || [], tgl = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
   w.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc((tanya || "Jawaban").slice(0, 60))} · MCI Cakra</title>
   <style>@font-face{font-family:"MCI Serif";src:url(${location.origin}/aset/mci-serif-roman.woff) format("woff")}@page{size:A4;margin:18mm 18mm 20mm}
-  body{font:11.5pt/1.6 "Instrument Sans",system-ui,sans-serif;color:#0B1830;margin:0}header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #081428;padding-bottom:10px;margin-bottom:18px}
+  body{font:11.5pt/1.6 "MCI Sans",system-ui,sans-serif;color:#0B1830;margin:0}header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #081428;padding-bottom:10px;margin-bottom:18px}
   header img{width:46px;height:46px;border-radius:10px}header b{font:600 18pt "MCI Serif",Georgia,serif;display:block}header span{font-size:9.5pt;color:#4A5873}
   h1{font:500 17pt/1.25 "MCI Serif",Georgia,serif;margin:0 0 4px}.meta{font-size:9.5pt;color:#4A5873;margin:0 0 16px}h3{font:600 13pt "MCI Serif",Georgia,serif;margin:14px 0 4px}
   pre{background:#F1F4F9;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:9.5pt}sup a{color:#1F4FE0;text-decoration:none}ol.s{font-size:9.5pt;padding-left:18px}ol.s a{color:#1F4FE0;word-break:break-all}
