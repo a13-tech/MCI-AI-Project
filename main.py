@@ -20803,12 +20803,10 @@ CK_HAL_ISI = {
 <h2>Batasan</h2><ul><li>Jawaban bisa keliru atau tertinggal dari berita terbaru, terutama tanpa penelusuran web.</li><li>Dialek daerah dan istilah sangat khusus belum selalu dipahami dengan baik.</li><li>Pembuat gambar menolak permintaan yang tidak pantas untuk pengguna 13 tahun ke atas.</li></ul>
 <p class="catat">Data pemakaian mesin MCI dipakai untuk riset pengembangan AI MCI tanpa nama akunmu. Lihat <a href="/cakra/syarat">syarat dan privasi</a>.</p>"""),
 "harga": ("Harga", """
-<p class="lead">Mulai gratis. Butuh lebih? Cakra Plus bisa dicoba gratis 3 hari.</p>
-<div class="grid dua">
-<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><ul><li>15 pertanyaan riset per hari (2 jawaban lengkap, sisanya mode hemat: ringkas, tetap bersumber)</li><li>10 Adu Model per hari</li><li>3 gambar per hari</li><li>100 permintaan API per hari, 20 per menit</li><li>Library, memori, kecerdasan personal, unduh PDF</li><li>AI milikmu sendiri tanpa batas</li><!--KVGRATIS--></ul><a class="btn" href="/cakra">Mulai gratis</a></section>
-<section class="paket utama"><h2>Cakra Plus</h2><p class="hrg">Rp25.000 <small>per bulan</small></p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul><li>150 pertanyaan riset per hari</li><li>40 Adu Model per hari</li><li>15 gambar per hari</li><li>1.000 permintaan API per hari</li><li>Sambungkan sampai 5 server MCP</li><!--KVPLUS--></ul><a class="btn" href="/cakra#paket">Coba gratis 3 hari</a></section><!--PRO-->
-</div>
-<h2>Uji coba dan pembayaran</h2><ul><li>Uji coba gratis berlaku 3 hari sejak diklaim, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 20 Desember 2026 pukul 23.59 WIB.</li><li>Setelah uji coba, langganan lewat tombol WhatsApp di tab Paket. Bayar dengan QRIS atau virtual account; paket diaktifkan setelah pembayaran dikonfirmasi.</li></ul>
+<p class="lead">Mulai gratis. Butuh lebih? Cakra Plus bisa dicoba gratis 3 hari, dan tim punya paket sendiri.</p>
+<!--PAKET-->
+<!--PROMO-->
+<h2>Uji coba dan pembayaran</h2><ul><li>Uji coba gratis berlaku 3 hari sejak diklaim, sekali per akun. Klaim di Cakra → ikon gerigi → Paket, paling lambat Minggu, 20 Desember 2026 pukul 23.59 WIB.</li><li>Setelah uji coba, langganan lewat tombol WhatsApp di tab Paket. Bayar dengan QRIS atau virtual account; paket diaktifkan setelah pembayaran dikonfirmasi.</li><!--BAYARTIM--></ul>
 <p class="catat">Kuota dihitung ulang setiap hari pukul 00.00 WIB.</p>"""),
 "dokumentasi": ("Dokumentasi API", """
 <p class="lead">API Cakra mengikuti format chat completions yang sama dengan OpenAI, jadi pustaka OpenAI bisa langsung dipakai.</p>
@@ -20851,6 +20849,9 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 pre{background:#081428;color:#E6EEFF;padding:16px;border-radius:14px;overflow-x:auto;font-size:14px}code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}
 a{color:var(--acc2)}.catat{color:var(--mute);font-size:14.5px;margin-top:26px}article{margin-bottom:14px}
 footer{border-top:1px solid var(--line);padding:22px max(5vw,18px);color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px}
+.grid.tiga{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.grid.dua{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}h2.sub{font:600 26px "MCI Serif",Georgia,serif;margin:34px 0 14px}
+.paket{position:relative;display:flex;flex-direction:column}.paket .btn{margin-top:auto;align-self:flex-start}.paket ul{margin-bottom:14px}.paket h3{font:600 13px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:16px 0 4px}.paket ul{padding-left:20px;margin:6px 0 4px}.paket li{margin:4px 0;font-size:15px}
+.lencana{position:absolute;top:-11px;right:16px;background:#E3B54F;color:#0E2350;font:700 12px system-ui;padding:4px 12px;border-radius:999px}.promo{background:light-dark(#FFF3D6,#2a2410);border:1px solid #E3B54F;border-radius:12px;padding:9px 12px;font-size:14.5px;margin:10px 0}
 @media(max-width:600px){table{font-size:13.5px}th,td{padding:8px 6px}}</style>"""
 
 
@@ -20877,6 +20878,62 @@ CK_HARGA_PRO_RILIS = ('<section class="paket"><h2>Cakra Professional</h2><p clas
                       '<li>Kanvas: 10 kanvas baru dan 20 revisi per bulan</li><li>Sambungkan sampai 10 server MCP</li></ul><a class="btn" href="/cakra#paket">Langganan Professional</a></section>')
 
 
+def _ck_li(*xs):
+    return "".join(f"<li>{x}</li>" for x in xs if x)
+
+
+def ck_harga_blok(f8, kv, pro, pro_rilis, tim):
+    """Kartu paket di /cakra/harga: individual (Gratis, Plus, Professional) lalu tim (Startup, Startup Select). Angka tim diambil dari konstanta kuota,
+    bagian fitur baru, Kanvas/Professional, dan paket tim hanya tampil bila bendera masing-masing sudah dibuka (atau yang melihat CEO)."""
+    fk = CK_F_KUOTA
+    def fbaris(i):
+        return (f"Kuis {fk['kuis'][i]}, baca link {fk['baca'][i]}, analisis data {fk['data'][i]}, Laporan Riset {fk['laporan'][i]} per hari") if f8 else ""
+    gratis = ('<section class="paket"><h2>Gratis</h2><p class="hrg">Rp0</p><p>Cukup untuk mulai riset dan mencoba semua mesin.</p><ul>'
+              + _ck_li("15 pertanyaan riset per hari (2 jawaban lengkap, sisanya mode hemat: ringkas, tetap bersumber)", "10 Adu Model per hari", "3 gambar per hari",
+                       "100 permintaan API per hari, 20 per menit", "Library, memori, kecerdasan personal, unduh PDF", "AI milikmu sendiri tanpa batas",
+                       "Kanvas: khusus Cakra Plus" if kv else "", fbaris(0), "Mode suara langsung dan bagikan obrolan" if f8 else "")
+              + '</ul><a class="btn" href="/cakra">Mulai gratis</a></section>')
+    plus = ('<section class="paket utama"><span class="lencana">Paling populer</span><h2>Cakra Plus</h2><p class="hrg">Rp25.000 <small>per bulan</small></p>'
+            '<p class="promo">Promo: gratis 3 hari, sekali per akun. Klaim sampai Minggu, 20 Desember 2026 pukul 23.59 WIB.</p><p>Bantu kami riset menjadi perusahaan AI pertama di Indonesia.</p><ul>'
+            + _ck_li("150 pertanyaan riset per hari", "40 Adu Model per hari", "15 gambar per hari", "1.000 permintaan API per hari", "Sambungkan sampai 5 server MCP",
+                     "Kanvas: 1 kanvas baru dan 1 revisi per bulan" if kv else "", fbaris(1),
+                     f"Proyek: {CK_PROYEK_BATAS['plus'][0]} proyek, {CK_PROYEK_BATAS['plus'][1]} berkas per proyek" if f8 else "")
+            + '</ul><a class="btn" href="/cakra#paket">Coba gratis 3 hari</a></section>')
+    if not pro:
+        prok = ""
+    elif pro_rilis:
+        prok = ('<section class="paket"><h2>Cakra Professional</h2><p class="hrg">Rp50.000 <small>per bulan</small></p><p>Untuk yang butuh Kanvas dan kuota jauh lebih besar.</p><ul>'
+                + _ck_li("400 pertanyaan riset per hari", "100 Adu Model per hari", "40 gambar per hari", "5.000 permintaan API per hari",
+                         "Kanvas: 10 kanvas baru dan 20 revisi per bulan", "Sambungkan sampai 10 server MCP", fbaris(2),
+                         f"Proyek: {CK_PROYEK_BATAS['pro'][0]} proyek, {CK_PROYEK_BATAS['pro'][1]} berkas per proyek" if f8 else "")
+                + '</ul><a class="btn" href="/cakra#paket">Langganan Professional</a></section>')
+    else:
+        prok = CK_HARGA_PRO
+    h = '<h2 class="sub">Paket individual</h2><div class="grid tiga">' + gratis + plus + prok + '</div>'
+    if not tim:
+        return h
+    def kuota(j):
+        q, ft, kv_, py = CK_TIM_KUOTA[j], CK_TIM_FITUR[j], CK_TIM_KANVAS[j], CK_TIM_PROYEK[j]
+        per = _ck_li(f"{q['tanya']} pertanyaan riset per hari", f"{q['adu']} Adu Model per hari",
+                     (f"Kuis {ft['kuis']}, baca link {ft['baca']}, analisis data {ft['data']}, Laporan Riset {ft['laporan']} per hari") if f8 else "")
+        pat = _ck_li(f"{q['gambar']} gambar per hari", f"{q['api']:,} permintaan API per hari".replace(",", "."), f"Kanvas: {kv_['baru']} kanvas baru dan {kv_['revisi']} revisi per bulan" if kv else "",
+                     f"{py} Proyek Tim, {CK_TIM_PROYEK_FILE} berkas per proyek" if f8 else "")
+        return per, pat
+    pa, pb = kuota("startup")
+    sa, sb = kuota("select")
+    slot = ck_select_slot()
+    startup = ('<section class="paket"><h2>Cakra Startup</h2><p class="hrg">Rp110.000 <small>per tim per bulan</small></p>'
+               f'<p>Untuk tim kecil: sampai {CK_TIM_MAKS} orang dalam satu langganan, gabung lewat kode atau tautan undangan.</p>'
+               f'<h3>Tiap anggota mendapat</h3><ul>{pa}</ul><h3>Dipakai bersama satu tim</h3><ul>{pb}</ul>'
+               f'<a class="btn" href="https://wa.me/{CK_WA_BAYAR}?text=Halo%20MCI%2C%20saya%20mau%20langganan%20Cakra%20Startup" rel="noopener">Pesan lewat WhatsApp</a></section>')
+    select = ('<section class="paket utama"><span class="lencana">Terbatas</span><h2>Cakra Startup Select</h2><p class="hrg">Rp0 <small>bulan pertama</small></p>'
+              f'<p class="promo">Promo: bulan pertama gratis, bulan ke-2 dan ke-3 Rp90.000 per tim. Slot terbatas: sementara {slot} tim.</p>'
+              f'<p>Untuk startup yang sedang membangun sesuatu. Daftar dulu, CEO MCI menyetujui. Berlaku 3 bulan, lalu otomatis menjadi Cakra Startup.</p>'
+              f'<h3>Tiap anggota mendapat</h3><ul>{sa}</ul><h3>Dipakai bersama satu tim</h3><ul>{sb}<li>Lencana Select di tim kalian</li><li>Maksimal {CK_TIM_MAKS} orang</li></ul>'
+              + ('<a class="btn" href="/cakra#paket">Daftar Startup Select</a>' if slot > 0 else '<span class="btn mati" aria-disabled="true">Slot penuh</span>') + '</section>')
+    return h + '<h2 class="sub">Paket tim</h2><div class="grid dua">' + startup + select + '</div>'
+
+
 @app.route("/cakra/<hal>")
 def cakra_hal_publik(hal):
     if hal not in CK_HAL_ISI:
@@ -20885,12 +20942,18 @@ def cakra_hal_publik(hal):
     cache = "public, max-age=600"
     if hal == "changelog":   # entri rilis 12 Des baru muncul setelah jamnya tiba
         isi = isi.replace("<!--RILIS1212-->", (CK_CHANGELOG_F8 if ck_f8_publik() else "") + (CK_CHANGELOG_1212 if ck_pro_tersedia() else ""))
-    if hal == "harga":   # Kanvas + kartu Professional baru tampil bila Kanvas dirilis ke publik; sebelum itu hanya untuk CEO
+    if hal == "harga":   # tiap bagian baru tampil bila benderanya dibuka; sebelum itu hanya CEO yang melihatnya (halaman jadi private)
         r_ = role()
-        publik, ceo_ = kanvas_publik(), bool(r_ and is_admin(r_))
-        tampil = publik or ceo_
-        isi = isi.replace("<!--KVGRATIS-->", CK_HARGA_KV_GRATIS if tampil else "").replace("<!--KVPLUS-->", CK_HARGA_KV_PLUS if tampil else "").replace("<!--PRO-->", (CK_HARGA_PRO_RILIS if ck_pro_tersedia() else CK_HARGA_PRO) if tampil else "")
-        if tampil and not publik:
+        ceo_ = bool(r_ and is_admin(r_))
+        kv_pub, f8_pub, tim_pub = kanvas_publik(), ck_f8_publik(), ck_startup_publik()
+        kv, f8, tim = kv_pub or ceo_, f8_pub or ceo_, tim_pub or ceo_
+        isi = isi.replace("<!--PAKET-->", ck_harga_blok(f8, kv, kv, ck_pro_tersedia(), tim))
+        promo = '<h2>Promo yang sedang berjalan</h2><ul><li><b>Cakra Plus gratis 3 hari</b>, sekali per akun, klaim sampai Minggu, 20 Desember 2026 pukul 23.59 WIB.</li>'
+        if tim:
+            promo += f'<li><b>Cakra Startup Select: bulan pertama gratis</b>, lalu Rp90.000 per tim untuk bulan ke-2 dan ke-3. Slot terbatas, sementara {ck_select_slot()} tim.</li>'
+        isi = isi.replace("<!--PROMO-->", promo + "</ul>")
+        isi = isi.replace("<!--BAYARTIM-->", "<li>Paket tim dipesan lewat WhatsApp yang sama. Startup Select lewat pendaftaran dan persetujuan CEO MCI.</li>" if tim else "")
+        if (kv and not kv_pub) or (f8 and not f8_pub) or (tim and not tim_pub):
             cache = "private, no-store"
     nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
     h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
