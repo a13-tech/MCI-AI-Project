@@ -21156,6 +21156,72 @@ def _mcp_deklarasi(servers):
     return decl, peta
 
 
+# ---------- Hydrogen ramai -> Cakra pindah ke mesin cadangan gratis (CEO 12 Des 2026) ----------
+# Hydrogen (gratis) sering penuh. Kalau gagal karena penuh/sibuk/kelamaan, jawaban diambil dari antrean cadangan Panel CEO
+# (Groq dkk.) tanpa menunggu. Tidak memakai Gemini berbayar sebagai cadangan. Setelah CK_HYD_GAGAL kali gagal dalam CK_HYD_JENDELA detik,
+# Hydrogen diistirahatkan CK_HYD_ISTIRAHAT detik supaya pengguna berikutnya tidak ikut menunggu. Analogi: loket gratis penuh, antrean dialihkan ke loket sebelah.
+CK_HYD_GAGAL, CK_HYD_JENDELA, CK_HYD_ISTIRAHAT, CK_HYD_TIMEOUT_MS = 3, 60, 120, 60000
+_CK_HYD = {"gagal": [], "istirahat": 0.0}
+_CK_SIBUK_TANDA = _GEMINI_PENUH + ("500", "502", "504", "INTERNAL", "DEADLINE", "timed out", "timeout", "ReadTimeout", "ConnectError", "Connection")
+
+
+def _ck_mesin_sibuk(e):
+    t = str(e)
+    return any(x.lower() in t.lower() for x in _CK_SIBUK_TANDA)
+
+
+def _ck_hyd_istirahat():
+    return time.time() < _CK_HYD["istirahat"]
+
+
+def _ck_hyd_gagal(e):
+    now = time.time()
+    _CK_HYD["gagal"] = [t for t in _CK_HYD["gagal"] if now - t < CK_HYD_JENDELA] + [now]
+    if len(_CK_HYD["gagal"]) >= CK_HYD_GAGAL:
+        _CK_HYD["istirahat"] = now + CK_HYD_ISTIRAHAT
+        _CK_HYD["gagal"] = []
+        log.warning("Hydrogen ramai (%s): Cakra dialihkan ke mesin cadangan %d detik", str(e)[:100], CK_HYD_ISTIRAHAT)
+
+
+def _ck_hyd_ok():
+    _CK_HYD["gagal"] = []
+    _CK_HYD["istirahat"] = 0.0
+
+
+CK_CADANGAN_SISTEM = ("\nCATATAN TEKNIS: kali ini kamu menjawab tanpa akses internet dan tanpa penelusuran web. Jangan menulis penanda rujukan seperti [1], jangan mengarang tautan, "
+                      "sumber, kutipan, atau angka terbaru. Kalau pertanyaan butuh data terkini atau sumber, jawab dari pengetahuan umum lalu katakan terus terang bahwa kamu belum memeriksanya ke sumber.")
+
+
+def _ck_jawab_cadangan(sistem, riwayat, teks_ekstra, pesan, batas_token, ada_berkas, mode, pj, t0):
+    """Jawaban dari mesin cadangan (hanya teks). Balik respons Flask, atau None kalau semua cadangan gagal."""
+    sis = sistem + CK_CADANGAN_SISTEM
+    if ada_berkas:
+        sis += " Pengguna melampirkan gambar/PDF yang tidak bisa kamu lihat kali ini; katakan terus terang dan minta mereka mengulang sebentar lagi bila isinya penting."
+    isi = [{"role": "assistant" if h.get("role") == "model" else "user", "content": str(h.get("text") or "")} for h in riwayat if h.get("text")]
+    isi.append({"role": "user", "content": (teks_ekstra + "\n\n" if teks_ekstra else "") + pesan})
+    try:
+        teks, penyedia = cadangan_jalan(sis, isi, maks=min(int(batas_token), 3000))
+    except Exception as e:
+        log.warning("Cakra: semua mesin cadangan gagal: %s", str(e)[:160])
+        return None
+    teks = re.sub(r"\s*\[\d+\]", "", _cakra_bersih(teks)).strip()
+    if not teks:
+        return None
+    detik = round(time.time() - t0, 1)
+    catatan = "Mesin utama sedang ramai, jadi jawaban ini dibuat mesin cadangan tanpa penelusuran web dan tanpa sumber. Cek ulang hal penting, atau tanya lagi nanti untuk jawaban bersumber."
+    if ada_berkas:
+        catatan += " Gambar/PDF yang kamu lampirkan tidak terbaca kali ini."
+    jalur = [{"judul": "Memahami pertanyaan", "ket": pesan[:90]},
+             {"judul": "Mesin utama sedang ramai", "ket": "Dialihkan otomatis ke mesin cadangan (tanpa penelusuran web)"}]
+    if pj:
+        jalur.append({"judul": f"Membuka proyek {pj[2]}", "ket": "Instruksi dan berkas teks proyek ikut dibaca"})
+    jalur.append({"judul": "Tiba di jawaban", "ket": f"Selesai dalam {detik} detik"})
+    out = {"jawaban": latex_bersih(teks), "sumber": [], "kueri": [], "jalur": jalur, "detik": detik, "dicari": False, "catatan": catatan, "mode": mode, "alat": [], "cadangan": True}
+    if pj:
+        out["proyek"] = pj[2]
+    return jsonify(out)
+
+
 def _cakra_tanya_jalan(d, pesan):
     riwayat = [{"role": h.get("role"), "text": str(h.get("text") or "")[:4000]} for h in (d.get("riwayat") if isinstance(d.get("riwayat"), list) else []) if isinstance(h, dict)][-12:]
     mode = str(d.get("mode") or "").lower()
@@ -21217,22 +21283,54 @@ def _cakra_tanya_jalan(d, pesan):
             alat_.append(types.Tool(function_declarations=fdecl))
         if alat_:
             cfg["tools"] = alat_
+        if kh:   # Hydrogen gratis sering macet: batasi waktu tunggu supaya pindah ke cadangan tidak terlambat
+            try:
+                cfg["http_options"] = types.HttpOptions(timeout=CK_HYD_TIMEOUT_MS)
+            except Exception:
+                pass
         return cl.models.generate_content(model=model, contents=isi, config=types.GenerateContentConfig(**cfg))
 
+    def cadangan():
+        """Alihkan ke mesin cadangan gratis; None kalau tidak berlaku atau semua cadangan gagal."""
+        ada_berkas = bool(lampiran) or any(not getattr(p_, "text", None) for p_ in ekstra)
+        teks_ekstra = "\n\n".join(p_.text for p_ in ekstra if getattr(p_, "text", None))
+        return _ck_jawab_cadangan(sistem, riwayat, teks_ekstra, pesan, batas_token, ada_berkas, mode, pj, t0)
+
     dicari, catatan = dalam, ""
-    try:
-        res = jalan(dalam)
-    except Exception as e:
-        if not dalam:
-            log.warning("Cakra gagal menjawab: %s", e)
-            return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e))}), 502
-        log.warning("Cakra: penelusuran gagal, jawab tanpa penelusuran: %s", e)
-        dicari, catatan = False, ("Saat memakai alat MCP, jawaban ini tanpa penelusuran web." if fdecl else "Penelusuran web sedang tidak tersedia, jadi jawaban ini tanpa sumber.")
+    res = None
+    if kh and _ck_hyd_istirahat():   # Hydrogen sedang diistirahatkan: langsung ke cadangan
+        r_ = cadangan()
+        if r_ is not None:
+            return r_
+    else:
         try:
-            res = jalan(False)
-        except Exception as e2:
-            log.warning("Cakra gagal menjawab: %s", e2)
-            return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e2))}), 502
+            res = jalan(dalam)
+            if kh:
+                _ck_hyd_ok()
+        except Exception as e:
+            if kh and _ck_mesin_sibuk(e):
+                _ck_hyd_gagal(e)
+                r_ = cadangan()
+                if r_ is not None:
+                    return r_
+                return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e))}), 502
+            if not dalam:
+                log.warning("Cakra gagal menjawab: %s", e)
+                return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e))}), 502
+            log.warning("Cakra: penelusuran gagal, jawab tanpa penelusuran: %s", e)
+            dicari, catatan = False, ("Saat memakai alat MCP, jawaban ini tanpa penelusuran web." if fdecl else "Penelusuran web sedang tidak tersedia, jadi jawaban ini tanpa sumber.")
+            try:
+                res = jalan(False)
+            except Exception as e2:
+                log.warning("Cakra gagal menjawab: %s", e2)
+                if kh and _ck_mesin_sibuk(e2):
+                    _ck_hyd_gagal(e2)
+                    r_ = cadangan()
+                    if r_ is not None:
+                        return r_
+                return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e2))}), 502
+    if res is None:   # Hydrogen diistirahatkan dan semua cadangan gagal
+        return jsonify({"error": "Cakra sedang ramai sekali. Coba lagi beberapa menit lagi."}), 503
     def catat_usage(rs):
         try:
             u = rs.usage_metadata
