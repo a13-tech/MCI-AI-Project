@@ -21400,13 +21400,14 @@ def api_cakra_sambutan():
 def _ck_tanya_mesin(ck, d, alias, pesan):
     """Tanya dengan mesin MCI selain 7.5 Cipher yang dipilih pengguna. Hanya teks: tanpa penelusuran web, lampiran, link, atau data.
     Kuota Tanya sudah terpotong oleh pemanggil; dikembalikan bila gagal."""
-    nama = _CAKRA_NAMA[alias]
+    segera = alias == CAKRA_SEGERA["id"]   # hanya CEO sampai sini
+    asli, nama = ("argon", CAKRA_SEGERA["nama"]) if segera else (_CAKRA_ASLI[alias], _CAKRA_NAMA[alias])
     if str(d.get("jenis") or "riset") != "riset" or d.get("lampiran") or d.get("proyek") not in (None, ""):
         _ck_balik(ck, "tanya")
         return jsonify({"error": f"Lampiran, proyek, gambar, dan fitur khusus hanya bisa dengan 7.5 Cipher. Ganti mesin ke 7.5 Cipher untuk memakainya."}), 400
-    if not adu_siap(_CAKRA_ASLI[alias]):
+    if not (_ck_segera_siap() if segera else adu_siap(asli)):
         _ck_balik(ck, "tanya")
-        return jsonify({"error": f"{nama} sedang tidak tersedia. Coba mesin lain."}), 503
+        return jsonify({"error": f"{nama} sedang tidak tersedia" + (" (batas biaya harian tercapai atau mesin belum siap; nyalakan 'Abaikan batas' di HQ bila perlu)" if segera else "") + ". Coba mesin lain."}), 503
     riw = [h for h in (d.get("riwayat") if isinstance(d.get("riwayat"), list) else []) if isinstance(h, dict) and h.get("text")][-12:]
     percakapan = "\n\n".join(("Asisten: " if h.get("role") == "model" else "Pengguna: ") + str(h.get("text"))[:4000] for h in riw)
     if not riw or str(riw[-1].get("text") or "").strip() != pesan.strip():
@@ -21414,7 +21415,7 @@ def _ck_tanya_mesin(ck, d, alias, pesan):
     percakapan += "\n\nAsisten:"
     sistem = _cakra_sistem(nama) + " Kamu menjawab tanpa penelusuran web, jadi tidak punya berita terbaru dan tidak bisa membuka link; katakan terus terang bila pertanyaannya butuh itu."
     t0 = time.time()
-    r = adu_satu(_CAKRA_ASLI[alias], percakapan, sistem)
+    r = adu_satu(asli, percakapan, sistem)
     if not r.get("ok"):
         _ck_balik(ck, "tanya")
         return jsonify({"error": _cakra_galat(r.get("teks"))}), 502
@@ -21455,10 +21456,10 @@ def api_cakra_tanya():
                         "alat": [], "alat_copilot": alat, "jenis": "copilot"})
     ck = _ck("tanya")
     alias = str(d.get("mesin") or "")
-    if alias == CAKRA_SEGERA["id"]:   # 8.0 Cipher belum rilis: tidak pernah jatuh diam-diam ke mesin lain
+    if alias == CAKRA_SEGERA["id"] and not ck["ceo"]:   # 8.0 Cipher belum rilis untuk publik: tidak pernah jatuh diam-diam ke mesin lain
         _ck_balik(ck, "tanya")
         return jsonify({"error": "8.0 Cipher masih " + CAKRA_SEGERA["segera"] + "."}), 400
-    if alias and alias != "zahravi" and alias in _CAKRA_ASLI:   # mesin pilihan pengguna (Pilihan B: teks saja, tanpa penelusuran web)
+    if alias and alias != "zahravi" and (alias in _CAKRA_ASLI or alias == CAKRA_SEGERA["id"]):   # mesin pilihan pengguna (Pilihan B: teks saja, tanpa penelusuran web)
         return _ck_tanya_mesin(ck, d, alias, pesan)
     d["_hemat"] = False
     try:   # Paket Gratis: 2 jawaban lengkap per hari, selebihnya mode hemat (kecuali pengguna memang memilih Kilat atau Mode suara)
@@ -23439,6 +23440,26 @@ _CAKRA_NAMA = {a: n for a, _, n in CAKRA_MESIN}
 # 8.0 Cipher (CEO 14 Des 2026): seri berikutnya belum dirilis. Di semua pemilih model tampil sebagai pilihan mati dengan keterangan masa uji coba.
 # Tidak punya mesin, tidak bisa dipanggil lewat API, dan tidak ada nama penyedia di sini. Hapus entri ini saat 8.0 Cipher resmi dirilis.
 CAKRA_SEGERA = {"id": "segera80", "nama": "8.0 Cipher", "siap": False, "segera": "dalam masa uji coba dan pembuatan"}
+
+
+def _ck_ceo():
+    return bool((_ck_konteks() or {}).get("ceo"))
+
+
+def _ck_segera_siap():
+    """8.0 Cipher untuk CEO (uji coba): memakai mesin berbayar utama, tunduk pada batas biaya harian."""
+    return bool(adu_siap("argon")) and not argon_habis()
+
+
+def _ck_mesin_daftar():
+    """Daftar mesin untuk pemilih. Tamu dan anggota: 8.0 Cipher mati. CEO: 8.0 Cipher bisa dipilih selama mesinnya siap dan batas biaya harian belum tercapai."""
+    L = [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN]
+    if _ck_ceo():
+        siap = _ck_segera_siap()
+        L.append({"id": CAKRA_SEGERA["id"], "nama": CAKRA_SEGERA["nama"], "siap": siap, "segera": "" if siap else "batas biaya harian tercapai"})
+    else:
+        L.append(dict(CAKRA_SEGERA))
+    return L
 _CAKRA_KATA_ASLI = re.compile(r"gemini|hydrogen|google|groq|llama|meta|mistral|mixtral|nvidia|nim|cloudflare|workers ai|qwen|deepseek|gemma|openai|gpt|anthropic|claude|cerebras",
                               re.I)
 
@@ -23469,7 +23490,7 @@ def _cakra_bersih(teks):
 @app.route("/api/cakra/mesin")
 def api_cakra_mesin():
     _ck()
-    return jsonify({"mesin": [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN] + [CAKRA_SEGERA], "skor": SET.get("cakra_skor") or {}})
+    return jsonify({"mesin": _ck_mesin_daftar(), "skor": SET.get("cakra_skor") or {}})
 
 
 @app.route("/api/cakra/adu", methods=["POST"])
@@ -23491,7 +23512,9 @@ def api_cakra_adu():
         set_save()
         return jsonify({"skor": skor})
     prompt = str(d.get("prompt") or "").strip()[:3000]
-    pilih = [a for a in dict.fromkeys(d.get("mesin") or []) if a in _CAKRA_ASLI and adu_siap(_CAKRA_ASLI[a])][:5]
+    ceo_ = _ck_ceo()
+    asli_ = lambda a: ("argon" if a == CAKRA_SEGERA["id"] and ceo_ and _ck_segera_siap() else _CAKRA_ASLI.get(a))   # 8.0 Cipher hanya untuk CEO
+    pilih = [a for a in dict.fromkeys(d.get("mesin") or []) if asli_(a) and adu_siap(asli_(a))][:5]
     if not prompt or len(pilih) < (1 if d.get("satu") else 2):
         _ck()
         return jsonify({"error": "Tulis soal dan pilih minimal 2 mesin yang siap"}), 400
@@ -23511,10 +23534,11 @@ def api_cakra_adu():
         log.debug("catatan video untuk adu gagal", exc_info=True)
 
     def kerja(a):
-        h = adu_satu(_CAKRA_ASLI[a], prompt_model, _cakra_sistem(_CAKRA_NAMA[a]))
+        nm_ = CAKRA_SEGERA["nama"] if a == CAKRA_SEGERA["id"] else _CAKRA_NAMA[a]
+        h = adu_satu(asli_(a), prompt_model, _cakra_sistem(nm_))
         if not h.get("ok"):
             log.warning("Cakra adu %s gagal: %s", a, h.get("teks"))
-        return {"mesin": a, "nama": _CAKRA_NAMA[a], "ok": bool(h.get("ok")), "detik": h.get("detik"),
+        return {"mesin": a, "nama": nm_, "ok": bool(h.get("ok")), "detik": h.get("detik"),
                 "teks": h["teks"] if h.get("ok") else _cakra_galat(h.get("teks"))}
     with ThreadPoolExecutor(max_workers=5) as ex:
         hasil = list(ex.map(kerja, pilih))
