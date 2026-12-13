@@ -30,8 +30,8 @@ button{cursor:pointer}
 .app{min-height:100vh;display:flex;flex-wrap:wrap}
 /* sisi kiri */
 .side{flex:1 1 240px;max-width:264px;padding:24px 18px;background:var(--side);color:var(--sideInk);border-right:1px solid var(--sideLine);display:flex;flex-direction:column;gap:20px;min-height:100vh}
-/* desktop: sisi kiri diam di tempat saat halaman digulir (seperti Claude); isinya sendiri bisa digulir kalau panjang */
-@media (min-width:801px){.side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain}}
+/* desktop/tablet: sisi kiri DIPASANG TETAP di layar (bukan ikut halaman), jadi tidak ikut bergerak/memantul saat chat digulir */
+@media (min-width:801px){.side{position:fixed;top:0;left:0;bottom:0;z-index:5;flex:none;width:264px;max-width:264px;min-height:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.utama{margin-left:264px}}
 .merek{display:flex;align-items:center;gap:10px;text-decoration:none}
 .merek img{width:30px;height:35px;object-fit:contain}
 .merek b{font-family:"MCI Serif",serif;font-size:25px;font-weight:600}
@@ -45,7 +45,15 @@ button{cursor:pointer}
 .riw button.buka.on{font-weight:600}
 .riw button.hapus{background:none;border:0;color:var(--sideMute);width:32px;height:32px;border-radius:6px}
 .riw small{display:block;color:var(--sideMute);font-size:12px;font-weight:400}
-.side .kaki{margin-top:auto;font-size:13px;line-height:1.5;color:var(--sideMute)}
+.riw.kecil li{border:0;gap:2px}.riw.kecil button.buka{padding:5px 8px;min-height:30px;font-size:13px;line-height:1.3;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.riw.kecil button.buka small{display:none}.riw.kecil button.buka.on{background:rgba(255,255,255,.09)}.riw.kecil button.hapus{width:26px;height:26px;opacity:.55;flex:none}
+.riw-semua{display:inline-block;margin:2px 0 0 8px;font-size:12.5px;color:var(--sideAccent)}
+.side{background:radial-gradient(120% 55% at 15% 100%,color-mix(in srgb,var(--sideAccent) 20%,transparent),transparent 62%),var(--side)}
+/* kartu bawah: kaca bening ala Apple ("liquid glass"), melayang menempel di dasar sisi kiri dan tidak ikut bergulir */
+.side .kaki{margin:auto -6px 0;position:sticky;bottom:0;padding:14px 16px 15px;font-size:13px;line-height:1.5;color:var(--sideMute);border-radius:24px;
+  background:linear-gradient(145deg,rgba(255,255,255,.20),rgba(255,255,255,.06) 55%,rgba(255,255,255,.12));border:1px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),0 10px 30px rgba(0,0,0,.38),0 2px 6px rgba(0,0,0,.25);
+  -webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%)}
 .side .kaki a{color:var(--sideAccent)}
 /* area utama */
 .utama{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
@@ -916,10 +924,12 @@ function simpanOb(sinkron = true) {
   if (SERVER && sinkron) { const o = obAktif(); if (o && o.pesan) { clearTimeout(simpanOb.t); simpanOb.t = setTimeout(() => api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { judul: o.judul, proyek: o.proyek || null, pesan: o.pesan.map(m => { const x = Object.assign({}, m); delete x.gambar; delete x._kz; delete x._pantau; return x; }) } }).catch(() => {}), 500); } }
 }
 function renderRiw() {
-  const L = CARI || OB;
+  const L = CARI || OB.slice(0, 3);   // tanpa pencarian: hanya 3 obrolan terbaru, kecil; sisanya di Library
+  $("#riw").classList.toggle("kecil", !CARI);
   $("#riwJudul").textContent = CARI ? `Hasil pencarian (${CARI.length})` : (SERVER ? "Riwayat obrolan" : "Riwayat di perangkat ini");
   $("#riw").innerHTML = L.length ? L.map(o => `<li><button type="button" class="buka${o.id === AKTIF ? " on" : ""}" data-id="${esc(o.id)}">${esc(o.judul)}<small>${esc(o.cuplik || tglPendek(o.waktu))}</small></button>${CARI ? "" : `<button type="button" class="hapus" data-hapus="${esc(o.id)}" aria-label="Hapus ${esc(o.judul)}">×</button>`}</li>`).join("")
     : `<li style="border:0;color:var(--sideMute);font-size:14px;padding:6px 0">${CARI ? "Tidak ada obrolan yang cocok." : "Belum ada riwayat."}</li>`;
+  if (!CARI && OB.length > 3) $("#riw").insertAdjacentHTML("beforeend", `<li style="border:0"><a href="#pustaka" class="riw-semua">Lihat semua (${OB.length}) di Library</a></li>`);
 }
 async function obMuatServer() {
   if (!SAYA || !SAYA.masuk) return;
@@ -1844,7 +1854,7 @@ $("#mMenu").onclick = () => laciBuka(true);
 $("#mGelap").onclick = () => laciBuka(false);
 $("#mBaru").onclick = () => $("#btnBaru").click();
 $("#mTema").onclick = () => $("#btnTema").click();
-$("#sisi").addEventListener("click", e => { if (e.target.closest(".nav a, button.buka, #btnBaru, #btnGerigi, [data-lapor], #btnKeluar")) laciBuka(false); });
+$("#sisi").addEventListener("click", e => { if (e.target.closest(".nav a, button.buka, .riw-semua, #btnBaru, #btnGerigi, [data-lapor], #btnKeluar")) laciBuka(false); });
 addEventListener("hashchange", () => laciBuka(false));
 addEventListener("keydown", e => { if (e.key === "Escape") laciBuka(false); });
 matchMedia("(max-width:800px)").addEventListener("change", e => { if (!e.matches) laciBuka(false); });
