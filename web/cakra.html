@@ -790,7 +790,10 @@ function md(t, kv) {
   const blok = []; t = String(t || "");
   t = t.replace(/```[\w+-]*\n?([\s\S]*?)```/g, (_, k) => { blok.push(k); return "\u0000B" + (blok.length - 1) + "\u0000"; });
   let h = esc(t);
-  h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>");
+  h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+  /* tebal boleh memuat satu * di dalamnya (mis. **teks (*miring*) lagi**); sisa ** yang tidak berpasangan dibuang di luar <code> supaya tidak tampil mentah */
+  h = h.replace(/\*\*(?=\S)((?:[^*\n]|\*(?!\*))+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*\s])?(?<![*\w])\*(?=\S)([^*\n]*?\S)\*(?![*\w])/g, (m, a, b) => (a || "") + "<i>" + b + "</i>");
+  h = h.split(/(<code>[^\n]*?<\/code>)/).map((x, i) => i % 2 ? x : x.replace(/\*\*/g, "")).join("");
   if (!kv) h = h.replace(/\[(\d{1,2})\]/g, '<sup class="rj"><a href="#" data-rj="$1" aria-label="Sumber $1">$1</a></sup>');
   const out = []; let list = null; const L = h.split("\n");
   for (let i = 0; i < L.length; i++) {

@@ -21316,6 +21316,10 @@ def _cakra_tanya_jalan(d, pesan):
                 return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e))}), 502
             if not dalam:
                 log.warning("Cakra gagal menjawab: %s", e)
+                if kh:   # kegagalan apa pun dari mesin utama: coba cadangan gratis dulu sebelum menampilkan galat (13 Des 2026)
+                    r_ = cadangan()
+                    if r_ is not None:
+                        return r_
                 return jsonify({"error": "Cakra gagal menjawab. " + _cakra_galat(str(e))}), 502
             log.warning("Cakra: penelusuran gagal, jawab tanpa penelusuran: %s", e)
             dicari, catatan = False, ("Saat memakai alat MCP, jawaban ini tanpa penelusuran web." if fdecl else "Penelusuran web sedang tidak tersedia, jadi jawaban ini tanpa sumber.")
@@ -21323,8 +21327,9 @@ def _cakra_tanya_jalan(d, pesan):
                 res = jalan(False)
             except Exception as e2:
                 log.warning("Cakra gagal menjawab: %s", e2)
-                if kh and _ck_mesin_sibuk(e2):
-                    _ck_hyd_gagal(e2)
+                if kh:   # hanya galat "ramai" yang menghitung untuk mengistirahatkan Hydrogen; galat lain cukup dialihkan untuk permintaan ini
+                    if _ck_mesin_sibuk(e2):
+                        _ck_hyd_gagal(e2)
                     r_ = cadangan()
                     if r_ is not None:
                         return r_
