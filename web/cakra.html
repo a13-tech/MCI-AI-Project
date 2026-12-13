@@ -203,7 +203,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .akun input[type=text],.akun input[type=password]{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
 .akun .cb{flex-direction:row;align-items:flex-start;gap:9px;font-size:13.5px;line-height:1.45}.akun .cb input{margin-top:3px}
 .akun .tab{display:flex;gap:6px;margin-bottom:16px}.akun .tab button{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
-.akun .tab button[aria-pressed=true]{background:var(--accent);color:#061229;border-color:var(--accent)}.akun .kirim{width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:#061229;font:inherit;font-weight:700;cursor:pointer}
+.akun .tab button[aria-pressed=true]{background:var(--accent);color:var(--accentInk);border-color:var(--accent)}.akun .kirim{width:100%;padding:12px;border:0;border-radius:10px;background:var(--accent);color:var(--accentInk);font:inherit;font-weight:700;cursor:pointer}
 .akun .galat{color:#FF8A7A;font-size:13.5px;min-height:1.2em;margin:8px 0 0}.akun a{color:var(--accent)}
 .kuotaku{font-size:12.5px;color:var(--sideMute);line-height:1.5}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:9;display:none}
@@ -441,6 +441,7 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
 .ps-banner:not([hidden]){animation:gMuncul .3s var(--ez) both}
 .akun [data-tab]{transition:background-color .2s,color .2s,transform .18s var(--ez)}
 #akunDaftar:not([hidden]){animation:gTurun .28s var(--ez) both}
+#akunKodeW:not([hidden]),#emailKodeW:not([hidden]){animation:gTurun .3s var(--ez) both}
 }
 @keyframes gKabut{from{opacity:0}}
 @keyframes gMuncul{from{opacity:0;transform:translateY(14px) scale(.96)}}
@@ -794,10 +795,21 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
   <div class="tab"><button type="button" data-tab="masuk" aria-pressed="true">Masuk</button><button type="button" data-tab="daftar" aria-pressed="false">Daftar</button></div>
   <label>Nama pengguna<input type="text" name="nama" autocomplete="username" maxlength="20" required placeholder="huruf kecil, angka, titik, _"></label>
   <label>Kata sandi<input type="password" name="sandi" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="minimal 8 karakter"></label>
-  <div id="akunDaftar" hidden><label class="cb"><input type="checkbox" name="umur13">Umur saya 13 tahun ke atas</label>
+  <div id="akunDaftar" hidden><label>Email<input type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" name="email" autocomplete="email" maxlength="120" placeholder="nama@email.com"></label>
+  <div id="akunKodeW" hidden><label>Kode verifikasi (6 angka)<input type="text" name="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="______"></label>
+  <p class="catat" id="akunKodeInfo" role="status"></p><p style="margin:0 0 8px;font-size:13px"><button type="button" class="link" id="akunUlang">Kirim ulang kode</button> · <button type="button" class="link" id="akunGanti">Ganti email</button></p></div>
+  <label class="cb"><input type="checkbox" name="umur13">Umur saya 13 tahun ke atas</label>
   <label class="cb"><input type="checkbox" name="setuju">Saya setuju dengan <a href="/cakra/syarat" target="_blank" rel="noopener">syarat & kebijakan privasi</a>, termasuk soal dan jawaban dari mesin MCI dipakai untuk riset tanpa nama akun.</label></div>
   <button type="submit" class="kirim" id="akunKirim">Masuk</button><p class="galat" id="akunGalat" role="alert"></p>
   <p style="margin:10px 0 0;font-size:13px">Ada yang error? <button type="button" class="link" data-lapor style="color:var(--accent)">Lapor bug</button></p>
+</form></div>
+<div class="akunw" id="emailW" role="dialog" aria-modal="true" aria-labelledby="emailJ"><form class="akun" id="emailF" autocomplete="on">
+  <h2 id="emailJ">Tambahkan email ke akunmu</h2><p>Supaya akunmu aman dan bisa dipulihkan, tambahkan email lalu verifikasi dengan kode 6 angka. Kamu masih bisa memakai Cakra kalau menundanya.</p>
+  <label>Email<input type="text" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" name="email" autocomplete="email" maxlength="120" placeholder="nama@email.com"></label>
+  <div id="emailKodeW" hidden><label>Kode verifikasi (6 angka)<input type="text" name="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="______"></label>
+  <p class="catat" id="emailInfo" role="status"></p><p style="margin:0 0 8px;font-size:13px"><button type="button" class="link" id="emailUlang">Kirim ulang kode</button> · <button type="button" class="link" id="emailGanti">Ganti email</button></p></div>
+  <button type="submit" class="kirim" id="emailKirim">Kirim kode</button><p class="galat" id="emailGalat" role="alert"></p>
+  <p style="margin:10px 0 0;font-size:13px"><button type="button" class="link" id="emailNanti">Nanti saja</button></p>
 </form></div>
 <div class="akunw" id="bugW" role="dialog" aria-modal="true" aria-labelledby="bugJ"><form class="akun" id="bugF" autocomplete="off">
   <h2 id="bugJ">Lapor bug</h2><p>Ceritakan apa yang error. Laporanmu langsung dibaca tim MCI.</p>
@@ -822,7 +834,7 @@ async function api(path, opt = {}) {
   const r = await fetch(path, o);
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (r.status === 401) { akunBuka(); throw new Error(d.error || "Masuk dulu untuk memakai MCI Cakra"); }
-  if (!r.ok) { const e = new Error(d.error || ("Galat " + r.status)); if (r.status === 429 && d.habis) { e.habis = true; try { upsellBuka(d.error); } catch (x) {} } throw e; }
+  if (!r.ok) { const e = new Error(d.error || ("Galat " + r.status)); if (d.tunggu) e.tunggu = d.tunggu; if (r.status === 429 && d.habis) { e.habis = true; try { upsellBuka(d.error); } catch (x) {} } throw e; }
   return d;
 }
 function salin(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Tersalin"), () => toast("Gagal menyalin")); }
@@ -1528,12 +1540,47 @@ function rkTampil(p) {
 let SAYA = null, AKUN_TAB = "masuk";
 function akunBuka() { $("#akunW").classList.add("on"); setTimeout(() => $("#akunF").nama.focus(), 50); }
 function akunTab(t) { AKUN_TAB = t; $$("#akunF [data-tab]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tab === t)); $("#akunDaftar").hidden = t !== "daftar";
-  $("#akunJ").textContent = t === "daftar" ? "Daftar akun MCI Cakra" : "Masuk ke MCI Cakra"; $("#akunKirim").textContent = t === "daftar" ? "Daftar" : "Masuk";
-  $("#akunF").sandi.autocomplete = t === "daftar" ? "new-password" : "current-password"; $("#akunGalat").textContent = ""; }
+  $("#akunJ").textContent = t === "daftar" ? "Daftar akun MCI Cakra" : "Masuk ke MCI Cakra";
+  $("#akunF").sandi.autocomplete = t === "daftar" ? "new-password" : "current-password"; $("#akunF").email.required = t === "daftar"; $("#akunGalat").textContent = ""; akunKodeReset(); }
 $$("#akunF [data-tab]").forEach(b => b.onclick = () => akunTab(b.dataset.tab));
+/* verifikasi email (OTP): Daftar = 2 langkah. Langkah 1 kirim kode ke email, langkah 2 masukkan kode lalu akun dibuat */
+let KODE_LANGKAH = false;
+function otpHitung(btn, detik, label) { clearInterval(btn._t); const mulai = () => { btn.disabled = detik > 0; btn.textContent = detik > 0 ? `${label} (${detik})` : label; };
+  mulai(); if (detik > 0) btn._t = setInterval(() => { detik--; mulai(); if (detik <= 0) clearInterval(btn._t); }, 1000); }
+function akunKodeReset() { KODE_LANGKAH = false; const f = $("#akunF"); $("#akunKodeW").hidden = true; f.kode.value = ""; f.kode.required = false; clearInterval($("#akunUlang")._t);
+  ["nama", "sandi", "email"].forEach(n => f[n].readOnly = false); $("#akunKirim").textContent = AKUN_TAB === "daftar" ? "Kirim kode ke email" : "Masuk"; }
+function akunKodeTampil(d) { KODE_LANGKAH = true; const f = $("#akunF"); $("#akunKodeW").hidden = false; f.kode.required = true; f.kode.value = ""; ["nama", "sandi", "email"].forEach(n => f[n].readOnly = true);
+  $("#akunKodeInfo").textContent = `Kode 6 angka dikirim ke ${d.email}. Berlaku ${Math.round((d.berlaku || 600) / 60)} menit. Cek juga folder Spam.`;
+  $("#akunKirim").textContent = "Verifikasi & daftar"; otpHitung($("#akunUlang"), d.tunggu || 60, "Kirim ulang kode"); setTimeout(() => f.kode.focus(), 60); }
+function akunIsian() { const f = $("#akunF"); return { nama: f.nama.value, sandi: f.sandi.value, email: f.email.value, umur13: f.umur13.checked, setuju: f.setuju.checked }; }
+async function akunMintaKode() { const d = await api("/api/cakra/daftar/kode", { method: "POST", body: akunIsian() }); akunKodeTampil(d); }
+$("#akunUlang").onclick = async () => { const b = $("#akunUlang"); $("#akunGalat").textContent = ""; b.disabled = true;
+  try { await akunMintaKode(); toast("Kode baru dikirim"); } catch (er) { $("#akunGalat").textContent = er.message; otpHitung(b, er.tunggu || 0, "Kirim ulang kode"); } };
+$("#akunGanti").onclick = () => { akunKodeReset(); $("#akunGalat").textContent = ""; $("#akunF").email.focus(); };
 $("#akunF").onsubmit = async e => { e.preventDefault(); const f = $("#akunF"), btn = $("#akunKirim"); btn.disabled = true; $("#akunGalat").textContent = "";
-  try { await api("/api/cakra/" + AKUN_TAB, { method: "POST", body: { nama: f.nama.value, sandi: f.sandi.value, umur13: f.umur13.checked, setuju: f.setuju.checked } }); location.reload(); }
-  catch (er) { $("#akunGalat").textContent = er.message; } btn.disabled = false; };
+  try {
+    if (AKUN_TAB === "daftar" && !KODE_LANGKAH) { await akunMintaKode(); }
+    else if (AKUN_TAB === "daftar") { await api("/api/cakra/daftar", { method: "POST", body: { ...akunIsian(), kode: f.kode.value } }); location.reload(); }
+    else { await api("/api/cakra/masuk", { method: "POST", body: { nama: f.nama.value, sandi: f.sandi.value } }); location.reload(); }
+  } catch (er) { $("#akunGalat").textContent = er.message; } btn.disabled = false; };
+/* akun lama: tambah email (boleh ditunda) */
+let EM_LANGKAH = false;
+function emailBuka() { $("#emailW").classList.add("on"); setTimeout(() => $("#emailF").email.focus(), 80); }
+function emailTutup() { $("#emailW").classList.remove("on"); }
+function emailReset() { EM_LANGKAH = false; const f = $("#emailF"); $("#emailKodeW").hidden = true; f.kode.value = ""; f.kode.required = false; f.email.readOnly = false; clearInterval($("#emailUlang")._t); $("#emailKirim").textContent = "Kirim kode"; }
+function emailKodeTampil(d) { EM_LANGKAH = true; const f = $("#emailF"); $("#emailKodeW").hidden = false; f.kode.required = true; f.kode.value = ""; f.email.readOnly = true;
+  $("#emailInfo").textContent = `Kode 6 angka dikirim ke ${d.email}. Berlaku ${Math.round((d.berlaku || 600) / 60)} menit. Cek juga folder Spam.`;
+  $("#emailKirim").textContent = "Verifikasi email"; otpHitung($("#emailUlang"), d.tunggu || 60, "Kirim ulang kode"); setTimeout(() => f.kode.focus(), 60); }
+async function emailMintaKode() { const d = await api("/api/cakra/email/kode", { method: "POST", body: { email: $("#emailF").email.value } }); emailKodeTampil(d); }
+$("#emailUlang").onclick = async () => { const b = $("#emailUlang"); $("#emailGalat").textContent = ""; b.disabled = true;
+  try { await emailMintaKode(); toast("Kode baru dikirim"); } catch (er) { $("#emailGalat").textContent = er.message; otpHitung(b, er.tunggu || 0, "Kirim ulang kode"); } };
+$("#emailGanti").onclick = () => { emailReset(); $("#emailGalat").textContent = ""; $("#emailF").email.focus(); };
+$("#emailNanti").onclick = () => { try { sessionStorage.setItem("cakra_email_tunda", "1"); } catch (e) {} emailTutup(); };
+$("#emailF").onsubmit = async e => { e.preventDefault(); const f = $("#emailF"), btn = $("#emailKirim"); btn.disabled = true; $("#emailGalat").textContent = "";
+  try {
+    if (!EM_LANGKAH) { await emailMintaKode(); }
+    else { await api("/api/cakra/email/verifikasi", { method: "POST", body: { email: f.email.value, kode: f.kode.value } }); emailTutup(); SAYA.perlu_email = false; toast("Email terverifikasi. Terima kasih!"); }
+  } catch (er) { $("#emailGalat").textContent = er.message; } btn.disabled = false; };
 $("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { method: "POST" }); } catch (e) {} location.reload(); };
 function kuotaTampil(k) { $("#kuotaku").textContent = k ? `Kuota hari ini: tanya ${k.tanya.pakai}/${k.tanya.batas} · adu ${k.adu.pakai}/${k.adu.batas}` + (k.gambar ? ` · gambar ${k.gambar.pakai}/${k.gambar.batas}` : "") : ""; }
 async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", { credentials: "same-origin" })).json(); } catch (e) { SAYA = { masuk: false }; }
@@ -1544,6 +1591,7 @@ async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", {
   if (!SAYA.masuk) { try { if (new URLSearchParams(location.search).get("lanjut") === "daftar" && !SAYA.pemeliharaan) akunTab("daftar"); } catch (e) {} akunBuka(); return; }
   if (SAYA.pemeliharaan) { try { if (!sessionStorage.getItem("cakra_pem_info")) { sessionStorage.setItem("cakra_pem_info", "1"); toast("Cakra sedang diperbarui: fitur baru sedang disiapkan. Kamu tetap bisa memakai Cakra seperti biasa."); } } catch (e) {} }
   $("#akunBox").hidden = false;
+  try { if (SAYA.perlu_email && !sessionStorage.getItem("cakra_email_tunda")) setTimeout(emailBuka, 1400); } catch (e) {}
   if (!SAYA.ceo) {   // umum: Rakit & Adu BPR segera hadir, tabel checklist khusus CEO
     const n = $('.nav a[data-v="rakit"]'); if (n) n.remove();
     const b = $('[data-mode="bpr"]'); if (b) b.remove();

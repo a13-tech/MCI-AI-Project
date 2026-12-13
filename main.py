@@ -19156,6 +19156,19 @@ def _ck_tabel():
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_personal (kunci TEXT PRIMARY KEY, aktif INTEGER NOT NULL DEFAULT 1, profil TEXT, fakta TEXT, statistik TEXT, diberitahu INTEGER NOT NULL DEFAULT 0, ubah TEXT)")
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_kanvas (id TEXT NOT NULL, kunci TEXT NOT NULL, judul TEXT, jenis TEXT, bahasa TEXT, isi TEXT, versi INTEGER NOT NULL DEFAULT 1, riwayat TEXT, dibuat TEXT, ubah TEXT, PRIMARY KEY (kunci, id))")   # Kanvas (11 Des 2026)
         sql(c, f"CREATE TABLE IF NOT EXISTS cakra_mcp (id {pk}, kunci TEXT NOT NULL, nama TEXT NOT NULL, url TEXT NOT NULL, token TEXT, aktif INTEGER NOT NULL DEFAULT 1, alat TEXT, dibuat TEXT, cek TEXT, galat TEXT)")
+        # 14 Des 2026: verifikasi email lewat kode OTP (pendaftar baru wajib; akun lama diminta menambah email, boleh ditunda)
+        for kol in ("email TEXT", "email_ok TEXT"):
+            try:
+                with db() as c2:
+                    sql(c2, "ALTER TABLE cakra_akun ADD COLUMN " + kol)
+            except Exception:
+                pass   # sudah ada
+        try:
+            with db() as c2:
+                sql(c2, "CREATE UNIQUE INDEX IF NOT EXISTS cakra_akun_email_u ON cakra_akun (email)")   # satu email = satu akun (NULL boleh banyak)
+        except Exception:
+            log.exception("indeks email akun Cakra gagal dibuat")
+        sql(c, f"CREATE TABLE IF NOT EXISTS cakra_otp (id {pk}, jenis TEXT NOT NULL, email TEXT NOT NULL, akun INTEGER, data TEXT, garam TEXT NOT NULL, hash TEXT NOT NULL, waktu INTEGER NOT NULL, salah INTEGER NOT NULL DEFAULT 0, ip TEXT)")
 
 
 def _ck_akun_sesi():
@@ -20706,6 +20719,14 @@ def v1_chat():
                     "usage": {"prompt_tokens": len(percakapan) // 4, "completion_tokens": len(jawab) // 4, "total_tokens": (len(percakapan) + len(jawab)) // 4}})
 
 
+def _ck_perlu_email(k):
+    try:
+        umum, ada = _ck_akun_email(k)
+        return bool(umum and not ada)
+    except Exception:
+        return False
+
+
 @app.route("/api/cakra/saya")
 def api_cakra_saya():
     k = _ck_konteks()
@@ -20715,37 +20736,225 @@ def api_cakra_saya():
                     "beta": beta, "paket": _ck_paket(k) if beta else None, "personal": ck_personal_ringkas(k["kunci"]) if beta else None,
                     "kanvas": kv_status(k), "pro_tampil": bool(kanvas_publik() or (k and k["ceo"])), "pro_tersedia": ck_pro_tersedia(),
                     "fitur": (_ck_f8_siap() or ck_fitur(k)) if k else {}, "fitur8_publik": ck_f8_publik() if (k and k["ceo"]) else None,
-                    "startup_publik": ck_startup_publik()})
+                    "startup_publik": ck_startup_publik(), "perlu_email": _ck_perlu_email(k)})
 
 
-@app.route("/api/cakra/daftar", methods=["POST"])
-def api_cakra_daftar():
+# ---------- Verifikasi email (OTP 6 angka) ----------
+CK_OTP_BERLAKU = 600      # detik
+CK_OTP_SALAH_MAKS = 5
+CK_OTP_JEDA = 60          # detik antar pengiriman ke email yang sama
+CK_OTP_EMAIL_JAM = 5      # maksimal pengiriman per email per jam
+CK_OTP_IP_JAM = 15        # maksimal pengiriman per jaringan per jam
+_RE_EMAIL = re.compile(r"[a-z0-9._%+\-]{1,64}@[a-z0-9\-]+(\.[a-z0-9\-]+)*\.[a-z]{2,24}")
+
+
+def _ck_email_norm(v):
+    e = str(v or "").strip().lower()
+    return e if len(e) <= 120 and _RE_EMAIL.fullmatch(e) else None
+
+
+def _ck_email_samar(e):
+    u, _, d = str(e).partition("@")
+    return (u[:1] + "***" if len(u) > 1 else u) + "@" + d
+
+
+def _ck_otp_hash(garam, kode):
+    return hashlib.sha256(f"{garam}:{kode}".encode()).hexdigest()
+
+
+def _ck_kirim_otp(email, kode):
+    """Kirim kode lewat Apps Script yang sama dengan email lain. Sinkron supaya pengguna tahu kalau gagal. True bila terkirim."""
+    if not MAIL_WEBHOOK:
+        log.warning("MAIL_WEBHOOK kosong: kode OTP tidak bisa dikirim")
+        return False
+    isi = (f"Kode verifikasi MCI Cakra kamu: {kode}\n\nKode berlaku {CK_OTP_BERLAKU // 60} menit dan hanya bisa dipakai sekali. "
+           "Masukkan kode ini di halaman MCI Cakra.\n\nJangan bagikan kode ini ke siapa pun, termasuk yang mengaku dari MCI. "
+           "Kalau kamu tidak merasa mendaftar, abaikan email ini.\n\nMCI Cakra, teman riset terbaikmu.\nMahardika Cakrawala Indonesia")
+    try:
+        r = httpx.post(MAIL_WEBHOOK, json={"secret": MAIL_SECRET, "to": email, "subject": f"{kode} adalah kode verifikasi MCI Cakra", "body": isi}, timeout=20, follow_redirects=True)
+        if r.status_code < 400 and "ok" in r.text.lower():
+            return True
+        log.warning("Kirim OTP gagal: %s %s", r.status_code, r.text[:160])
+    except Exception:
+        log.exception("Kirim OTP gagal")
+    return False
+
+
+def _ck_otp_buat(jenis, email, akun_id, data):
+    """Buat kode baru dan kirim. Kembalikan (respons_galat | None)."""
+    now, ip = int(time.time()), client_ip()
+    with db() as c:
+        sql(c, "DELETE FROM cakra_otp WHERE waktu < ?", (now - 86400,))
+        terakhir = sql(c, "SELECT MAX(waktu) FROM cakra_otp WHERE email=?", (email,)).fetchone()[0]
+        if terakhir and now - int(terakhir) < CK_OTP_JEDA:
+            tunggu = CK_OTP_JEDA - (now - int(terakhir))
+            return jsonify({"error": f"Tunggu {tunggu} detik sebelum minta kode lagi", "tunggu": tunggu}), 429
+        if int(sql(c, "SELECT COUNT(*) FROM cakra_otp WHERE email=? AND waktu > ?", (email, now - 3600)).fetchone()[0]) >= CK_OTP_EMAIL_JAM:
+            return jsonify({"error": "Terlalu banyak permintaan kode untuk email ini. Coba lagi dalam satu jam."}), 429
+        if int(sql(c, "SELECT COUNT(*) FROM cakra_otp WHERE ip=? AND waktu > ?", (ip, now - 3600)).fetchone()[0]) >= CK_OTP_IP_JAM:
+            return jsonify({"error": "Terlalu banyak permintaan kode dari jaringan ini. Coba lagi dalam satu jam."}), 429
+        kode = f"{secrets.randbelow(10 ** 6):06d}"
+        garam = secrets.token_hex(8)
+        sql(c, "UPDATE cakra_otp SET salah=99 WHERE jenis=? AND email=?", (jenis, email))   # kode lama langsung hangus (baris tetap ada supaya batas per jam menghitungnya)
+        sql(c, "INSERT INTO cakra_otp (jenis,email,akun,data,garam,hash,waktu,salah,ip) VALUES (?,?,?,?,?,?,?,0,?)",
+            (jenis, email, akun_id, json.dumps(data), garam, _ck_otp_hash(garam, kode), now, ip))
+    if not _ck_kirim_otp(email, kode):
+        with db() as c:
+            sql(c, "DELETE FROM cakra_otp WHERE garam=?", (garam,))   # kiriman gagal tidak dihitung ke batas
+        return jsonify({"error": "Email belum bisa dikirim sekarang. Coba lagi sebentar, atau hubungi cakra.cs@mci-ai.my.id."}), 503
+    return None
+
+
+def _ck_otp_cek(jenis, email, kode, akun_id=None):
+    """(data, None) bila kode benar dan sekali pakai; (None, (json, status)) bila gagal."""
+    kode = re.sub(r"\s+", "", str(kode or ""))
+    if not re.fullmatch(r"\d{6}", kode):
+        return None, (jsonify({"error": "Kode terdiri dari 6 angka"}), 400)
+    now = int(time.time())
+    with db() as c:
+        x = sql(c, "SELECT id, akun, data, garam, hash, waktu, salah FROM cakra_otp WHERE jenis=? AND email=? ORDER BY id DESC LIMIT 1", (jenis, email)).fetchone()
+        if not x or now - int(x[5]) > CK_OTP_BERLAKU:
+            return None, (jsonify({"error": "Kode sudah kedaluwarsa atau belum diminta. Kirim kode baru."}), 400)
+        if akun_id is not None and x[1] != akun_id:
+            return None, (jsonify({"error": "Kode tidak cocok dengan akun ini"}), 400)
+        if int(x[6]) >= CK_OTP_SALAH_MAKS:
+            return None, (jsonify({"error": "Terlalu banyak salah. Kirim kode baru."}), 429)
+        if not hmac.compare_digest(_ck_otp_hash(x[3], kode), x[4]):
+            sql(c, "UPDATE cakra_otp SET salah = salah + 1 WHERE id=?", (x[0],))
+            sisa = CK_OTP_SALAH_MAKS - int(x[6]) - 1
+            return None, (jsonify({"error": f"Kode salah. Sisa percobaan: {sisa}" if sisa > 0 else "Kode salah. Kirim kode baru."}), 400)
+        sql(c, "DELETE FROM cakra_otp WHERE id=?", (x[0],))   # sekali pakai
+    try:
+        return json.loads(x[2] or "{}"), None
+    except Exception:
+        return {}, None
+
+
+def _ck_cek_daftar_umum(d):
+    """Pemeriksaan yang sama untuk meminta kode dan menyelesaikan pendaftaran. Kembalikan (nama, sandi, email, galat)."""
     if not cakra_terbuka():
-        return jsonify({"error": "MCI Cakra belum dibuka"}), 403
+        return None, None, None, (jsonify({"error": "MCI Cakra belum dibuka"}), 403)
     if cakra_pemeliharaan():
-        return jsonify({"error": "MCI Cakra sedang diperbarui. Pendaftaran akun baru dibuka lagi setelah pembaruan selesai.", "pemeliharaan": True}), 503
-    d = request.get_json(silent=True) or {}
+        return None, None, None, (jsonify({"error": "MCI Cakra sedang diperbarui. Pendaftaran akun baru dibuka lagi setelah pembaruan selesai.", "pemeliharaan": True}), 503)
     nama = str(d.get("nama") or "").strip().lower()
     sandi = str(d.get("sandi") or "")
+    email = _ck_email_norm(d.get("email"))
     if not re.fullmatch(r"[a-z0-9_.]{3,20}", nama):
-        return jsonify({"error": "Nama pengguna 3-20 huruf kecil, angka, titik, atau garis bawah"}), 400
+        return None, None, None, (jsonify({"error": "Nama pengguna 3-20 huruf kecil, angka, titik, atau garis bawah"}), 400)
     if len(sandi) < 8 or len(sandi) > 128:
-        return jsonify({"error": "Kata sandi minimal 8 karakter"}), 400
+        return None, None, None, (jsonify({"error": "Kata sandi minimal 8 karakter"}), 400)
+    if not email:
+        return None, None, None, (jsonify({"error": "Isi email yang valid untuk menerima kode verifikasi"}), 400)
     if not d.get("umur13"):
-        return jsonify({"error": "MCI Cakra hanya untuk pengguna berumur 13 tahun ke atas"}), 400
+        return None, None, None, (jsonify({"error": "MCI Cakra hanya untuk pengguna berumur 13 tahun ke atas"}), 400)
     if not d.get("setuju"):
-        return jsonify({"error": "Setujui syarat & kebijakan privasi dulu"}), 400
-    ip = client_ip()
+        return None, None, None, (jsonify({"error": "Setujui syarat & kebijakan privasi dulu"}), 400)
+    return nama, sandi, email, None
+
+
+@app.route("/api/cakra/daftar/kode", methods=["POST"])
+def api_cakra_daftar_kode():
+    """Langkah 1 pendaftaran: periksa isian, lalu kirim kode 6 angka ke email. Akun BELUM dibuat."""
+    d = request.get_json(silent=True) or {}
+    nama, sandi, email, g = _ck_cek_daftar_umum(d)
+    if g:
+        return g
     from werkzeug.security import generate_password_hash
     with db() as c:
-        n_ip = sql(c, "SELECT COUNT(*) FROM cakra_akun WHERE ip=? AND dibuat LIKE ?", (ip, today() + "%")).fetchone()[0]
+        n_ip = sql(c, "SELECT COUNT(*) FROM cakra_akun WHERE ip=? AND dibuat LIKE ?", (client_ip(), today() + "%")).fetchone()[0]
         if int(n_ip) >= CAKRA_DAFTAR_IP_HARI:
             return jsonify({"error": "Terlalu banyak akun dibuat dari jaringan ini hari ini. Coba lagi besok."}), 429
         if sql(c, "SELECT 1 FROM cakra_akun WHERE nama=?", (nama,)).fetchone():
             return jsonify({"error": "Nama pengguna sudah dipakai"}), 409
-        sql(c, "INSERT INTO cakra_akun (nama,sandi,dibuat,ip,umur13,setuju) VALUES (?,?,?,?,1,1)", (nama, generate_password_hash(sandi), _now(), ip))
+        if sql(c, "SELECT 1 FROM cakra_akun WHERE email=?", (email,)).fetchone():
+            return jsonify({"error": "Email ini sudah dipakai sebuah akun. Coba masuk, atau pakai email lain."}), 409
+    g = _ck_otp_buat("daftar", email, None, {"nama": nama, "sandi": generate_password_hash(sandi)})
+    if g:
+        return g
+    return jsonify({"ok": True, "email": _ck_email_samar(email), "tunggu": CK_OTP_JEDA, "berlaku": CK_OTP_BERLAKU})
+
+
+@app.route("/api/cakra/daftar", methods=["POST"])
+def api_cakra_daftar():
+    """Langkah 2 pendaftaran: kode benar -> akun dibuat (email tercatat terverifikasi) dan langsung masuk."""
+    d = request.get_json(silent=True) or {}
+    if not str(d.get("kode") or "").strip():
+        return jsonify({"error": "Verifikasi email dulu: minta kode, lalu masukkan 6 angkanya"}), 400
+    nama, sandi, email, g = _ck_cek_daftar_umum(d)
+    if g:
+        return g
+    data, g = _ck_otp_cek("daftar", email, d.get("kode"))
+    if g:
+        return g
+    if data.get("nama") != nama:
+        return jsonify({"error": "Nama pengguna berbeda dari saat meminta kode. Ulangi dari awal."}), 400
+    ip = client_ip()
+    with db() as c:
+        if sql(c, "SELECT 1 FROM cakra_akun WHERE nama=?", (nama,)).fetchone():
+            return jsonify({"error": "Nama pengguna sudah dipakai"}), 409
+        if sql(c, "SELECT 1 FROM cakra_akun WHERE email=?", (email,)).fetchone():
+            return jsonify({"error": "Email ini sudah dipakai sebuah akun"}), 409
+        try:
+            sql(c, "INSERT INTO cakra_akun (nama,sandi,dibuat,ip,umur13,setuju,email,email_ok) VALUES (?,?,?,?,1,1,?,?)", (nama, data.get("sandi") or "", _now(), ip, email, _now()))
+        except Exception:
+            return jsonify({"error": "Akun gagal dibuat. Nama atau email mungkin baru saja dipakai."}), 409
         aid = int(sql(c, "SELECT id FROM cakra_akun WHERE nama=?", (nama,)).fetchone()[0])
     return _ck_set_sesi(jsonify({"ok": True, "nama": nama}), aid)
+
+
+def _ck_akun_email(k):
+    """Email akun Cakra umum (kunci a:<id>); None untuk CEO/anggota atau yang belum punya."""
+    if not k or not str(k["kunci"]).startswith("a:"):
+        return False, None
+    with db() as c:
+        x = sql(c, "SELECT email, email_ok FROM cakra_akun WHERE id=?", (int(str(k["kunci"])[2:]),)).fetchone()
+    return True, (x[0] if x and x[1] else None)
+
+
+@app.route("/api/cakra/email/kode", methods=["POST"])
+def api_cakra_email_kode():
+    """Akun lama menambah email: kirim kode ke email itu."""
+    k = _ck_konteks()
+    umum, ada = _ck_akun_email(k)
+    if not umum:
+        return jsonify({"error": "Hanya untuk akun Cakra umum"}), 400
+    if ada:
+        return jsonify({"error": "Akun ini sudah punya email terverifikasi"}), 409
+    email = _ck_email_norm((request.get_json(silent=True) or {}).get("email"))
+    if not email:
+        return jsonify({"error": "Isi email yang valid"}), 400
+    aid = int(str(k["kunci"])[2:])
+    with db() as c:
+        if sql(c, "SELECT 1 FROM cakra_akun WHERE email=? AND id<>?", (email, aid)).fetchone():
+            return jsonify({"error": "Email ini sudah dipakai akun lain"}), 409
+    g = _ck_otp_buat("tambah", email, aid, {})
+    if g:
+        return g
+    return jsonify({"ok": True, "email": _ck_email_samar(email), "tunggu": CK_OTP_JEDA, "berlaku": CK_OTP_BERLAKU})
+
+
+@app.route("/api/cakra/email/verifikasi", methods=["POST"])
+def api_cakra_email_verifikasi():
+    k = _ck_konteks()
+    umum, ada = _ck_akun_email(k)
+    if not umum:
+        return jsonify({"error": "Hanya untuk akun Cakra umum"}), 400
+    if ada:
+        return jsonify({"error": "Akun ini sudah punya email terverifikasi"}), 409
+    d = request.get_json(silent=True) or {}
+    email = _ck_email_norm(d.get("email"))
+    if not email:
+        return jsonify({"error": "Isi email yang valid"}), 400
+    aid = int(str(k["kunci"])[2:])
+    _, g = _ck_otp_cek("tambah", email, d.get("kode"), akun_id=aid)
+    if g:
+        return g
+    with db() as c:
+        try:
+            sql(c, "UPDATE cakra_akun SET email=?, email_ok=? WHERE id=?", (email, _now(), aid))
+        except Exception:
+            return jsonify({"error": "Email ini baru saja dipakai akun lain"}), 409
+    return jsonify({"ok": True, "email": _ck_email_samar(email)})
 
 
 @app.route("/api/cakra/masuk", methods=["POST"])
