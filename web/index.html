@@ -464,6 +464,12 @@ td{border-top:1px solid var(--line)}
 .bjIt input[type=checkbox]{width:22px;height:22px;flex:none}.bjIt.ok .bjA b{text-decoration:line-through;color:#8A94A8}
 #fabCatat{position:fixed;right:18px;bottom:22px;z-index:44;width:54px;height:54px;border-radius:50%;border:0;background:var(--navy2);color:#F1D58A;font-size:28px;line-height:1;box-shadow:0 8px 22px rgba(15,30,58,.35);cursor:pointer}
 #fabCatat:focus-visible{outline:3px solid #F1D58A;outline-offset:2px}
+#fabCakra[hidden]{display:none}
+#fabCakra{position:fixed;right:18px;bottom:88px;z-index:43;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#0D2B36;border:1px solid rgba(159,227,240,.5);box-shadow:0 8px 22px rgba(8,26,33,.4);text-decoration:none}
+#fabCakra:hover{transform:translateY(-2px)}#fabCakra:active{transform:scale(.95)}#fabCakra:focus-visible{outline:3px solid #9FE3F0;outline-offset:2px}
+@media (max-width:900px){#fabCakra{bottom:calc(144px + env(safe-area-inset-bottom));right:14px;width:46px;height:46px}body:has(#p-apex:not([hidden])) #fabCakra{display:none}}
+@media (prefers-reduced-motion:reduce){#fabCakra{transition:none}}
+#nvCakra{display:block}
 @media (max-width:900px){#fabCatat{bottom:calc(84px + env(safe-area-inset-bottom));right:14px;width:50px;height:50px}.bjIt{flex-wrap:wrap}.bjIt .bjB{width:100%;justify-content:flex-start;padding-left:34px}}
 .pagiK{background:linear-gradient(135deg,#0F1E3A,#1B3A6B);color:#F2EBDD;border-radius:16px;padding:18px 18px 14px;margin:16px 0 4px}.pagiK h2{color:#F1D58A;margin:0 0 6px;font-size:18px}
 .pagiK .pagiIsi{margin:8px 0 0;font-size:14px}.pagiK.tutup .pagiIsi{max-height:190px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
@@ -1172,6 +1178,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv ut" data-p="bayarkas">Bayar Kas</button>
  <button class="nv ut" data-p="info">Pusat Info</button>
  <button class="nv ut" data-p="portofolio">Portofolio</button>
+ <a class="nv ut" id="nvCakra" href="/cakra" target="_blank" rel="noopener">Cakra <span aria-hidden="true">↗</span></a>
  <button id="mnSemua" type="button" aria-haspopup="true" aria-expanded="false">Semua menu</button>
  <button class="ng" type="button">Organisasi</button>
  <button class="nv" data-p="pengumuman">Pengumuman</button>
@@ -1242,6 +1249,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
 <div id="cetak"></div>
 <nav id="hpNav" aria-label="Menu utama"></nav>
 <button id="fabCatat" type="button" aria-label="Catat cepat" hidden>＋</button>
+<a id="fabCakra" hidden href="/cakra" target="_blank" rel="noopener" aria-label="Buka MCI Cakra, asisten riset" title="MCI Cakra"><img src="/aset/cakra-ikon-64.png" width="30" height="30" alt=""></a>
 <div id="ccHal" class="cariHal" hidden role="dialog" aria-modal="true" aria-label="Catat cepat">
  <div class="chBox" style="padding:14px"><div class="seg" id="ccSeg" style="background:#EFECE4;margin:0 0 10px"><button type="button" class="on" data-cc="catat">📝 Catatan</button><button type="button" data-cc="beli">🛒 Daftar Belanja</button></div>
   <textarea id="ccIsi" rows="4" style="width:100%;box-sizing:border-box" placeholder="Tulis cepat…"></textarea>
@@ -9170,12 +9178,13 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
       .forEach(b => { b.classList.add("ut"); acuan.after(b); acuan = b; });
     const pj = document.createElement("a");   // form Pesan Jasa publik (/pesan) untuk tamu
     pj.className = "nv ut"; pj.href = "/pesan"; pj.textContent = "Pesan Jasa";
-    ($('#sd .nv[data-p="produk"]') || acuan).after(pj); if (acuan.dataset.p === "produk") acuan = pj;
+    ($('#sd .nv[data-p="produk"]') || acuan).after(pj); if (acuan.dataset.p === "produk") acuan = pj; pj.after($("#nvCakra"));
     acuan.after($("#pasangApp"));   // tombol Pasang aplikasi ikut di daftar datar, bukan di bawah judul "Lainnya"
     $("#sd").classList.add("vw");
   }
   halMatiAtur();
   $("#fabCatat").hidden = ME.role === "viewer" || !can("catatan");   // tombol ＋ catat cepat
+  $("#fabCakra").hidden = false;   // pintasan ke MCI Cakra: untuk semua yang sudah masuk ke HQ (anggota maupun orang biasa)
   navGrup();
   renderKuota();
   if (DEMO) $("#logout").onclick = e => { e.preventDefault(); alert("Tombol Keluar aktif di versi server."); };

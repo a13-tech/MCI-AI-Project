@@ -841,6 +841,17 @@ async function api(path, opt = {}) {
   if (!r.ok) { const e = new Error(d.error || ("Galat " + r.status)); if (d.tunggu) e.tunggu = d.tunggu; if (r.status === 429 && d.habis) { e.habis = true; try { upsellBuka(d.error); } catch (x) {} } throw e; }
   return d;
 }
+async function ekspor(jenis, m, judulSumber) {
+  if (!m || !m.text) return;
+  toast(jenis === "pptx" ? "Menyusun presentasi…" : "Menyusun Excel…");
+  try {
+    const r = await fetch("/api/cakra/ekspor", { method: "POST", credentials: "same-origin", headers: { "X-MCI": "1", "Content-Type": "application/json" }, body: JSON.stringify({ jenis, teks: m.text, judul: String(judulSumber || "Cakra").slice(0, 80) }) });
+    if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) {} toast(d.error || "Gagal membuat berkas"); return; }
+    const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+    a.href = url; a.download = ((r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || ("cakra." + jenis);
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast("Berkas siap diunduh");
+  } catch (e) { toast("Gagal membuat berkas"); }
+}
 function salin(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast("Tersalin"), () => toast("Gagal menyalin")); }
 function tglPendek(iso) { try { return new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short" }); } catch (e) { return ""; } }
 
@@ -989,8 +1000,19 @@ function bacakan(teks, tombol) {
 }
 const LANJUT = { ringkas: "Ringkas jawabanmu barusan jadi poin-poin yang jauh lebih pendek.", sederhana: "Jelaskan ulang jawabanmu barusan dengan bahasa yang lebih sederhana dan satu perumpamaan sehari-hari.",
   banding: "Bandingkan sumber-sumber yang kamu pakai barusan: mana yang sepakat, mana yang berbeda, dan mana yang paling bisa dipercaya. Sertakan rujukannya.", contoh: "Beri satu contoh nyata atau contoh soal dari jawabanmu barusan, lalu bahas penyelesaiannya." };
-const SARAN = [["Bagaimana sensor HC-SR04 mengukur jarak, dan seberapa akurat?", "Elektronika"], ["Apa beda ESP32 dan Arduino Uno untuk proyek IoT?", "Perbandingan"],
-  ["Jelaskan cara kerja panel surya dengan perumpamaan sederhana", "Sains"], ["Carikan ide judul karya ilmiah tentang energi terbarukan", "Ide riset"]];
+const SARAN = [["Bagaimana sensor HC-SR04 mengukur jarak, dan seberapa akurat?", "Elektronika"], ["Apa beda ESP32 dan Arduino Uno untuk proyek IoT?", "Elektronika"],
+  ["Kenapa LED perlu resistor, dan cara menghitung nilainya?", "Elektronika"], ["Jelaskan cara kerja panel surya dengan perumpamaan sederhana", "Sains"],
+  ["Kenapa langit senja berwarna jingga?", "Sains"], ["Bagaimana roket bisa terbang di ruang hampa?", "Sains"],
+  ["Jelaskan inflasi seperti ke anak SMP", "Belajar"], ["Buat rencana belajar kalkulus dua minggu untuk pemula", "Belajar"],
+  ["Carikan ide judul karya ilmiah tentang energi terbarukan", "Riset"], ["Bandingkan tiga metode penyimpanan energi untuk rumah tangga", "Riset"],
+  ["Apa itu API dan kapan sebaiknya memakainya?", "Teknologi"], ["Jelaskan perbedaan AI, machine learning, dan deep learning", "Teknologi"]];
+const SARAN_KAT = ["Semua", "Elektronika", "Sains", "Belajar", "Riset", "Teknologi"];
+let SARAN_PILIH = "Semua";
+function saranHtml() {
+  const L = (SARAN_PILIH === "Semua" ? SARAN.filter((_, i) => i % 3 === 0 || i % 5 === 0).slice(0, 4) : SARAN.filter(s => s[1] === SARAN_PILIH)).slice(0, 4);
+  return `<div class="chips katsaran" role="group" aria-label="Kategori contoh pertanyaan" style="margin:0 0 10px">${SARAN_KAT.map(k => `<button type="button" data-kat="${esc(k)}" aria-pressed="${SARAN_PILIH === k}">${esc(k)}</button>`).join("")}</div>`
+    + L.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("");
+}
 function obAktif() { return OB.find(o => o.id === AKTIF) || null; }
 let SERVER = false, CARI = null, FOLDER = [];
 function simpanOb(sinkron = true) {
@@ -1047,7 +1069,7 @@ function renderObrol() {
   if (!o) {
     box.innerHTML = `<div class="sambut">${PROYEK_AKTIF ? `<p class="pj-pita">Obrolan baru di proyek <b>${esc(PROYEK_AKTIF.nama)}</b><button type="button" class="link" data-pjkeluar="1">Keluar dari proyek</button></p>` : ""}<h1>Apa yang ingin kamu teliti hari ini?</h1><p>Cakra membaca sumber, mencocokkan isinya, lalu menjawab lengkap dengan rujukan yang bisa kamu periksa sendiri.</p>
       <div class="chips" role="group" aria-label="Pilih gaya jawaban">${chipDaftar().map(([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`).join("")}</div>
-      <div class="saran"><p class="mute" style="margin:0 0 4px;font-size:14px">Coba mulai dari salah satu ini</p>${SARAN.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("")}</div></div>`;
+      <div class="saran"><p class="mute" style="margin:0 0 8px;font-size:14px">Coba mulai dari salah satu ini</p><div id="saranIsi">${saranHtml()}</div></div></div>`;
     $("#panelKanan").hidden = true; kvSembunyi(); kvPlaceholder(); return;
   }
   if (!o.pesan) { box.innerHTML = `<div class="tunggu"><span class="titik" aria-hidden="true"></span>Membuka obrolan…</div>`; return; }
@@ -1061,7 +1083,7 @@ function renderObrol() {
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}${f8Atas(m)}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>${m.grafik ? grafikHtml(m.grafik, i) : ""}
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button>${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
       ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
   });
   if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${SIBUK_T || (JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : JENIS === "kanvas" ? "Cakra sedang menyusun kanvas… (bisa sampai 1 menit)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…")}</div>`;
@@ -1085,13 +1107,14 @@ function renderPanel() {
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar],[data-kepaket]"); if (!a) return;
+  const a = e.target.closest("[data-ekspor],[data-kat],[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar],[data-kepaket]"); if (!a) return;
   e.preventDefault();
   if (f8Klik(a)) return;
   if (a.dataset.kv) { kvBuka(a.dataset.kv); return; }
   if (a.dataset.jenis === "kanvas" && kvTerkunci()) { kvKunciInfo(); return; }
   if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
   if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = LANJUT[a.dataset.lanjut]; kirimTanya(); return; }
+  if (a.dataset.kat) { SARAN_PILIH = a.dataset.kat; $("#saranIsi").innerHTML = saranHtml(); return; }
   if (a.dataset.saran) { $("#tq").value = a.dataset.saran; kirimTanya(); return; }
   if (a.dataset.rj && matchMedia("(max-width:800px)").matches) $("#panelKanan").classList.add("sheet");
   if (a.dataset.rj) {
@@ -1104,6 +1127,7 @@ $("#isiObrol").onclick = e => {
   if (a.dataset.salin) { const m = o.pesan[+a.dataset.salin]; salin(m.text + (m.sumber && m.sumber.length ? "\n\nSumber:\n" + m.sumber.map((s, i) => `[${i + 1}] ${s.judul} - ${s.url}`).join("\n") : "")); return; }
   if (a.dataset.sumber) { PILIH = +a.dataset.sumber; location.hash = "#sumber"; return; }
   if (a.dataset.dengar) { bacakan(o.pesan[+a.dataset.dengar].text, a); return; }
+  if (a.dataset.ekspor) { const [jn, ix] = a.dataset.ekspor.split(":"); ekspor(jn, o.pesan[+ix], (o.pesan[+ix - 1] || {}).text || o.judul); return; }
   if (a.dataset.pdf) { cetakPdf(o.pesan[+a.dataset.pdf], (o.pesan[+a.dataset.pdf - 1] || {}).text || o.judul); return; }
   if (a.dataset.bpr) { const q = (o.pesan[+a.dataset.bpr - 1] || {}).text || ""; simpan("cakra_bpr_draf", q); location.hash = "#rakit"; toast("Pertanyaan disalin ke Rakit"); return; }
   if (a.dataset.ulang) { const i = +a.dataset.ulang; const q = (o.pesan[i - 1] || {}).text; if (!q || SIBUK) return; o.pesan.splice(i - 1); simpanOb(); $("#tq").value = q; kirimTanya(); }
