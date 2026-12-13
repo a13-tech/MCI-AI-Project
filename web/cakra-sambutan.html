@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0D2B36"><meta name="robots" content="noindex">
+<title>MCI Cakra · Asisten riset AI</title>
+<link rel="icon" href="/aset/logo-cakra-ikon-64.png"><link rel="apple-touch-icon" href="/aset/logo-cakra-ikon-192.png">
+<style>
+@font-face{font-family:"MCI Serif";src:url(/aset/mci-serif-roman.woff) format("woff");font-weight:400 600;font-style:normal;font-display:swap}
+@font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-medium.woff) format("woff");font-weight:500;font-display:swap}
+@font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-bold.woff) format("woff");font-weight:600 800;font-display:swap}
+:root{--bg:#0D2B36;--bg2:#081A21;--ink:#E2ECEF;--ink2:#B6CBD2;--ink3:#7F9CA6;--line:rgba(226,236,239,.14);--ghost:#265E73;--c1:#9FE3F0;--c2:#4FB5C9;--c3:#E2ECEF;--panel:#0A2029;--panel2:#10303C;
+--ease:cubic-bezier(.2,.7,.1,1);--serif:"MCI Serif",Georgia,"Times New Roman",serif;--sans:"MCI Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ls:min(50vh,460px)}
+*{box-sizing:border-box}html{background:var(--bg2);color-scheme:dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg2);color:var(--ink);font-family:var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}button{font:inherit;color:inherit}
+.hero{position:relative;height:100svh;min-height:640px;overflow:hidden;isolation:isolate;background:radial-gradient(90% 70% at 50% 28%,#12404F 0%,var(--bg) 52%,var(--bg2) 100%)}
+.grid{position:absolute;inset:0;z-index:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:64px 64px;opacity:.28;-webkit-mask-image:radial-gradient(70% 60% at 50% 30%,#000,transparent 78%);mask-image:radial-gradient(70% 60% at 50% 30%,#000,transparent 78%)}
+/* kata raksasa di belakang lambang: mix-blend lighten, yang lebih terang menang, jadi lambang tampil DI DEPAN huruf */
+.word{position:absolute;left:0;right:0;top:19vh;z-index:2;text-align:center;font:400 clamp(96px,16vw,300px)/.8 var(--serif);text-transform:uppercase;letter-spacing:.01em;color:var(--ghost);opacity:0;mix-blend-mode:lighten;pointer-events:none;user-select:none;-webkit-mask-image:linear-gradient(180deg,#000 0%,#000 78%,rgba(0,0,0,.6) 92%,rgba(0,0,0,.35) 100%);mask-image:linear-gradient(180deg,#000 0%,#000 78%,rgba(0,0,0,.6) 92%,rgba(0,0,0,.35) 100%);transition:opacity 1.4s var(--ease)}
+.hero.is-fanned .word{opacity:.8!important}
+.stage{position:absolute;left:50%;top:max(66px,9vh);width:var(--ls);height:var(--ls);transform:translateX(-50%);z-index:1}
+.lg{width:100%;height:100%;overflow:visible;display:block}
+.gl{stroke:var(--c1);stroke-width:1;fill:none;opacity:.5}
+.rg{fill:none;stroke:var(--c1);stroke-width:1;stroke-dasharray:2 7;opacity:.55}.rg2{fill:none;stroke:var(--ink);stroke-width:1;opacity:.25}
+.tk{stroke:var(--c1);stroke-width:1.2;opacity:.6}
+.bx{fill:none;stroke:var(--c1);stroke-width:1.2}
+.hd{fill:var(--bg);stroke:var(--c1);stroke-width:1.4}
+.arc{fill:none;stroke-linecap:butt}
+.pt path{fill:url(#gp);stroke:var(--c3);stroke-width:1.4;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.pt .vein{fill:none;stroke:rgba(13,43,54,.35);stroke-width:1.2}
+.hud-t{position:absolute;z-index:3;font:500 10px/1.5 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--c1);white-space:nowrap;transition:opacity .9s var(--ease)}
+.hud-t b{display:block;font-weight:500;color:var(--ink);letter-spacing:.2em}
+.hero.is-revealed .hud-t{opacity:0!important}
+.cal{left:calc(50% - var(--ls)/2 - 8px);top:calc(max(66px,9vh) + 6px);text-align:right;transform:translateX(-100%)}
+.cnt{left:50%;top:calc(max(66px,9vh) + var(--ls) - 4px);transform:translateX(-50%);text-align:center}
+.cnt strong{display:block;font:400 34px/1 var(--serif);letter-spacing:0;color:var(--ink)}
+.nav{position:absolute;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;gap:24px;padding:18px clamp(16px,4vw,56px)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:600 20px var(--serif);letter-spacing:.01em}
+.brand img{width:30px;height:30px;border-radius:8px}
+.links{display:flex;gap:28px;margin:0 auto;font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase}
+.links a{text-decoration:none;color:var(--ink2)}.links a:hover{color:var(--c1)}
+.navr{display:flex;align-items:center;gap:16px;margin-left:auto}
+.tl{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;text-decoration:none;color:var(--ink2)}
+.pill{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:11px 20px;font:600 13.5px var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .3s var(--ease),box-shadow .3s}
+.pill:hover{transform:translateY(-2px)}
+.pill.sol{background:var(--ink);color:var(--bg2)}
+.pill.cy{background:linear-gradient(135deg,#B6EEF7,#4FB5C9);color:#062029;box-shadow:0 10px 30px rgba(79,181,201,.35)}
+.pill.cy i{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#062029;color:var(--c1);font-style:normal;font-size:13px}
+.pill.gh{border-color:var(--line);background:rgba(226,236,239,.06);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.wrap{position:absolute;inset:0;z-index:5;display:flex;align-items:center;padding:0 clamp(16px,4vw,56px)}
+.copy{max-width:470px;margin-top:76px}
+.eyebrow{display:flex;align-items:center;gap:12px;font:500 10.5px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--c1);margin-bottom:18px}
+.eyebrow:before{content:"";width:28px;height:1px;background:var(--c1)}
+h1{margin:0 0 18px;font:400 clamp(40px,4.6vw,70px)/.98 var(--serif);letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--c1)}
+.lede{margin:0 0 26px;font-size:15px;line-height:1.65;color:var(--ink2);max-width:44ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.lnk{font:500 13px var(--sans);color:var(--ink);text-decoration:underline;text-underline-offset:5px;text-decoration-color:var(--ink3)}
+.trust{display:flex;align-items:center;gap:12px;margin:0 0 14px;font:500 10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink2)}
+.av{display:flex}.av i{width:26px;height:26px;border-radius:50%;border:2px solid var(--bg);margin-left:-8px;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.av i:first-child{margin-left:0}.av i:nth-child(2){background:linear-gradient(135deg,#E2ECEF,#7FB7C4)}.av i:nth-child(3){background:linear-gradient(135deg,#4FB5C9,#1F4FE0)}.av i:nth-child(4){background:linear-gradient(135deg,#F2CF7A,#4FB5C9)}
+.right{margin-left:auto;width:min(400px,34vw);margin-top:76px}
+.cards{display:flex;gap:14px}
+.card{flex:1;min-width:0;border-radius:22px;padding:14px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.16);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%)}
+.card:nth-child(2){margin-top:18px}
+.ch{font:500 9px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+.mini{aspect-ratio:1;border-radius:14px;padding:11px;background:linear-gradient(160deg,#0B2A35,#06161C);border:1px solid var(--line);display:flex;flex-direction:column;gap:7px;overflow:hidden;position:relative}
+.q{align-self:flex-end;max-width:90%;font-size:10px;line-height:1.35;padding:6px 8px;border-radius:10px 10px 2px 10px;background:rgba(159,227,240,.16);color:var(--ink)}
+.ln{height:5px;border-radius:3px;background:rgba(226,236,239,.18)}.ln.s{width:62%}.ln.m{width:84%}
+.src{display:flex;gap:5px;margin-top:auto}.src b{font:600 8.5px var(--mono);padding:3px 6px;border-radius:5px;background:rgba(159,227,240,.14);color:var(--c1)}
+.vs{display:flex;gap:7px;flex:1}.vs div{flex:1;border-radius:9px;background:rgba(255,255,255,.05);padding:7px;display:flex;flex-direction:column;gap:6px}
+.vs span{font:600 8px var(--mono);letter-spacing:.1em;color:var(--c1)}
+.cap{position:absolute;left:0;right:0;bottom:0;padding:16px 11px 8px;background:linear-gradient(0deg,rgba(6,22,28,.95),transparent);font:500 9px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
+.big{font:400 28px/1 var(--serif);margin:12px 0 2px}.sm{font-size:11.5px;color:var(--ink3)}
+.dots{display:flex;gap:5px;margin-top:10px}.dots i{width:6px;height:6px;border-radius:50%;background:rgba(226,236,239,.25)}.dots i:first-child{background:#F2CF7A}
+.strip{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px clamp(16px,4vw,56px) calc(18px + env(safe-area-inset-bottom));font:500 10px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink3)}
+.strip em{font:400 17px var(--serif);font-style:normal;letter-spacing:0;text-transform:none;color:var(--ink);margin-left:8px}
+.over{position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(90deg,color-mix(in srgb,var(--bg2) 82%,transparent) 0%,color-mix(in srgb,var(--bg2) 40%,transparent) 30%,transparent 46%),linear-gradient(270deg,color-mix(in srgb,var(--bg2) 70%,transparent) 0%,transparent 34%),linear-gradient(180deg,color-mix(in srgb,var(--bg2) 62%,transparent) 0%,transparent 13%),linear-gradient(0deg,color-mix(in srgb,var(--bg2) 60%,transparent) 0%,transparent 22%)}
+.rv{opacity:0;transform:translateY(18px);filter:blur(6px);transition:opacity .9s var(--ease),transform .9s var(--ease),filter .9s var(--ease);transition-delay:calc(var(--d,0) * 90ms)}
+.hero.is-revealed .rv{opacity:1;transform:none;filter:none}
+.skip{position:absolute;right:clamp(16px,4vw,56px);bottom:64px;z-index:7;transition:opacity .5s}
+.hero.is-revealed .skip{opacity:0;pointer-events:none}
+.sec{position:relative;padding:220px clamp(16px,4vw,56px) 80px;margin-top:-1px;background:linear-gradient(180deg,var(--bg2) 0,var(--bg) 220px,var(--bg) 100%)}
+.in{max-width:1180px;margin:0 auto}
+.kick{font:500 10.5px var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--ink3)}.kick b{color:var(--c1);font-weight:500}
+.sec h2{margin:14px 0 0;font:400 clamp(36px,5vw,72px)/1 var(--serif);max-width:15ch}
+.sec .p{max-width:48ch;font-size:16px;line-height:1.65;color:var(--ink2)}
+.head{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:end;margin-bottom:44px}
+.bento{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px}
+.n{border-radius:22px;padding:26px;border:1px solid var(--line);background:rgba(226,236,239,.05);min-height:230px}
+.n.dk{background:linear-gradient(160deg,var(--panel2),var(--panel));grid-row:span 2}
+.n.w2{grid-column:span 2}
+.n .k{font:500 9.5px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--c1);margin-bottom:12px}
+.n h3{margin:0 0 10px;font:400 clamp(24px,2.3vw,32px)/1.08 var(--serif)}.n p{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink2)}
+.n .lesson{margin-top:16px;font:500 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--c1)}
+.band{margin-top:48px;border-radius:26px;padding:48px clamp(20px,4vw,56px);text-align:center;background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.band p{margin:0 auto 24px;max-width:24ch;font:400 clamp(28px,3.4vw,48px)/1.08 var(--serif)}
+.band .cta{justify-content:center}
+.sr{opacity:0;transform:translateY(28px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:calc(var(--d,0) * 90ms)}.sr.on{opacity:1;transform:none}
+footer{padding:26px clamp(16px,4vw,56px) 40px;background:var(--bg);font:500 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+footer a{text-decoration:none;color:var(--ink2)}
+@media (max-width:900px){
+ :root{--ls:min(62vw,300px)}
+ .links,.tl.hide-m{display:none}
+ .hero{height:auto;min-height:100svh;display:flex;flex-direction:column}
+ .word{font-size:22vw;top:12vh}
+ .stage{top:76px}.cal,.cnt{display:none}
+ .wrap{position:relative;inset:auto;flex-direction:column;align-items:stretch;padding:calc(76px + var(--ls) + 28px) 16px 0;gap:26px}
+ .copy{max-width:none;margin:0}.right{width:100%;margin:0}.card:nth-child(2){margin-top:0}
+ .strip{position:relative;margin-top:28px}.skip{bottom:auto;top:70px;right:16px}
+ .over{background:linear-gradient(0deg,color-mix(in srgb,var(--bg2) 70%,transparent) 0%,transparent 40%),linear-gradient(180deg,color-mix(in srgb,var(--bg2) 60%,transparent) 0%,transparent 12%)}
+ .head{grid-template-columns:1fr}.bento{grid-template-columns:1fr}.n.dk,.n.w2{grid-row:auto;grid-column:auto}
+ .sec{padding-top:140px}
+ h1{font-size:clamp(38px,11vw,54px)}
+}
+@media (prefers-reduced-motion:reduce){.rv,.sr{transition:none!important;opacity:1;transform:none;filter:none}.word{transition:none}}
+</style></head>
+<body>
+<header class="hero" id="hero">
+ <div class="grid"></div>
+ <div class="stage" id="stage"><svg class="lg" id="lg" viewBox="0 0 400 400" aria-hidden="true">
+<defs><linearGradient id="gj0" gradientUnits="userSpaceOnUse" x1="129.1" y1="281.5" x2="113.7" y2="265.0"><stop offset="0" stop-color="#4FB5C9"/><stop offset="1" stop-color="#E2ECEF"/></linearGradient><linearGradient id="gj1" gradientUnits="userSpaceOnUse" x1="113.7" y1="135.0" x2="129.1" y2="118.5"><stop offset="0" stop-color="#E2ECEF"/><stop offset="1" stop-color="#9FE3F0"/></linearGradient>
+<linearGradient id="gp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#4FB5C9"/><stop offset=".55" stop-color="#9FE3F0"/><stop offset="1" stop-color="#E2ECEF"/></linearGradient>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g id="hud"><g id="guide"><path class="gl" d="M0 200H400"/><path class="gl" d="M200 0V400"/></g>
+<g id="ring"><circle cx="200" cy="200" r="168" class="rg"/><circle cx="200" cy="200" r="184" class="rg2"/><g id="ticks"></g></g>
+<g id="box"><rect x="62" y="62" width="276" height="276" class="bx"/><g id="hdl"></g></g></g>
+<g id="mark" filter="url(#glow)"><g id="arcs" fill="none" stroke-width="30"><path class="arc" id="arc-b" d="M269.42 282.73A108 108 0 0 1 129.15 281.51" stroke="#4FB5C9"/><path class="arc" id="arc-l" d="M113.75 265.00A108 108 0 0 1 113.75 135.00" stroke="#E2ECEF"/><path class="arc" id="arc-t" d="M129.15 118.49A108 108 0 0 1 269.42 117.27" stroke="#9FE3F0"/><path class="arc joint" d="M129.15 281.51A108 108 0 0 1 113.75 265.00" stroke="url(#gj0)"/><path class="arc joint" d="M113.75 135.00A108 108 0 0 1 129.15 118.49" stroke="url(#gj1)"/></g>
+<g id="lotus" transform="translate(200 214)"><g class="pt" data-a="-72" style="--a:-72"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g><g class="pt" data-a="-48" style="--a:-48"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g><g class="pt bud" data-a="-24" style="--a:-24"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g><g class="pt bud" data-a="0" style="--a:0"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g><g class="pt bud" data-a="24" style="--a:24"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g><g class="pt" data-a="48" style="--a:48"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g><g class="pt" data-a="72" style="--a:72"><path d="M0 0C-24 -20 -27 -58 0 -86C27 -58 24 -20 0 0Z"/><path class="vein" d="M0 -8V-66"/></g></g></g></svg></div>
+ <div class="hud-t cal" id="cal"><b>MCI CAKRA</b>Asisten riset AI<br>Lambang C-01</div>
+ <div class="hud-t cnt" id="cnt"><strong id="pct">0%</strong>Sistem dirakit</div>
+ <div class="word" id="word" aria-hidden="true">CAKRA</div>
+ <div class="over"></div>
+ <nav class="nav rv" style="--d:0">
+  <a class="brand" href="/cakra"><img src="/aset/logo-cakra-ikon-64.png" alt="" width="30" height="30">Cakra</a>
+  <div class="links"><a href="#isi">Isi Cakra</a><a href="/cakra/harga">Paket</a><a href="https://mci-ai.my.id/">MCI</a></div>
+  <div class="navr"><a class="tl hide-m" href="/cakra?lanjut=masuk">Masuk</a><a class="pill sol" href="/cakra?lanjut=daftar">Daftar gratis</a></div>
+ </nav>
+ <div class="wrap">
+  <div class="copy">
+   <div class="eyebrow rv" style="--d:1">Asisten riset AI · buatan MCI</div>
+   <h1 class="rv" style="--d:2">Tanya apa saja. <em>Cakra</em> mencari, membaca, dan menunjukkan sumbernya.</h1>
+   <p class="lede rv" style="--d:3">Untuk pelajar, pembuat, dan tim kecil yang butuh jawaban yang bisa diperiksa. Bandingkan beberapa mesin AI, simpan pekerjaan ke proyek, dan rakit ide sampai benar-benar jalan.</p>
+   <div class="cta rv" style="--d:4"><a class="pill cy" href="/cakra?lanjut=masuk">Masuk ke Cakra <i>→</i></a><a class="lnk" href="/cakra/harga">Lihat paket ↗</a></div>
+  </div>
+  <div class="right">
+   <div class="trust rv" style="--d:5"><span class="av"><i></i><i></i><i></i><i></i></span>Dibuat di Cilegon, Banten</div>
+   <div class="cards">
+    <div class="card rv" style="--d:6"><div class="ch">Tanya / 01</div>
+     <div class="mini"><div class="q">Apa beda ESP32 dan Arduino Uno?</div><div class="ln m"></div><div class="ln"></div><div class="ln s"></div><div class="src"><b>[1]</b><b>[2]</b><b>[3]</b></div><div class="cap">Jawaban bersumber</div></div>
+     <div class="big">Bersumber</div><div class="sm">Tiap klaim ada rujukannya</div><div class="dots"><i></i><i></i><i></i></div></div>
+    <div class="card rv" style="--d:7"><div class="ch">Adu / 02</div>
+     <div class="mini"><div class="vs"><div><span>7.5 CIPHER</span><i class="ln"></i><i class="ln m"></i><i class="ln s"></i></div><div><span>4.9 VERTEX</span><i class="ln m"></i><i class="ln"></i><i class="ln s"></i></div></div><div class="cap">Satu soal, dua jawaban</div></div>
+     <div class="big">Beradu</div><div class="sm">Bandingkan mesin berdampingan</div><div class="dots"><i></i><i></i><i></i></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="strip rv" style="--d:8"><span>MCI Cakra<em>Teman riset</em></span><span class="hide-m" style="margin:0 auto">Cilegon · Banten</span><button class="pill gh" id="ulang" type="button">↻ Putar ulang</button></div>
+ <button class="pill gh skip" id="lewati" type="button">Lewati ›</button>
+</header>
+<main class="sec" id="isi"><div class="in">
+ <div class="head"><div><div class="kick sr"><b>02</b> — Isi Cakra</div><h2 class="sr" style="--d:1">Satu tempat untuk bertanya, menguji, dan merakit.</h2></div>
+  <p class="p sr" style="--d:2">Cakra tidak berhenti di jawaban. Tiap bagian dibuat supaya hasilnya bisa diperiksa, dibandingkan, lalu dipakai untuk proyek sungguhan.</p></div>
+ <div class="bento">
+  <div class="n dk sr"><div class="k">Bagian 01 · Tanya</div><h3>Jawaban yang menyebut sumbernya</h3><p>Cakra menelusuri web, membaca halaman dan video yang lu kirim, lalu menjawab dengan rujukan. Hal yang belum pasti ditandai, bukan dikarang.</p><div class="lesson">→ Periksa, baru percaya</div></div>
+  <div class="n sr" style="--d:1"><div class="k">Bagian 02 · Adu Model</div><h3>Satu soal, banyak mesin</h3><p>Lihat jawaban beberapa mesin AI berdampingan, lalu pilih yang paling masuk akal.</p></div>
+  <div class="n sr" style="--d:2"><div class="k">Bagian 03 · Rakit</div><h3>Dari ide ke rangkaian</h3><p>Minta panduan merakit proyek elektronika, lengkap dengan daftar bahan dan kode.</p></div>
+  <div class="n w2 sr" style="--d:3"><div class="k">Bagian 04 · Library dan Proyek</div><h3>Pekerjaan lu tersimpan rapi</h3><p>Obrolan dikelompokkan dalam folder, dan proyek menyimpan instruksi serta berkas supaya Cakra paham konteks kerja lu.</p></div>
+ </div>
+ <div class="band sr"><p>Masuk, tanyakan sesuatu, dan lihat sumbernya sendiri.</p><div class="cta"><a class="pill cy" href="/cakra?lanjut=daftar">Daftar gratis <i>→</i></a><a class="pill gh" href="/cakra?lanjut=masuk">Sudah punya akun? Masuk</a></div></div>
+</div></main>
+<footer><span>© MCI · Mahardika Cakrawala Indonesia</span><span><a href="/cakra/harga">Paket</a> · <a href="https://mci-ai.my.id/">mci-ai.my.id</a></span></footer>
+<script>
+(()=>{
+"use strict";
+const REVEAL_AT=4.4, FAN_OPEN=5.4, SELESAI=6.2;   /* detik: UI muncul, kata raksasa meredup, animasi selesai. Ubah di sini untuk mengatur tempo. */
+const $=s=>document.querySelector(s), hero=$("#hero"), word=$("#word");
+const NS="http://www.w3.org/2000/svg", clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), seg=(t,a,b)=>clamp((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eb=x=>{const c=1.4;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* tick cincin dan titik pegangan kotak */
+const ticks=$("#ticks"); for(let i=0;i<72;i++){const a=i*5*Math.PI/180,r1=176,r2=i%6?181:189,l=document.createElementNS(NS,"line");l.setAttribute("x1",200+r1*Math.cos(a));l.setAttribute("y1",200+r1*Math.sin(a));l.setAttribute("x2",200+r2*Math.cos(a));l.setAttribute("y2",200+r2*Math.sin(a));l.setAttribute("class","tk");ticks.appendChild(l)}
+const hdl=$("#hdl"); [[62,62],[200,62],[338,62],[62,200],[338,200],[62,338],[200,338],[338,338]].forEach(([x,y])=>{const r=document.createElementNS(NS,"rect");r.setAttribute("x",x-4);r.setAttribute("y",y-4);r.setAttribute("width",8);r.setAttribute("height",8);r.setAttribute("class","hd");hdl.appendChild(r)});
+const arcs=[...document.querySelectorAll("#arcs .arc:not(.joint)")], joints=[...document.querySelectorAll("#arcs .joint")], pts=[...document.querySelectorAll(".pt")];
+arcs.forEach(a=>{const L=a.getTotalLength();a.dataset.l=L;a.style.strokeDasharray=L;});
+const gls=[...document.querySelectorAll(".gl")], bx=$(".bx"), BL=2*276*2, ring=$("#ring"), box=$("#box"), guide=$("#guide"), pct=$("#pct"), cal=$("#cal"), cnt=$("#cnt");
+bx.style.strokeDasharray=BL; gls.forEach(g=>g.style.strokeDasharray=400);
+pts.forEach(p=>{p.querySelectorAll("path").forEach(q=>{q.style.strokeDasharray=260});});
+let revealed=false, fanned=false;
+function render(t){
+  guide.style.opacity=eo(seg(t,0,.8)); gls.forEach(g=>g.style.strokeDashoffset=400*(1-eo(seg(t,0,.9))));
+  bx.style.strokeDashoffset=BL*(1-eo(seg(t,.5,1.7))); hdl.style.opacity=seg(t,1.5,1.9);
+  box.style.opacity=1-.85*seg(t,3.7,4.5); guide.style.opacity=eo(seg(t,0,.8))*(1-.7*seg(t,3.7,4.6));
+  const f=seg(t,3.0,3.9);
+  arcs.forEach((a,i)=>{const d=eo(seg(t,1.0+i*.4,2.2+i*.4)),L=+a.dataset.l;a.style.strokeDashoffset=L*(1-d);a.style.strokeWidth=2+28*eo(f);a.style.opacity=d>0?1:0});
+  joints.forEach(j=>{j.style.opacity=eo(f);j.style.strokeWidth=2+28*eo(f)});
+  const dr=seg(t,2.6,3.6), fl=seg(t,3.4,4.0), o=seg(t,3.9,5.3), bl=eb(o);
+  pts.forEach(p=>{const a=+p.dataset.a,bud=p.classList.contains("bud"),paths=p.querySelectorAll("path");
+    const rot=bud? a*(.25+.75*clamp(bl,0,1.1)) : a*(.25+.75*clamp(bl,0,1.1)), sc=(bud?.5:.5)+.5*clamp(bl,0,1.08);
+    p.style.transform=`rotate(${rot}deg) scale(${sc})`; p.style.transformOrigin="0 0";
+    p.style.opacity=bud? seg(t,2.6,2.8) : eo(o);
+    paths[0].style.strokeDashoffset=260*(1-eo(dr)); paths[0].style.fillOpacity=bud? eo(fl):eo(o); paths[1].style.opacity=eo(o)});
+  ring.style.opacity=eo(seg(t,4.2,5.2))*.9; ring.style.transformOrigin="200px 200px"; ring.style.transform=`rotate(${(t-4.2)*4}deg)`;
+  pct.textContent=Math.round(eo(seg(t,.3,3.8))*100)+"%";
+  const hv=eo(seg(t,.6,1.4)); cal.style.opacity=hv; cnt.style.opacity=hv;
+  /* kata raksasa: muncul pelan, rapatkan jarak huruf */
+  const w=eo(seg(t,2.6,4.2)); if(!fanned){word.style.opacity=w}
+  word.style.letterSpacing=(.01-.03*eo(seg(t,2.6,5)))+"em";
+  if(t>=REVEAL_AT&&!revealed){revealed=true;hero.classList.add("is-revealed")}
+  if(t>=FAN_OPEN&&!fanned){fanned=true;word.style.opacity="";hero.classList.add("is-fanned")}
+}
+let raf=0,t0=0,jalan=false;
+function final(){cancelAnimationFrame(raf);jalan=false;revealed=fanned=false;render(99);}
+function loop(now){ if(!t0)t0=now; const t=(now-t0)/1000; render(t); if(t<SELESAI+1.2){raf=requestAnimationFrame(loop)}else{jalan=false;render(99)} }
+function mulai(){ cancelAnimationFrame(raf); revealed=fanned=false; hero.classList.remove("is-revealed","is-fanned"); word.style.opacity=0; t0=0; jalan=true; render(0); raf=requestAnimationFrame(loop); }
+function lewati(){ final(); }
+$("#ulang").onclick=()=>{ if(reduce){return} mulai(); scrollTo({top:0}) };
+$("#lewati").onclick=lewati;
+/* jaring pengaman: hero tidak boleh kosong */
+setTimeout(()=>{ if(!revealed){ final(); } },9000);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden&&jalan){ final(); }});
+if(reduce){ final(); } else { mulai(); }
+/* bagian bawah: muncul saat terlihat */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target)}}),{threshold:.18});
+document.querySelectorAll(".sr").forEach(el=>io.observe(el));
+if(!("IntersectionObserver" in window)) document.querySelectorAll(".sr").forEach(el=>el.classList.add("on"));
+window.__sambutan={render,mulai,final,REVEAL_AT,FAN_OPEN};
+})();
+</script></body></html>

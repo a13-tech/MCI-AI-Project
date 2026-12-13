@@ -21015,11 +21015,54 @@ def cakra_halaman():
             resp.headers["Cache-Control"] = "no-cache"
             resp.headers["X-Robots-Tag"] = "noindex"
             return resp
+    if SET.get("cakra_sambutan_publik") is True and request.args.get("lanjut") is None and not request.args.get("masuk") and not (r and is_admin(r)):
+        sudah_masuk = bool(r and r != "viewer" and mid_of(r) is not None) or bool(_ck_akun_sesi())
+        if not sudah_masuk:   # tamu yang belum punya sesi: sambutan dulu; tombol Masuk/Daftar membawa ?lanjut= supaya langsung ke aplikasi
+            return _ck_sambutan_resp(False)
     raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra.html"), "rb").read()
     resp = Response(raw, mimetype="text/html")
     resp.headers["Cache-Control"] = "no-cache"
     resp.headers["X-Robots-Tag"] = "noindex"
     return resp
+
+
+# Sambutan Cakra (layar pembuka bergaya sinematik). Rilis bertahap: SET["cakra_sambutan_publik"] = False (bawaan) -> hanya CEO yang bisa mencoba lewat /cakra/sambutan.
+SET.setdefault("cakra_sambutan_publik", False)
+_CK_BAR_CEO = """<div id="barCeo" style="position:fixed;left:14px;bottom:14px;z-index:99;display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:14px;background:rgba(6,22,28,.88);color:#E2ECEF;font:500 12px system-ui,sans-serif;border:1px solid rgba(226,236,239,.2);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)"><span id="barT"></span><button id="barB" type="button" style="font:600 12px system-ui;padding:7px 12px;border-radius:999px;border:0;cursor:pointer;background:#9FE3F0;color:#062029"></button></div>
+<script>(()=>{let on=__AKTIF__;const t=document.getElementById("barT"),b=document.getElementById("barB");const g=()=>{t.textContent="Pratinjau CEO · sambutan untuk publik: "+(on?"DIBUKA":"tertutup");b.textContent=on?"Tutup lagi":"Buka untuk publik"};g();
+b.onclick=async()=>{if(!on&&!confirm("Buka sambutan ini untuk semua pengunjung yang belum masuk?"))return;b.disabled=true;try{const r=await fetch("/api/cakra/sambutan",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({aktif:!on})});const d=await r.json();if(r.ok){on=!!d.aktif;g()}else alert(d.error||"Gagal")}catch(e){alert("Gagal")}b.disabled=false}})();</script>"""
+
+
+def _ck_sambutan_resp(ceo):
+    raw = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "cakra-sambutan.html"), "r", encoding="utf-8").read()
+    if ceo:
+        bar = _CK_BAR_CEO.replace("__AKTIF__", "true" if SET.get("cakra_sambutan_publik") is True else "false")
+        raw = raw.replace("</body>", bar + "</body>", 1)
+    resp = Response(raw.encode("utf-8"), mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-cache"
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
+
+
+@app.route("/cakra/sambutan")
+def cakra_sambutan():
+    r = role()
+    ceo = bool(r and is_admin(r))
+    if not ceo and SET.get("cakra_sambutan_publik") is not True:
+        return redirect("/cakra")
+    return _ck_sambutan_resp(ceo)
+
+
+@app.route("/api/cakra/sambutan", methods=["POST"])
+def api_cakra_sambutan():
+    r = role()
+    if not (r and is_admin(r)):
+        return jsonify({"error": "Hanya CEO yang bisa mengubah ini"}), 403
+    d = request.get_json(silent=True) or {}
+    SET["cakra_sambutan_publik"] = bool(d.get("aktif"))
+    set_save()
+    panel_catat("Cakra sambutan: " + ("DIBUKA untuk publik" if SET["cakra_sambutan_publik"] else "ditutup lagi (khusus CEO)"))
+    return jsonify({"ok": True, "aktif": SET["cakra_sambutan_publik"]})
 
 
 @app.route("/api/cakra/tanya", methods=["POST"])

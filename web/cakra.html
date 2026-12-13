@@ -1494,7 +1494,7 @@ async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", {
   $("#akunPem").hidden = !SAYA.pemeliharaan;
   const tabDaftar = $('#akunF [data-tab="daftar"]');
   if (tabDaftar) { tabDaftar.disabled = !!SAYA.pemeliharaan; tabDaftar.style.opacity = SAYA.pemeliharaan ? ".45" : ""; tabDaftar.title = SAYA.pemeliharaan ? "Pendaftaran ditutup sementara" : ""; }
-  if (!SAYA.masuk) { akunBuka(); return; }
+  if (!SAYA.masuk) { try { if (new URLSearchParams(location.search).get("lanjut") === "daftar" && !SAYA.pemeliharaan) akunTab("daftar"); } catch (e) {} akunBuka(); return; }
   if (SAYA.pemeliharaan) { try { if (!sessionStorage.getItem("cakra_pem_info")) { sessionStorage.setItem("cakra_pem_info", "1"); toast("Cakra sedang diperbarui: fitur baru sedang disiapkan. Kamu tetap bisa memakai Cakra seperti biasa."); } } catch (e) {} }
   $("#akunBox").hidden = false;
   if (!SAYA.ceo) {   // umum: Rakit & Adu BPR segera hadir, tabel checklist khusus CEO
