@@ -3525,7 +3525,7 @@ def api_sehat():
     return jsonify(sehat_data())
 
 
-SET_PRIVAT = {"herald_kunci", "tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "vapid",
+SET_PRIVAT = {"herald_kunci", "tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "argon_hari", "argon_abaikan", "argon_kabar_h", "vapid",
               "backup_kunci", "kapal_alarm", "kabar", "harga", "harga_ingat", "neon", "sehat_ingat", "panel_log", "groq_ingat", "model_tugas", "tutup_ingat", "cadangan_absen_2026-11-15", "apex_judul"}   # tidak dikirim ke browser lewat /api/me
 
 
@@ -3555,6 +3555,10 @@ def api_argon_anggaran():
         try:
             if "anggaran" in d:
                 SET["argon_anggaran"] = max(0, int(float(d["anggaran"])))
+            if "hari" in d:
+                SET["argon_hari"] = max(0, int(float(d["hari"])))
+            if "abaikan" in d:
+                SET["argon_abaikan"] = bool(d["abaikan"])
             if "kurs" in d:
                 SET["kurs_usd"] = max(1000, int(float(d["kurs"])))
             if "mesin" in d:   # mesin Studio 3D & Panduan Rakit
@@ -3571,6 +3575,7 @@ def api_argon_anggaran():
         set_save()
     rp = argon_biaya_bulan(True)
     return jsonify({"terpakai": round(rp), "anggaran": int(SET.get("argon_anggaran") or 0), "kurs": SET.get("kurs_usd"), "harga": SET.get("argon_harga"),
+                    "hari": int(SET.get("argon_hari") or 0), "terpakai_hari": round(argon_biaya_hari(True)), "abaikan": bool(SET.get("argon_abaikan")),
                     "habis": argon_habis(), "bulan": today()[:7], "kunci": bool(KUNCI_TIER1),
                     "token_bayar": {**bayar_data(), "batas": BAYAR_BATAS},
                     "mesin": ai_kode() or ("claude" if ANTHROPIC_KEY else "gemini"), "aktif": mesin_kode(), "claude_kunci": bool(ANTHROPIC_KEY),
@@ -6454,24 +6459,40 @@ def kunci_argon():
 SET.setdefault("argon_anggaran", int(os.getenv("ARGON_ANGGARAN_RP", "40000")))   # rupiah per bulan; 0 = tanpa batas
 SET.setdefault("kurs_usd", int(os.getenv("KURS_USD", "16500")))
 SET.setdefault("argon_harga", [float(os.getenv("ARGON_HARGA_MASUK", "3")), float(os.getenv("ARGON_HARGA_KELUAR", "15"))])   # USD per 1 juta token (Gemini 4 Neon)
-_ARGON_BIAYA = [0.0, 0.0]   # (waktu hitung, rupiah)
+# Batas harian (CEO 14 Des 2026): tagihan AI berbayar maks Rp20.000 per HARI. Lewat dari itu semua fitur otomatis pindah ke mesin gratis sampai besok.
+# Saklar "abaikan batas" (argon_abaikan) mematikan pemeriksaan batas harian dan bulanan sampai CEO mematikannya lagi. Batas harian > 0 menggantikan batas bulanan.
+SET.setdefault("argon_hari", int(os.getenv("ARGON_BATAS_HARI_RP", "20000")))   # rupiah per hari; 0 = pakai batas bulanan lama
+SET.setdefault("argon_abaikan", False)
+_ARGON_BIAYA = [0.0, 0.0]   # (waktu hitung, rupiah) untuk bulan ini
+_ARGON_BIAYA_H = [0.0, 0.0, ""]   # (waktu hitung, rupiah, tanggal) untuk hari ini
 
 
-def argon_biaya_bulan(segar=False):
-    """Perkiraan tagihan Argon bulan ini (rupiah) dari catatan token. Disimpan 60 detik supaya tidak query terus."""
-    if not segar and time.time() - _ARGON_BIAYA[0] < 60:
+def argon_biaya_hari(segar=False):
+    """Perkiraan tagihan AI berbayar HARI ini (rupiah). Dihitung dengan rumus yang sama dengan argon_biaya_bulan, hanya mulai dari hari ini."""
+    if not segar and _ARGON_BIAYA_H[2] == today() and time.time() - _ARGON_BIAYA_H[0] < 60:
+        return _ARGON_BIAYA_H[1]
+    rp = argon_biaya_bulan(True, dari=today())
+    _ARGON_BIAYA_H[0], _ARGON_BIAYA_H[1], _ARGON_BIAYA_H[2] = time.time(), rp, today()
+    return rp
+
+
+def argon_biaya_bulan(segar=False, dari=None):
+    """Perkiraan tagihan Argon bulan ini (rupiah) dari catatan token. Disimpan 60 detik supaya tidak query terus.
+    dari: tanggal mulai (YYYY-MM-DD). Kosong = awal bulan ini. Hasil dengan dari terisi tidak masuk cache bulanan."""
+    if dari is None and not segar and time.time() - _ARGON_BIAYA[0] < 60:
         return _ARGON_BIAYA[1]
+    mulai = dari or (today()[:8] + "01")
     hm, hk = SET.get("argon_harga") or [2, 10]
     try:
         with db() as c:
             r = sql(c, "SELECT COALESCE(SUM(masuk),0), COALESCE(SUM(keluar),0), COALESCE(SUM(pikir),0) FROM pemakaian WHERE tanggal>=? AND model LIKE ?",
-                    (today()[:8] + "01", "%neon%")).fetchone()
+                    (mulai, "%neon%")).fetchone()
             ra = sql(c, "SELECT COALESCE(SUM(masuk),0), COALESCE(SUM(keluar),0), COALESCE(SUM(pikir),0) FROM pemakaian WHERE tanggal>=? AND model LIKE ?",
-                     (today()[:8] + "01", "%argon%")).fetchone()   # sisa pemakaian Argon bulan ini, dihitung dengan harga promo Argon
+                     (mulai, "%argon%")).fetchone()   # sisa pemakaian Argon bulan ini, dihitung dengan harga promo Argon
             cl = sql(c, "SELECT model, COALESCE(SUM(masuk),0), COALESCE(SUM(keluar),0) FROM pemakaian WHERE tanggal>=? AND model LIKE ? GROUP BY model",
-                     (today()[:8] + "01", "claude%")).fetchall()
+                     (mulai, "claude%")).fetchall()
             t1 = [sql(c, "SELECT ?, COALESCE(SUM(masuk),0), COALESCE(SUM(keluar),0), COALESCE(SUM(pikir),0) FROM pemakaian WHERE tanggal>=? AND model=?",
-                      (m, today()[:8] + "01", m)).fetchone() for m in gemini_tambahan("tier1")]
+                      (m, mulai, m)).fetchone() for m in gemini_tambahan("tier1")]
         usd = (float(r[0]) * hm + (float(r[1]) + float(r[2])) * hk) / 1e6
         usd += (float(ra[0]) * 2 + (float(ra[1]) + float(ra[2])) * 10) / 1e6
         usd += sum((float(a) * harga_tier1(m)[0] + (float(b) + float(pk)) * harga_tier1(m)[1]) / 1e6 for m, a, b, pk in t1)   # Carbon dkk ikut anggaran AI berbayar
@@ -6479,8 +6500,9 @@ def argon_biaya_bulan(segar=False):
         rp = usd * float(SET.get("kurs_usd") or 16500)
     except Exception:
         log.exception("hitung biaya argon gagal")
-        rp = _ARGON_BIAYA[1]
-    _ARGON_BIAYA[0], _ARGON_BIAYA[1] = time.time(), rp
+        rp = _ARGON_BIAYA[1] if dari is None else _ARGON_BIAYA_H[1]
+    if dari is None:
+        _ARGON_BIAYA[0], _ARGON_BIAYA[1] = time.time(), rp
     return rp
 
 
@@ -6547,12 +6569,34 @@ def bayar_tutup():
 
 
 def argon_habis():
+    if SET.get("argon_abaikan"):   # CEO memilih mengabaikan batas
+        return False
+    hari = int(SET.get("argon_hari") or 0)
+    if hari:
+        return argon_biaya_hari() >= hari
     batas = int(SET.get("argon_anggaran") or 0)
     return bool(batas) and argon_biaya_bulan() >= batas
 
 
 def argon_cek_peringatan():
-    """Kabari CEO sekali saat tagihan Argon bulan ini mencapai 80% dan 100% anggaran."""
+    """Kabari CEO sekali saat tagihan Argon bulan ini mencapai 80% dan 100% anggaran. Bila batas harian aktif, yang dipantau batas harian."""
+    hari = int(SET.get("argon_hari") or 0)
+    if hari and not SET.get("argon_abaikan"):
+        rp_h, tgl = argon_biaya_hari(True), today()
+        for tingkat, judul in ((100, "Batas AI berbayar hari ini TERCAPAI"), (80, "Batas AI berbayar hari ini sudah 80%")):
+            if rp_h >= hari * tingkat / 100:
+                k = f"{tgl}:h{tingkat}"
+                done = str(SET.get("argon_kabar_h", ""))
+                if done != k and not (tingkat == 80 and done == f"{tgl}:h100"):
+                    SET["argon_kabar_h"] = k
+                    set_save()
+                    try:
+                        inbox_kirim(_dev_ids(), "sistem", judul, f"Perkiraan tagihan AI berbayar {tgl}: Rp{rp_h:,.0f} dari batas harian Rp{hari:,.0f}.".replace(",", ".") +
+                                    (" Semua fitur otomatis memakai mesin gratis sampai besok. Atau nyalakan 'Abaikan batas' di halaman Tim & Token." if tingkat == 100 else ""))
+                    except Exception:
+                        log.exception("kabar batas harian gagal")
+                return
+        return
     batas = int(SET.get("argon_anggaran") or 0)
     if not batas:
         return
@@ -21353,6 +21397,34 @@ def api_cakra_sambutan():
     return jsonify({"ok": True, "aktif": SET["cakra_sambutan_publik"]})
 
 
+def _ck_tanya_mesin(ck, d, alias, pesan):
+    """Tanya dengan mesin MCI selain 7.5 Cipher yang dipilih pengguna. Hanya teks: tanpa penelusuran web, lampiran, link, atau data.
+    Kuota Tanya sudah terpotong oleh pemanggil; dikembalikan bila gagal."""
+    nama = _CAKRA_NAMA[alias]
+    if str(d.get("jenis") or "riset") != "riset" or d.get("lampiran") or d.get("proyek") not in (None, ""):
+        _ck_balik(ck, "tanya")
+        return jsonify({"error": f"Lampiran, proyek, gambar, dan fitur khusus hanya bisa dengan 7.5 Cipher. Ganti mesin ke 7.5 Cipher untuk memakainya."}), 400
+    if not adu_siap(_CAKRA_ASLI[alias]):
+        _ck_balik(ck, "tanya")
+        return jsonify({"error": f"{nama} sedang tidak tersedia. Coba mesin lain."}), 503
+    riw = [h for h in (d.get("riwayat") if isinstance(d.get("riwayat"), list) else []) if isinstance(h, dict) and h.get("text")][-12:]
+    percakapan = "\n\n".join(("Asisten: " if h.get("role") == "model" else "Pengguna: ") + str(h.get("text"))[:4000] for h in riw)
+    if not riw or str(riw[-1].get("text") or "").strip() != pesan.strip():
+        percakapan += ("\n\n" if percakapan else "") + "Pengguna: " + pesan
+    percakapan += "\n\nAsisten:"
+    sistem = _cakra_sistem(nama) + " Kamu menjawab tanpa penelusuran web, jadi tidak punya berita terbaru dan tidak bisa membuka link; katakan terus terang bila pertanyaannya butuh itu."
+    t0 = time.time()
+    r = adu_satu(_CAKRA_ASLI[alias], percakapan, sistem)
+    if not r.get("ok"):
+        _ck_balik(ck, "tanya")
+        return jsonify({"error": _cakra_galat(r.get("teks"))}), 502
+    teks = _cakra_bersih(r.get("teks") or "")
+    detik = round(time.time() - t0, 1)
+    return jsonify({"jawaban": teks, "sumber": [], "kueri": [], "detik": detik, "dicari": False, "mode": "kilat", "alat": [], "jenis": "riset", "mesin": alias,
+                    "catatan": f"Dijawab {nama} tanpa penelusuran web. Pilih 7.5 Cipher untuk jawaban bersumber.",
+                    "jalur": [{"judul": f"Dijawab oleh {nama}", "ket": "Tanpa penelusuran web"}, {"judul": "Tiba di jawaban", "ket": f"Selesai dalam {detik} detik"}]})
+
+
 @app.route("/api/cakra/tanya", methods=["POST"])
 def api_cakra_tanya():
     d = request.get_json(silent=True) or {}
@@ -21382,6 +21454,12 @@ def api_cakra_tanya():
         return jsonify({"jawaban": latex_bersih(jawab), "sumber": [], "kueri": [], "jalur": jalur, "detik": detik, "dicari": False, "catatan": "", "mode": "copilot",
                         "alat": [], "alat_copilot": alat, "jenis": "copilot"})
     ck = _ck("tanya")
+    alias = str(d.get("mesin") or "")
+    if alias == CAKRA_SEGERA["id"]:   # 8.0 Cipher belum rilis: tidak pernah jatuh diam-diam ke mesin lain
+        _ck_balik(ck, "tanya")
+        return jsonify({"error": "8.0 Cipher masih " + CAKRA_SEGERA["segera"] + "."}), 400
+    if alias and alias != "zahravi" and alias in _CAKRA_ASLI:   # mesin pilihan pengguna (Pilihan B: teks saja, tanpa penelusuran web)
+        return _ck_tanya_mesin(ck, d, alias, pesan)
     d["_hemat"] = False
     try:   # Paket Gratis: 2 jawaban lengkap per hari, selebihnya mode hemat (kecuali pengguna memang memilih Kilat atau Mode suara)
         if (not ck["ceo"] and not _ck_paket(ck).get("plus") and str(d.get("jenis") or "") != "suara"

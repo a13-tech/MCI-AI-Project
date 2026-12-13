@@ -119,6 +119,9 @@ sup.rj a{font-family:"MCI Sans",sans-serif;font-size:11.5px;font-weight:600;colo
 .mode{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
 .mode button{border:0;background:transparent;color:var(--mute);font:inherit;font-size:13.5px;font-weight:600;padding:7px 12px;border-radius:999px;min-height:34px;cursor:pointer}
 .mode button[aria-pressed=true]{background:var(--accent);color:var(--accentInk)}
+.mode[hidden]{display:none}
+.pilmesin{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--mute);font:inherit;font-size:13px;font-weight:600;padding:0 12px;min-height:40px;max-width:150px;cursor:pointer}
+.pilmesin:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .ikonb{width:40px;height:40px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer}
 .ikonb[aria-pressed=true]{background:#E5484D;border-color:#E5484D;color:#fff}
 .kiri-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -501,6 +504,7 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
                   <button type="button" data-mode="seimbang" aria-pressed="true" title="Telusuri web secukupnya">Seimbang</button>
                   <button type="button" data-mode="mendalam" aria-pressed="false" title="Telusuri dan bandingkan banyak sumber">Mendalam</button>
                 </div>
+                <select id="tqMesin" class="pilmesin" aria-label="Mesin untuk menjawab" title="Pilih mesin MCI untuk menjawab"></select>
                 <label class="ikonb" title="Lampirkan foto atau PDF" style="cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg><span class="sr">Lampirkan foto atau PDF</span><input type="file" id="tqFile" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
                 <button type="button" class="ikonb" id="tqMic" aria-pressed="false" aria-label="Dikte suara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
                 <button type="button" class="ikonb" id="tqSuara" aria-label="Mode suara langsung" title="Ngobrol pakai suara" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2"/></svg></button>
@@ -937,8 +941,19 @@ let OB = ambil("cakra_obrolan", []), AKTIF = null, PILIH = null, SIBUK = false;
 let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [];
 const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar", kanvas: "Kanvas", laporan: "Laporan Riset", copilot: "Copilot", suara: "Suara" };
 const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"], ["gambar", "Gambar", "Buat gambar dari teks (3 per hari)"]];
+let MESIN = ambil("cakra_mesin_tanya", "zahravi");   // kunci terpisah: "cakra_mesin" sudah dipakai untuk daftar mesin milik pengguna (MILIK)
+async function mesinMuat() {
+  const sel = $("#tqMesin"); if (!sel) return;
+  let L = [];
+  try { L = (await api("/api/cakra/mesin")).mesin || []; } catch (e) { sel.hidden = true; return; }
+  if (!L.some(m => m.id === MESIN && m.siap)) MESIN = "zahravi";
+  sel.innerHTML = L.map(m => `<option value="${esc(m.id)}" ${m.siap ? "" : "disabled"} ${m.id === MESIN ? "selected" : ""}>${esc(m.nama)}${m.siap ? "" : " · " + esc(m.segera || "tidak siap")}</option>`).join("");
+  sel.onchange = () => { MESIN = sel.value; simpan("cakra_mesin_tanya", MESIN); mesinTampil(); };
+  mesinTampil();
+}
+function mesinTampil() { const bukanUtama = MESIN !== "zahravi"; const m = $("#tqMode"); if (m) m.hidden = bukanUtama; const s = $("#tqMesin"); if (s) s.title = bukanUtama ? "Mesin ini menjawab tanpa penelusuran web" : "Pilih mesin MCI untuk menjawab"; }
 function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
-$$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE);
+$$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE); mesinMuat();
 function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (["kanvas", "laporan", "copilot"].includes(j) ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
 $("#tqGayaX").onclick = () => pasangJenis("riset");
 function renderLamp() { $("#tqLamp").innerHTML = LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : LAMP_DATA(f) ? "Data" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
@@ -1113,7 +1128,7 @@ async function kirimTanya() {
     SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return;
   }
   try {
-    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id, proyek: o.proyek || undefined } });
+    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id, proyek: o.proyek || undefined, mesin: MESIN !== "zahravi" ? MESIN : undefined } });
     const mb = { role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] };
     if (d.grafik) mb.grafik = d.grafik; if (d.tautan) mb.tautan = d.tautan; if (d.hemat) mb.hemat = true; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
     o.pesan.push(mb);

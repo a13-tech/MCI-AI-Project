@@ -2742,12 +2742,18 @@ async function loadArgon() {   // kartu anggaran Argon (khusus CEO)
       <div style="margin:10px 0 6px;display:flex;justify-content:space-between;font-size:14px"><span>Perkiraan tagihan <b>${rp(d.terpakai)}</b></span><span>batas ${d.anggaran ? rp(d.anggaran) : "tanpa batas"}</span></div>
       <div style="height:12px;border-radius:99px;background:#E7E1D3;overflow:hidden"><div style="height:100%;width:${pct}%;background:${warna}"></div></div>
       <p class="mu" style="font-size:12.5px;margin:8px 0 10px">${d.habis ? "⛔ Anggaran habis: Studio 3D, Panduan Rakit, dan Apex otomatis memakai Gemini Flash sampai tanggal 1 bulan depan." : "Kalau batas tercapai, semua fitur otomatis pindah ke Gemini Flash dan kamu dapat kabar di Inbox (juga saat 80%)."} Perkiraan dihitung dari token yang tercatat; tagihan pasti ada di billing Google AI Studio.</p>
-      <div class="fl"><label>Batas per bulan (Rp, 0 = tanpa batas)<input type="text" inputmode="numeric" id="agB" value="${d.anggaran}"></label>
+      <div style="margin:4px 0 10px;padding:10px 12px;border:1px solid #E7E1D3;border-radius:10px">
+        <div style="display:flex;justify-content:space-between;font-size:14px"><span>Hari ini <b>${rp(d.terpakai_hari || 0)}</b></span><span>batas harian ${d.hari ? rp(d.hari) : "tidak aktif"}</span></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13.5px"><input type="checkbox" id="agAb" ${d.abaikan ? "checked" : ""}> Abaikan batas (mesin berbayar tetap jalan walau batas tercapai)</label>
+        ${d.abaikan ? `<p class="mu" style="font-size:12.5px;margin:6px 0 0">⚠ Batas sedang diabaikan. Tagihan bisa melewati batas sampai kamu mematikan ini.</p>` : ""}
+      </div>
+      <div class="fl"><label>Batas per hari (Rp, 0 = pakai batas bulanan)<input type="text" inputmode="numeric" id="agH" value="${d.hari || 0}"></label>
+        <label>Batas per bulan (Rp, dipakai bila batas harian 0)<input type="text" inputmode="numeric" id="agB" value="${d.anggaran}"></label>
         <label>Kurs 1 USD (Rp)<input type="text" inputmode="numeric" id="agK" value="${d.kurs}"></label>
         <label>Harga Neon masuk (USD / 1 juta token)<input type="text" inputmode="decimal" id="agHm" value="${d.harga[0]}"></label>
         <label>Harga Neon keluar (USD / 1 juta token)<input type="text" inputmode="decimal" id="agHk" value="${d.harga[1]}"></label></div>
       <div class="bar" style="margin:10px 0 0"><button class="bt g" id="agS">Simpan</button><span class="mu" id="agM"></span></div>`;
-    $("#agS").onclick = async () => { try { await api("/api/argon-anggaran", {json: {mesin: $("#agMs").value, claude_model: $("#agCm").value, anggaran: $("#agB").value.replace(/\D/g, ""), kurs: $("#agK").value.replace(/\D/g, ""), harga_masuk: $("#agHm").value.replace(",", "."), harga_keluar: $("#agHk").value.replace(",", ".")}}); loadArgon(); } catch (e) { $("#agM").textContent = e.message; } };
+    $("#agS").onclick = async () => { try { await api("/api/argon-anggaran", {json: {mesin: $("#agMs").value, claude_model: $("#agCm").value, anggaran: $("#agB").value.replace(/\D/g, ""), hari: $("#agH").value.replace(/\D/g, "") || "0", abaikan: $("#agAb").checked, kurs: $("#agK").value.replace(/\D/g, ""), harga_masuk: $("#agHm").value.replace(",", "."), harga_keluar: $("#agHk").value.replace(",", ".")}}); loadArgon(); } catch (e) { $("#agM").textContent = e.message; } };
   } catch (e) { el.hidden = false; el.innerHTML = '<p class="er">' + esc(e.message) + "</p>"; }
 }
 async function loadUsage() {
