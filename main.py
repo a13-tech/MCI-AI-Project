@@ -100,6 +100,11 @@ KUOTA = {"boss": max(0, int(os.getenv("KUOTA_BOSS", "3"))), "gambar": max(0, int
 MAIL_WEBHOOK = os.getenv("MAIL_WEBHOOK", "").strip()       # URL Google Apps Script (Render gratis memblokir port SMTP)
 MAIL_SECRET = os.getenv("MAIL_SECRET", "").strip()
 MAIL_TO = os.getenv("MAIL_TO", "mci.corp.indonesia@gmail.com").strip()
+# Alamat Cakra sendiri (14 Des 2026): cakra.mci-ai.my.id memakai server dan database yang sama dengan situs MCI, tapi tampil sebagai situs terpisah.
+# Semua lewat env, tanpa kunci: CAKRA_HOST (kosongkan untuk mematikan), MCI_UTAMA_URL (tujuan jalur non-Cakra), CAKRA_COOKIE_DOMAIN (mis. ".mci-ai.my.id" agar login Cakra dibagi ke semua subdomain).
+CAKRA_HOST = os.getenv("CAKRA_HOST", "cakra.mci-ai.my.id").strip().lower()
+MCI_UTAMA_URL = os.getenv("MCI_UTAMA_URL", "https://mci-ai.my.id").strip().rstrip("/")
+CAKRA_COOKIE_DOMAIN = os.getenv("CAKRA_COOKIE_DOMAIN", "").strip() or None
 CAKRA_CS_EMAIL = os.getenv("CAKRA_CS_EMAIL", "cakra.cs@mci-ai.my.id").strip()   # CEO 12 Des 2026: aduan bug Cakra + pendaftar Startup Select masuk ke sini
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 SITE_URL = os.getenv("SITE_URL", "https://mci-ai-hq.onrender.com").rstrip("/")   # alamat publik web (link di Telegram, SEO, sitemap)
@@ -19252,7 +19257,7 @@ def _ck_set_sesi(resp, akun_id):
     with db() as c:
         sql(c, "INSERT INTO cakra_sesi (token,akun,dibuat) VALUES (?,?,?)", (hashlib.sha256(tok.encode()).hexdigest(), akun_id, _now()))
         sql(c, "UPDATE cakra_akun SET terakhir=? WHERE id=?", (_now(), akun_id))
-    resp.set_cookie("cakra_sesi", tok, max_age=60 * 60 * 24 * 60, httponly=True, samesite="Lax", secure=request.is_secure or bool(os.getenv("RENDER")), path="/")
+    resp.set_cookie("cakra_sesi", tok, max_age=60 * 60 * 24 * 60, httponly=True, samesite="Lax", secure=request.is_secure or bool(os.getenv("RENDER")), path="/", domain=CAKRA_COOKIE_DOMAIN)
     return resp
 
 
@@ -21028,7 +21033,7 @@ def api_cakra_keluar():
         with db() as c:
             sql(c, "DELETE FROM cakra_sesi WHERE token=?", (hashlib.sha256(tok.encode()).hexdigest(),))
     resp = jsonify({"ok": True})
-    resp.delete_cookie("cakra_sesi", path="/")
+    resp.delete_cookie("cakra_sesi", path="/", domain=CAKRA_COOKIE_DOMAIN)
     return resp
 
 
@@ -21301,6 +21306,38 @@ def cakra_sambutan():
     if not ceo and SET.get("cakra_sambutan_publik") is not True:
         return redirect("/cakra")
     return _ck_sambutan_resp(ceo)
+
+
+# Jalur yang dilayani di alamat Cakra. Sisanya (HQ, surat, dll.) dialihkan ke situs utama.
+_CK_JALUR_EXACT = ("/cakra", "/api/bug", "/favicon.ico", "/robots.txt")
+_CK_JALUR_AWAL = ("/cakra/", "/api/cakra/", "/api/catur", "/api/panduan/", "/aset/", "/v1/")
+
+
+def _host_cakra():
+    return bool(CAKRA_HOST) and (request.host or "").split(":")[0].lower() == CAKRA_HOST
+
+
+@app.before_request
+def cakra_host_rute():
+    if not _host_cakra():
+        return None
+    p = request.path
+    if p == "/":
+        return cakra_halaman()
+    if p == "/robots.txt":
+        return Response("User-agent: *\nAllow: /$\nDisallow: /api/\n", mimetype="text/plain", headers={"Cache-Control": "public, max-age=3600"})
+    if p in _CK_JALUR_EXACT or p.startswith(_CK_JALUR_AWAL):
+        return None
+    q = request.query_string.decode("utf-8", "ignore")
+    return redirect(MCI_UTAMA_URL + p + ("?" + q if q else ""), 302)
+
+
+@app.route("/api/cakra/vitrin")
+def api_cakra_vitrin():
+    """Status rilis untuk halaman sambutan: apa saja yang boleh dipamerkan ke tamu. Hanya bendera ya/tidak, tanpa data pengguna."""
+    r = role()
+    return jsonify({"ceo": bool(r and is_admin(r)), "fitur8": ck_f8_publik(), "kanvas": kanvas_publik(), "pro": ck_pro_tersedia(),
+                    "startup": ck_startup_publik(), "plus": SET.get("cakra_plus_publik", True) is not False}), 200, {"Cache-Control": "no-store"}
 
 
 @app.route("/api/cakra/sambutan", methods=["POST"])

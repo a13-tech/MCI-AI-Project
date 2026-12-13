@@ -10,7 +10,7 @@
 @font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-medium.woff) format("woff");font-weight:500;font-display:swap}
 @font-face{font-family:"MCI Sans";src:url(/aset/mci-sans-bold.woff) format("woff");font-weight:600 800;font-display:swap}
 :root{--bg:#0D2B36;--bg2:#081A21;--ink:#E2ECEF;--ink2:#B6CBD2;--ink3:#7F9CA6;--line:rgba(226,236,239,.14);--ghost:#265E73;--c1:#9FE3F0;--c2:#4FB5C9;--c3:#E2ECEF;--panel:#0A2029;--panel2:#10303C;
---ease:cubic-bezier(.2,.7,.1,1);--serif:"MCI Serif",Georgia,"Times New Roman",serif;--sans:"MCI Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ls:min(50vh,460px)}
+--ease:cubic-bezier(.2,.7,.1,1);--ez:cubic-bezier(.2,.7,.1,1);--ezp:cubic-bezier(.34,1.4,.5,1);--serif:"MCI Serif",Georgia,"Times New Roman",serif;--sans:"MCI Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--ls:min(50vh,460px)}
 *{box-sizing:border-box}html{background:var(--bg2);color-scheme:dark;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg2);color:var(--ink);font-family:var(--sans);overflow-x:hidden;-webkit-font-smoothing:antialiased}
 a{color:inherit}button{font:inherit;color:inherit}
@@ -114,6 +114,95 @@ footer a{text-decoration:none;color:var(--ink2)}
  .sec{padding-top:140px}
  h1{font-size:clamp(38px,11vw,54px)}
 }
+/* penjelajah fitur */
+.sec2{position:relative;padding:40px clamp(16px,4vw,56px) 70px;background:var(--bg)}.sec3{padding-top:20px}
+.sec2 h2{margin:14px 0 0;font:400 clamp(30px,4.2vw,56px)/1.04 var(--serif);max-width:20ch}
+.exp{display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:22px;align-items:start}
+.xl{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow:auto;padding:4px 6px 4px 2px;scrollbar-width:thin;scrollbar-color:rgba(159,227,240,.3) transparent}
+.xt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:11px 14px;border-radius:14px;border:1px solid transparent;background:transparent;color:var(--ink2);cursor:pointer;font:500 14px var(--sans);transition:transform .22s var(--ez),background-color .25s,border-color .25s,color .2s}
+.xt .xn{flex:none;font:500 10px var(--mono);letter-spacing:.14em;color:var(--ink3);transition:color .2s}
+.xt .xtg{margin-left:auto;font:500 8.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#F2CF7A;border:1px solid rgba(242,207,122,.4);border-radius:999px;padding:2px 7px;white-space:nowrap}
+.xt:hover{background:rgba(226,236,239,.06);color:var(--ink);transform:translateX(3px)}
+.xt[aria-selected=true]{background:linear-gradient(135deg,rgba(159,227,240,.16),rgba(79,181,201,.08));border-color:rgba(159,227,240,.4);color:var(--ink)}
+.xt[aria-selected=true] .xn{color:var(--c1)}
+.xt:active{transform:scale(.98)}
+.xs{min-width:0}
+.win{border-radius:20px;border:1px solid var(--line);background:linear-gradient(160deg,#0B2A35,#06161C);box-shadow:0 30px 70px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden}
+.wbar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);font:500 10.5px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.wbar i{width:9px;height:9px;border-radius:50%;background:rgba(226,236,239,.2)}.wbar span{margin-left:8px}
+.wbar em{margin-left:auto;font-style:normal;color:#F2CF7A;border:1px solid rgba(242,207,122,.4);border-radius:999px;padding:2px 8px;font-size:9px}
+.wb{min-height:360px;padding:22px;position:relative}
+.wb.in>*{animation:dIn .45s var(--ez) both}
+@keyframes dIn{from{opacity:0;transform:translateY(10px)}}
+.wprog{height:2px;background:rgba(226,236,239,.08)}.wprog b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--c2),var(--c1))}
+.xinfo{padding:20px 4px 0}
+.xinfo h3{margin:0 0 8px;font:400 clamp(24px,2.6vw,34px)/1.1 var(--serif)}
+.xinfo p{margin:0 0 14px;color:var(--ink2);line-height:1.65;font-size:15px;max-width:60ch}
+.xinfo ul{margin:0 0 18px;padding:0;list-style:none;display:grid;gap:8px}
+.xinfo li{position:relative;padding-left:22px;color:var(--ink2);font-size:14px;line-height:1.55}
+.xinfo li:before{content:"";position:absolute;left:0;top:.55em;width:10px;height:1px;background:var(--c1)}
+.xnav{display:flex;align-items:center;justify-content:space-between;gap:10px}.xnav span{font:500 10px var(--mono);letter-spacing:.16em;color:var(--ink3)}
+.xnav .pill{padding:9px 16px;font-size:12.5px}
+/* isi demo */
+.dq{margin-left:auto;max-width:86%;padding:10px 13px;border-radius:14px 14px 3px 14px;background:rgba(159,227,240,.14);font-size:14px;line-height:1.45;width:fit-content}
+.da{margin-top:14px;font-size:14.5px;line-height:1.7;color:var(--ink);min-height:96px}
+.da sup{font:600 10px var(--mono);color:var(--c1);margin:0 1px}
+.dsrc{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.dsrc b{font:600 10.5px var(--mono);padding:5px 9px;border-radius:7px;background:rgba(159,227,240,.12);color:var(--c1);border:1px solid rgba(159,227,240,.2);animation:dIn .4s var(--ez) both}
+.dmode{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+.dmode button,.dbtn{font:600 12px var(--sans);padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:rgba(226,236,239,.05);color:var(--ink2);cursor:pointer;transition:transform .2s var(--ez),background-color .2s,border-color .2s,color .2s}
+.dmode button:hover,.dbtn:hover{border-color:var(--c1);color:var(--ink)}.dmode button:active,.dbtn:active{transform:scale(.95)}
+.dmode button[aria-pressed=true]{background:var(--c1);color:#062029;border-color:var(--c1)}
+.dnote{margin-top:12px;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}
+.dcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dcol{border:1px solid var(--line);border-radius:14px;padding:13px;background:rgba(255,255,255,.03);min-height:190px;transition:border-color .25s,background-color .25s,transform .25s var(--ez)}
+.dcol h5{margin:0 0 8px;font:600 10px var(--mono);letter-spacing:.14em;color:var(--c1)}.dcol p{margin:0;font-size:13px;line-height:1.6;color:var(--ink2)}
+.dcol.pick{border-color:var(--c1);background:rgba(159,227,240,.1);transform:translateY(-3px)}
+.dcol .dbtn{margin-top:12px}
+.dline{height:7px;border-radius:4px;background:rgba(226,236,239,.14);margin:8px 0;overflow:hidden}.dline i{display:block;height:100%;background:linear-gradient(90deg,var(--c2),var(--c1));width:0}
+.dtab{width:100%;border-collapse:collapse;font:500 12px var(--mono);margin-bottom:14px}.dtab th,.dtab td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);color:var(--ink2)}.dtab th{color:var(--c1);font-weight:600;letter-spacing:.1em}
+.dbars{display:grid;gap:9px}.dbars div{display:grid;grid-template-columns:64px 1fr 44px;gap:9px;align-items:center;font:500 11px var(--mono);color:var(--ink2)}
+.dbars i{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c2),var(--c1));width:0;transition:width 1s var(--ez)}
+.ddoc{background:#F5FAFB;color:#0D2B36;border-radius:12px;padding:18px 20px;box-shadow:0 14px 30px rgba(0,0,0,.35)}.ddoc h4{margin:0 0 8px;font:600 15px var(--serif)}.ddoc h6{margin:12px 0 5px;font:600 9.5px var(--mono);letter-spacing:.12em;color:#0E5A6B}
+.ddoc .dl{height:6px;border-radius:3px;background:#C9D6DB;margin:6px 0;opacity:0;transform:translateX(-8px);transition:opacity .4s,transform .4s var(--ez)}.ddoc .dl.on{opacity:1;transform:none}
+.dopt{display:block;width:100%;text-align:left;padding:11px 14px;margin:8px 0;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);font:500 14px var(--sans);cursor:pointer;transition:transform .2s var(--ez),border-color .2s,background-color .25s}
+.dopt:hover{border-color:var(--c1);transform:translateX(3px)}.dopt.ok{border-color:#6EE7B7;background:rgba(110,231,183,.12)}.dopt.no{border-color:#F59E8B;background:rgba(245,158,139,.1)}
+.dfeed{margin-top:12px;font-size:13.5px;line-height:1.6;color:var(--ink2);min-height:44px}
+.dlink{display:flex;align-items:center;gap:10px;padding:11px 13px;border:1px dashed rgba(159,227,240,.4);border-radius:12px;font:500 12px var(--mono);color:var(--ink2);word-break:break-all}
+.dwave{display:flex;align-items:center;justify-content:center;gap:4px;height:120px}.dwave i{width:5px;border-radius:3px;background:linear-gradient(180deg,var(--c1),var(--c2));height:14px;animation:wv 1.1s ease-in-out infinite}
+@keyframes wv{0%,100%{height:12px}50%{height:var(--h,70px)}}
+.dsw{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;margin:8px 0;font-size:14px;cursor:pointer;background:rgba(255,255,255,.03);transition:border-color .2s,background-color .2s}
+.dsw:hover{border-color:var(--c1)}.dsw u{flex:none;width:38px;height:22px;border-radius:999px;background:rgba(226,236,239,.18);position:relative;transition:background-color .25s;text-decoration:none}
+.dsw u:after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .25s var(--ezp)}
+.dsw[aria-checked=true] u{background:var(--c2)}.dsw[aria-checked=true] u:after{transform:translateX(16px)}
+.dlist{display:grid;gap:8px;margin-top:12px}.dli{padding:10px 13px;border:1px solid var(--line);border-radius:12px;font-size:13.5px;color:var(--ink2);transition:opacity .3s,transform .3s var(--ez),border-color .3s}.dli.off{opacity:.25;transform:scale(.98)}.dli mark{background:rgba(159,227,240,.25);color:var(--ink);border-radius:3px}
+.dsearch{padding:10px 13px;border:1px solid var(--c1);border-radius:12px;font:500 13px var(--mono);color:var(--ink);background:rgba(159,227,240,.06);min-height:40px}
+.dimg{aspect-ratio:16/10;border-radius:14px;border:1px solid var(--line);overflow:hidden;position:relative;margin-top:14px;background:#06161C}
+.dimg .art{position:absolute;inset:0;opacity:0;transition:opacity 1.2s;background:linear-gradient(135deg,#0E5A6B,#9FE3F0 55%,#E2ECEF)}.dimg.go .art{opacity:1}
+.dimg svg{position:absolute;inset:0;width:100%;height:100%}.dimg .shim{position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(159,227,240,.25) 50%,transparent 70%);background-size:200% 100%;animation:shm 1.4s linear infinite}.dimg.go .shim{display:none}
+@keyframes shm{from{background-position:200% 0}to{background-position:-200% 0}}
+.dboard{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,330px);margin:0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.dboard div{aspect-ratio:1;display:grid;place-items:center;font-size:clamp(16px,3.4vw,26px);line-height:1;transition:background-color .3s}.dboard .l{background:#E2ECEF;color:#06161C}.dboard .d{background:#4FB5C9;color:#06161C}.dboard .hi.l{background:#F2CF7A}.dboard .hi.d{background:#E3B54F}
+.dcode{font:500 11.5px/1.7 var(--mono);color:#9FE3F0;background:#04121A;border:1px solid var(--line);border-radius:12px;padding:14px;white-space:pre-wrap;word-break:break-all;min-height:150px}
+.dnodes{display:flex;align-items:center;justify-content:center;gap:0;margin:26px 0;flex-wrap:wrap}.dnode{padding:12px 16px;border-radius:12px;border:1px solid var(--c1);font:600 11px var(--mono);letter-spacing:.1em;color:var(--c1);background:rgba(159,227,240,.08)}.dwire{width:56px;height:2px;background:repeating-linear-gradient(90deg,var(--c1) 0 6px,transparent 6px 12px);background-size:24px 2px;animation:wr 1s linear infinite}
+@keyframes wr{to{background-position:24px 0}}
+.dprev{margin-top:14px;border-radius:14px;padding:16px;border:1px solid var(--line);background:var(--pc,#0E5A6B);color:#fff;transition:background-color .5s}.dprev h5{margin:0 0 10px;font:600 15px var(--serif)}.dprev div{display:flex;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,.14);border-radius:8px;margin:6px 0;font-size:12.5px}
+.dsw2{display:flex;gap:8px;margin-top:12px;align-items:center;font:500 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink3)}.dsw2 button{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;transition:transform .2s var(--ez),border-color .2s}.dsw2 button:hover{transform:scale(1.15)}.dsw2 button[aria-pressed=true]{border-color:#fff}
+.dpl{display:flex;align-items:flex-end;gap:14px;height:170px;margin-top:10px}.dpl div{flex:1;border-radius:10px 10px 0 0;background:linear-gradient(180deg,var(--c1),var(--c2));height:0;transition:height 1s var(--ez);position:relative}.dpl span{position:absolute;bottom:-24px;left:0;right:0;text-align:center;font:600 10px var(--mono);letter-spacing:.1em;color:var(--ink2)}
+.dteam{display:flex;gap:10px;margin:8px 0 18px}.dteam i{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,var(--c1),var(--c2));border:2px solid var(--bg);animation:dIn .4s var(--ez) both}.dteam i:nth-child(2){background:linear-gradient(135deg,#E2ECEF,#7FB7C4)}.dteam i:nth-child(3){background:linear-gradient(135deg,#4FB5C9,#1F4FE0)}.dteam i:nth-child(4){background:linear-gradient(135deg,#F2CF7A,#4FB5C9)}
+.dfold{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04);margin-bottom:10px}.dfold b{font:600 14px var(--sans)}.dfold small{display:block;color:var(--ink3);font-size:12px;margin-top:2px}
+.faq{margin-top:28px;border-top:1px solid var(--line)}.faq details{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;padding:20px 4px;font:400 clamp(18px,2vw,24px)/1.3 var(--serif);display:flex;justify-content:space-between;gap:16px;align-items:center;transition:color .2s,padding-left .3s var(--ez)}
+.faq summary::-webkit-details-marker{display:none}.faq summary:hover{color:var(--c1);padding-left:10px}
+.faq summary:after{content:"+";flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:400 18px var(--sans);transition:transform .3s var(--ez),background-color .2s}
+.faq details[open] summary:after{transform:rotate(45deg);background:rgba(159,227,240,.15)}
+.faq details>div{padding:0 4px 20px;color:var(--ink2);line-height:1.7;max-width:62ch;animation:dIn .4s var(--ez) both}.faq details p{margin:0}.faq a{color:var(--c1)}
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;position:relative}
+.steps li{border:1px solid var(--line);border-radius:22px;padding:26px;background:rgba(226,236,239,.05);transition:transform .3s var(--ez),border-color .3s,background-color .3s}.steps li:hover{transform:translateY(-4px);border-color:rgba(159,227,240,.4);background:rgba(226,236,239,.08)}
+.steps .sn{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--c1),var(--c2));color:#062029;font:600 15px var(--mono);margin-bottom:16px}
+.steps h3{margin:0 0 8px;font:400 24px/1.15 var(--serif)}.steps p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.65}
+@media (max-width:900px){.exp{grid-template-columns:1fr}.xl{flex-direction:row;max-height:none;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}.xt{flex:none;width:auto;white-space:nowrap;scroll-snap-align:start;border-color:var(--line)}.xt .xtg{display:none}.wb{min-height:320px;padding:16px}.dcols{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.sec2{padding-top:20px}}
+@media (prefers-reduced-motion:reduce){.wb.in>*,.dsrc b,.dteam i,.faq details>div{animation:none!important}.dwave i,.dwire,.dimg .shim{animation:none!important}.dbars i,.dpl div,.xt,.dcol,.dopt{transition:none!important}}
 /* gerak interaksi: tekan, melayang, fokus */
 .pill,.lnk,.links a,.tl,.brand,.card,.n,.band{transition:transform .25s var(--ez),box-shadow .3s var(--ez),background-color .25s,border-color .25s,color .2s,opacity .6s var(--ease)}
 .pill:active{transform:translateY(0) scale(.96)}
@@ -151,14 +240,14 @@ footer a{text-decoration:none;color:var(--ink2)}
  <div class="over"></div>
  <nav class="nav rv" style="--d:0">
   <a class="brand" href="/cakra"><img src="/aset/logo-cakra-ikon-64.png" alt="" width="30" height="30">Cakra</a>
-  <div class="links"><a href="#isi">Isi Cakra</a><a href="/cakra/harga">Paket</a><a href="https://mci-ai.my.id/">MCI</a></div>
+  <div class="links"><a href="#isi">Fitur</a><a href="#cara">Cara kerja</a><a href="#tanya">Tanya jawab</a><a href="/cakra/harga">Paket</a></div>
   <div class="navr"><a class="tl hide-m" href="/cakra?lanjut=masuk">Masuk</a><a class="pill sol" href="/cakra?lanjut=daftar">Daftar gratis</a></div>
  </nav>
  <div class="wrap">
   <div class="copy">
    <div class="eyebrow rv" style="--d:1">Asisten riset AI · buatan MCI</div>
    <h1 class="rv" style="--d:2">Tanya apa saja. <em>Cakra</em> mencari, membaca, dan menunjukkan sumbernya.</h1>
-   <p class="lede rv" style="--d:3">Untuk pelajar, pembuat, dan tim kecil yang butuh jawaban yang bisa diperiksa. Bandingkan beberapa mesin AI, simpan pekerjaan ke proyek, dan rakit ide sampai benar-benar jalan.</p>
+   <p class="lede rv" style="--d:3">Untuk pelajar, pembuat, dan tim kecil yang butuh jawaban yang bisa diperiksa. Bandingkan beberapa mesin AI, baca sumbernya sendiri, dan simpan semua pekerjaan di Library.</p>
    <div class="cta rv" style="--d:4"><a class="pill cy" href="/cakra?lanjut=masuk">Masuk ke Cakra <i>→</i></a><a class="lnk" href="/cakra/harga">Lihat paket ↗</a></div>
   </div>
   <div class="right">
@@ -177,16 +266,38 @@ footer a{text-decoration:none;color:var(--ink2)}
  <button class="pill gh skip" id="lewati" type="button">Lewati ›</button>
 </header>
 <main class="sec" id="isi"><div class="in">
- <div class="head"><div><div class="kick sr"><b>02</b> — Isi Cakra</div><h2 class="sr" style="--d:1">Satu tempat untuk bertanya, menguji, dan merakit.</h2></div>
-  <p class="p sr" style="--d:2">Cakra tidak berhenti di jawaban. Tiap bagian dibuat supaya hasilnya bisa diperiksa, dibandingkan, lalu dipakai untuk proyek sungguhan.</p></div>
- <div class="bento">
-  <div class="n dk sr"><div class="k">Bagian 01 · Tanya</div><h3>Jawaban yang menyebut sumbernya</h3><p>Cakra menelusuri web, membaca halaman dan video yang lu kirim, lalu menjawab dengan rujukan. Hal yang belum pasti ditandai, bukan dikarang.</p><div class="lesson">→ Periksa, baru percaya</div></div>
-  <div class="n sr" style="--d:1"><div class="k">Bagian 02 · Adu Model</div><h3>Satu soal, banyak mesin</h3><p>Lihat jawaban beberapa mesin AI berdampingan, lalu pilih yang paling masuk akal.</p></div>
-  <div class="n sr" style="--d:2"><div class="k">Bagian 03 · Rakit</div><h3>Dari ide ke rangkaian</h3><p>Minta panduan merakit proyek elektronika, lengkap dengan daftar bahan dan kode.</p></div>
-  <div class="n w2 sr" style="--d:3"><div class="k">Bagian 04 · Library dan Proyek</div><h3>Pekerjaan lu tersimpan rapi</h3><p>Obrolan dikelompokkan dalam folder, dan proyek menyimpan instruksi serta berkas supaya Cakra paham konteks kerja lu.</p></div>
+ <div class="head"><div><div class="kick sr"><b>02</b> — Fitur</div><h2 class="sr" style="--d:1">Semua yang bisa Cakra kerjakan.</h2></div>
+  <p class="p sr" style="--d:2">Pilih satu fitur dan lihat cara kerjanya. Semua contoh di sini bergerak dan bisa kamu klik. Tampilannya contoh, bukan hasil sungguhan.</p></div>
+ <div class="exp sr" id="exp">
+  <div class="xl" id="xl" role="tablist" aria-label="Daftar fitur" aria-orientation="vertical"></div>
+  <div class="xs">
+   <div class="win"><div class="wbar"><i></i><i></i><i></i><span id="wt">Cakra</span><em id="wtag" hidden>Pratinjau CEO</em></div>
+    <div class="wb" id="demo" role="tabpanel" aria-live="polite"></div>
+    <div class="wprog" aria-hidden="true"><b id="xprog"></b></div></div>
+   <div class="xinfo"><h3 id="xj"></h3><p id="xd"></p><ul id="xp"></ul>
+    <div class="xnav"><button type="button" class="pill gh" id="xprev" aria-label="Fitur sebelumnya">← Sebelumnya</button><span id="xhit"></span><button type="button" class="pill gh" id="xnext" aria-label="Fitur berikutnya">Berikutnya →</button></div></div>
+  </div>
+ </div>
+</div></main>
+<section class="sec2" id="cara"><div class="in">
+ <div class="kick sr"><b>03</b> — Cara kerja</div><h2 class="sr" style="--d:1">Tiga langkah dari pertanyaan ke jawaban yang bisa diperiksa.</h2>
+ <ol class="steps">
+  <li class="sr"><span class="sn">1</span><h3>Tanya</h3><p>Ketik pertanyaanmu, tempel tautan, atau lampirkan gambar dan PDF. Pilih seberapa dalam Cakra harus menelusuri: Kilat, Seimbang, atau Mendalam.</p></li>
+  <li class="sr" style="--d:1"><span class="sn">2</span><h3>Cakra mencari dan membaca</h3><p>Cakra menelusuri web, membaca halaman yang relevan, dan mencocokkan isinya sebelum menulis jawaban.</p></li>
+  <li class="sr" style="--d:2"><span class="sn">3</span><h3>Jawaban dengan sumber</h3><p>Tiap klaim penting diberi nomor rujukan yang bisa diklik. Obrolanmu tersimpan rapi di Library untuk dilanjutkan kapan saja.</p></li>
+ </ol></div></section>
+<section class="sec2 sec3" id="tanya"><div class="in">
+ <div class="kick sr"><b>04</b> — Tanya jawab</div><h2 class="sr" style="--d:1">Pertanyaan yang sering muncul.</h2>
+ <div class="faq sr" id="faq">
+  <details><summary>Apakah Cakra gratis?</summary><div><p>Ada paket gratis dengan jatah harian. Rincian terbaru ada di <a href="/cakra/harga">halaman paket</a>.</p></div></details>
+  <details><summary>Bagaimana saya tahu jawabannya benar?</summary><div><p>Tiap klaim penting diberi nomor rujukan yang mengarah ke sumbernya, jadi kamu bisa memeriksanya sendiri. Kalau Cakra belum yakin, hal itu ditandai, bukan dikarang.</p></div></details>
+  <details><summary>Mesin AI apa yang dipakai?</summary><div><p>Mesin MCI dengan seri Cipher, Vertex, dan Genesis. Tiap seri punya gaya menjawab yang berbeda, dan kamu bisa membandingkannya lewat Adu Model.</p></div></details>
+  <details><summary>Data saya dipakai untuk apa?</summary><div><p>Soal dan jawaban dari mesin MCI dipakai untuk riset tanpa nama akun. Selengkapnya ada di <a href="/cakra/syarat">syarat dan kebijakan privasi</a>.</p></div></details>
+  <details><summary>Bisa dipakai di HP?</summary><div><p>Bisa. Cakra dirancang untuk layar HP, tablet, dan komputer.</p></div></details>
+  <details><summary>Siapa di balik Cakra?</summary><div><p>MCI, Mahardika Cakrawala Indonesia, dari Cilegon, Banten.</p></div></details>
  </div>
  <div class="band sr"><p>Masuk, tanyakan sesuatu, dan lihat sumbernya sendiri.</p><div class="cta"><a class="pill cy" href="/cakra?lanjut=daftar">Daftar gratis <i>→</i></a><a class="pill gh" href="/cakra?lanjut=masuk">Sudah punya akun? Masuk</a></div></div>
-</div></main>
+</div></section>
 <footer><span>© MCI · Mahardika Cakrawala Indonesia</span><span><a href="/cakra/harga">Paket</a> · <a href="https://mci-ai.my.id/">mci-ai.my.id</a></span></footer>
 <script>
 (()=>{
@@ -244,4 +355,133 @@ document.querySelectorAll(".sr").forEach(el=>io.observe(el));
 if(!("IntersectionObserver" in window)) document.querySelectorAll(".sr").forEach(el=>el.classList.add("on"));
 window.__sambutan={render,mulai,final,REVEAL_AT,FAN_OPEN};
 })();
+
+/* ===== Penjelajah fitur ===== */
+(()=>{
+const R=matchMedia("(prefers-reduced-motion:reduce)").matches;
+const $=s=>document.querySelector(s), el=(h)=>{const d=document.createElement("div");d.innerHTML=h.trim();return d.firstChild};
+const tm=[]; const T=(f,ms)=>{const i=setTimeout(f,ms);tm.push(i);return i}; const clr=()=>{tm.splice(0).forEach(clearTimeout)};
+const typ=(node,txt,v=22,done)=>{ if(R){node.textContent=txt;done&&done();return} let i=0;(function s(){node.textContent=txt.slice(0,++i);if(i<txt.length)T(s,v);else done&&done()})()};
+/* g: kunci gerbang. inti=selalu, plus, f8, kanvas, pro, startup, ceo */
+const F=[
+{id:"tanya",j:"Tanya dengan sumber",g:"inti",t:"Cakra",
+ d:"Ajukan pertanyaan apa saja. Cakra menelusuri web, membaca halamannya, lalu menjawab dengan nomor rujukan yang bisa kamu klik.",
+ p:["Tiga kedalaman: Kilat, Seimbang, Mendalam","Setiap klaim penting punya sumber","Lampirkan gambar atau PDF untuk ditanyakan"],
+ demo(w){w.innerHTML=`<div class="dmode" role="group" aria-label="Kedalaman"><button type="button" data-m="Kilat" aria-pressed="false">Kilat</button><button type="button" data-m="Seimbang" aria-pressed="true">Seimbang</button><button type="button" data-m="Mendalam" aria-pressed="false">Mendalam</button></div><div class="dq">Kenapa langit senja berwarna jingga?</div><div class="da" id="da"></div><div class="dsrc" id="ds"></div><div class="dnote" id="dn"></div>`;
+  const S={Kilat:["Cahaya matahari yang menempuh atmosfer miring kehilangan biru karena dihamburkan, sisanya jingga dan merah.",[],"Tanpa penelusuran web"],
+  Seimbang:["Saat senja cahaya menempuh lapisan atmosfer yang lebih tebal<sup>1</sup>. Cahaya biru dihamburkan keluar jalur, sehingga yang sampai ke mata didominasi jingga dan merah<sup>2</sup>.",["1 · fisika atmosfer","2 · hamburan Rayleigh"],"Menelusuri 2 sumber"],
+  Mendalam:["Hamburan Rayleigh membuat panjang gelombang pendek (biru) lebih banyak tersebar<sup>1</sup>. Di senja, jalur cahaya jauh lebih panjang<sup>2</sup>, dan partikel debu atau aerosol memperkuat warna merah<sup>3</sup>. Itu sebabnya senja setelah letusan gunung api bisa sangat merah<sup>4</sup>.",["1 · hamburan Rayleigh","2 · geometri senja","3 · aerosol","4 · studi letusan"],"Membandingkan 4 sumber"]};
+  const da=w.querySelector("#da"),ds=w.querySelector("#ds"),dn=w.querySelector("#dn");
+  const run=m=>{clr();const[x,src,n]=S[m];da.innerHTML="";ds.innerHTML="";dn.textContent=n;const plain=x.replace(/<sup>(\d)<\/sup>/g,"[$1]");
+   const fin=()=>{da.innerHTML=x;src.forEach((s,i)=>T(()=>ds.appendChild(el("<b>"+s+"</b>")),R?0:i*260))};
+   if(R){fin();return} typ(da,plain,14,fin)};
+  w.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{w.querySelectorAll("[data-m]").forEach(c=>c.setAttribute("aria-pressed",c===b));run(b.dataset.m)});
+  run("Seimbang")}},
+{id:"adu",j:"Adu Model",g:"inti",t:"Adu Model",
+ d:"Kirim satu pertanyaan ke dua mesin sekaligus, lihat jawabannya berdampingan, lalu pilih yang paling pas.",
+ p:["Bandingkan gaya jawaban tiap seri","Pilih pemenang, Cakra mengingat seleramu"],
+ demo(w){w.innerHTML=`<div class="dq">Jelaskan inflasi untuk anak SMP.</div><div class="dcols" style="margin-top:14px"><div class="dcol" id="c1"><h5>7.5 CIPHER</h5><p id="p1"></p><button type="button" class="dbtn">Pilih ini</button></div><div class="dcol" id="c2"><h5>4.9 VERTEX</h5><p id="p2"></p><button type="button" class="dbtn">Pilih ini</button></div></div><div class="dnote" id="dn"></div>`;
+  const A="Inflasi itu ketika harga-harga naik pelan-pelan, jadi uang jajan yang sama dapat lebih sedikit. Seperti bakso yang dulu Rp10.000, sekarang Rp12.000.",B="Bayangkan semua orang punya lebih banyak uang, tapi barangnya tetap sama. Penjual lalu menaikkan harga. Itulah inflasi: nilai uang menurun.";
+  const p1=w.querySelector("#p1"),p2=w.querySelector("#p2"),dn=w.querySelector("#dn");typ(p1,A,12);typ(p2,B,12);dn.textContent="Pilih salah satu kolom";
+  w.querySelectorAll(".dcol").forEach(c=>c.querySelector("button").onclick=()=>{w.querySelectorAll(".dcol").forEach(x=>x.classList.toggle("pick",x===c));dn.textContent="Pilihanmu dicatat untuk pertanyaan berikutnya"})}},
+{id:"catur",j:"Adu Catur",g:"inti",t:"Adu Catur",
+ d:"Main catur melawan Cakra di papan yang lengkap dengan aturannya: rokade, en passant, dan promosi.",
+ p:["Aturan catur lengkap","Beberapa tingkat lawan"],
+ demo(w){const rows=["rnbqkbnr","pppppppp","........","........","....P...","........","PPPP.PPP","RNBQKBNR"],g={r:"♜",n:"♞",b:"♝",q:"♛",k:"♚",p:"♟",R:"♖",N:"♘",B:"♗",Q:"♕",K:"♔",P:"♙"};
+  let h="";rows.forEach((r,y)=>[...r].forEach((c,x)=>{h+=`<div class="${(x+y)%2?"d":"l"}" data-i="${y*8+x}">${g[c]||""}</div>`}));
+  w.innerHTML=`<div class="dboard" id="bd">${h}</div><div class="dnote" id="dn" style="text-align:center">Putih jalan e4. Giliran Cakra…</div>`;
+  const bd=w.querySelector("#bd"),dn=w.querySelector("#dn");
+  T(()=>{const a=bd.children[12],b=bd.children[28];a.textContent="♟";a.classList.add("hi");b.classList.add("hi");dn.textContent="Cakra membalas e5";},R?0:1300)}},
+{id:"library",j:"Library",g:"inti",t:"Library",
+ d:"Semua obrolanmu tersimpan rapi. Cari ulang kapan saja dan lanjutkan dari tempat terakhir.",
+ p:["Pencarian di semua riwayat","Lanjutkan percakapan lama"],
+ demo(w){const L=["Senja dan hamburan cahaya","Cara kerja baterai litium","Ringkasan sejarah Banten","Rumus luas lingkaran","Resep sambal matah"];
+  w.innerHTML=`<div class="dsearch" id="sq" aria-label="Contoh pencarian"></div><div class="dlist" id="ls">${L.map(x=>`<div class="dli" data-t="${x}">${x}</div>`).join("")}</div>`;
+  const sq=w.querySelector("#sq");typ(sq,"banten",120,()=>{w.querySelectorAll(".dli").forEach(e=>{const ok=/banten/i.test(e.dataset.t);e.classList.toggle("off",!ok);if(ok)e.innerHTML=e.dataset.t.replace(/(banten)/i,"<mark>$1</mark>")})})}},
+{id:"memori",j:"Ingatan dan instruksi",g:"inti",t:"Pengaturan",
+ d:"Beri tahu Cakra cara kamu suka dijawab. Kamu yang memegang kendali, bisa dinyalakan dan dimatikan kapan saja.",
+ p:["Instruksi khusus untuk gaya jawaban","Ingatan yang bisa kamu lihat dan hapus"],
+ demo(w){w.innerHTML=`<div class="dsw" role="switch" tabindex="0" aria-checked="true"><span>Jawab singkat dan langsung</span><u></u></div><div class="dsw" role="switch" tabindex="0" aria-checked="false"><span>Selalu beri contoh sehari-hari</span><u></u></div><div class="dsw" role="switch" tabindex="0" aria-checked="true"><span>Ingat topik yang sering kutanyakan</span><u></u></div><div class="dnote">Klik saklar untuk mencoba</div>`;
+  w.querySelectorAll(".dsw").forEach(s=>{const f=()=>s.setAttribute("aria-checked",s.getAttribute("aria-checked")!=="true");s.onclick=f;s.onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();f()}}})}},
+{id:"gambar",j:"Gambar dan lampiran",g:"inti",t:"Cakra",
+ d:"Minta Cakra membuat gambar, atau lampirkan foto dan dokumen untuk dibaca dan ditanyakan.",
+ p:["Buat gambar dari deskripsi","Baca foto, PDF, dan berkas"],
+ demo(w){w.innerHTML=`<div class="dq">Buatkan ilustrasi masjid di tepi laut saat fajar</div><div class="dimg" id="im"><div class="shim"></div><div class="art"></div><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="118" cy="62" r="14" fill="#F2CF7A" opacity=".9"/><path d="M0 70h160v30H0z" fill="#0E5A6B" opacity=".85"/><path d="M52 70V52a14 14 0 0128 0v18z" fill="#062029"/><path d="M66 38v-6" stroke="#062029" stroke-width="2"/><rect x="40" y="46" width="4" height="24" fill="#062029"/><rect x="88" y="46" width="4" height="24" fill="#062029"/></svg></div><div class="dnote" id="dn">Membuat gambar…</div>`;
+  const im=w.querySelector("#im"),dn=w.querySelector("#dn");T(()=>{im.classList.add("go");dn.textContent="Selesai · contoh ilustrasi"},R?0:1900)}},
+{id:"api",j:"API dan dokumentasi",g:"inti",t:"API",
+ d:"Pakai mesin MCI dari aplikasimu sendiri lewat API yang kompatibel dengan format yang umum dipakai.",
+ p:["Kunci API dari akunmu","Dokumentasi lengkap dengan contoh"],
+ demo(w){const c='curl https://mci-ai.my.id/v1/chat/completions \\\n  -H "Authorization: Bearer sk-mci-…" \\\n  -d \'{"model":"7.5-cipher",\n       "messages":[{"role":"user",\n       "content":"Halo, Cakra"}]}\'';
+  w.innerHTML=`<div class="dcode" id="cd"></div><div class="dnote">Contoh permintaan · kunci disamarkan</div>`;typ(w.querySelector("#cd"),c,10)}},
+{id:"plus",j:"Kecerdasan pribadi dan MCP",g:"plus",t:"Cakra Plus",
+ d:"Hubungkan Cakra ke alat dan data milikmu sendiri lewat MCP, sehingga jawaban memakai konteks yang kamu izinkan.",
+ p:["Hubungkan alat eksternal","Kamu mengatur izin tiap sambungan"],
+ demo(w){w.innerHTML=`<div class="dnodes"><div class="dnode">CAKRA</div><div class="dwire"></div><div class="dnode">MCP</div><div class="dwire"></div><div class="dnode">ALATMU</div></div><div class="dnote" style="text-align:center">Tersambung · izin diatur olehmu</div>`}},
+{id:"bagikan",j:"Bagikan percakapan",g:"f8",t:"Cakra",
+ d:"Bagikan satu percakapan lewat tautan yang bisa dibaca siapa saja, dan cabut kapan saja.",
+ p:["Tautan baca-saja","Bisa dicabut kapan saja"],
+ demo(w){w.innerHTML=`<div class="dlink" id="lk">mci-ai.my.id/cakra/b/…</div><button type="button" class="dbtn" id="sb" style="margin-top:12px">Salin tautan</button><div class="dnote" id="dn">Tautan baca-saja</div>`;
+  w.querySelector("#sb").onclick=()=>{w.querySelector("#dn").textContent="Tersalin (contoh)"}}},
+{id:"kuis",j:"Kuis belajar",g:"f8",t:"Kuis",
+ d:"Ubah topik apa saja menjadi kuis pilihan ganda dengan pembahasan, lalu latih sampai paham.",
+ p:["Pilihan ganda dengan pembahasan"],
+ demo(w){w.innerHTML=`<div class="dq">Kuis: fotosintesis</div><p style="margin:16px 0 4px;font-size:14.5px">Gas apa yang diserap tumbuhan saat fotosintesis?</p><button type="button" class="dopt" data-ok="0">Oksigen</button><button type="button" class="dopt" data-ok="1">Karbon dioksida</button><button type="button" class="dopt" data-ok="0">Nitrogen</button><div class="dfeed" id="fd"></div>`;
+  w.querySelectorAll(".dopt").forEach(b=>b.onclick=()=>{w.querySelectorAll(".dopt").forEach(x=>x.classList.remove("ok","no"));const ok=b.dataset.ok==="1";b.classList.add(ok?"ok":"no");w.querySelector("#fd").textContent=ok?"Benar. Tumbuhan menyerap CO₂ dan air, lalu menghasilkan glukosa dan oksigen.":"Belum tepat. Coba pilihan lain."})}},
+{id:"baca",j:"Baca tautan dan video",g:"f8",t:"Cakra",
+ d:"Tempel tautan artikel atau video YouTube. Cakra membacanya lalu merangkum dan menjawab pertanyaanmu tentang isinya.",
+ p:["Rangkuman artikel dan video","Tanya jawab tentang isinya"],
+ demo(w){w.innerHTML=`<div class="dlink">https://contoh.id/artikel-energi-surya</div><div class="da" id="da" style="margin-top:14px"></div><div class="dnote">Cakra membaca lalu merangkum</div>`;
+  typ(w.querySelector("#da"),"Ringkasan: artikel membahas biaya panel surya yang turun, tiga hambatan pemasangan di rumah, dan perkiraan balik modal 6 sampai 8 tahun.",14)}},
+{id:"data",j:"Analisis data",g:"f8",t:"Analisis data",
+ d:"Unggah berkas CSV atau Excel. Cakra membaca isinya, menghitung, dan menjelaskan temuannya.",
+ p:["CSV dan Excel","Ringkasan dan penjelasan"],
+ demo(w){w.innerHTML=`<table class="dtab"><tr><th>BULAN</th><th>PENJUALAN</th></tr><tr><td>Jan</td><td>42</td></tr><tr><td>Feb</td><td>58</td></tr><tr><td>Mar</td><td>77</td></tr></table><div class="dbars"><div><span>Jan</span><span><i data-w="55"></i></span><span>42</span></div><div><span>Feb</span><span><i data-w="75"></i></span><span>58</span></div><div><span>Mar</span><span><i data-w="100"></i></span><span>77</span></div></div><div class="dnote">Penjualan naik 83% dalam tiga bulan</div>`;
+  const go=()=>w.querySelectorAll(".dbars i").forEach(i=>i.style.width=i.dataset.w+"%");R?go():T(go,150)}},
+{id:"laporan",j:"Laporan Riset",g:"f8",t:"Laporan",
+ d:"Dari satu topik, Cakra menyusun laporan lengkap dengan bagian dan sumber, siap diunduh.",
+ p:["Laporan berstruktur dengan sumber","Unduh sebagai dokumen"],
+ demo(w){w.innerHTML=`<div class="ddoc"><h4>Energi Surya di Indonesia</h4><h6>RINGKASAN</h6><div class="dl" style="width:94%"></div><div class="dl" style="width:88%"></div><h6>TEMUAN UTAMA</h6><div class="dl" style="width:92%"></div><div class="dl" style="width:70%"></div><h6>SUMBER</h6><div class="dl" style="width:56%"></div></div><div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="dbtn">Unduh PDF</button><button type="button" class="dbtn">Unduh Word</button></div>`;
+  w.querySelectorAll(".dl").forEach((l,i)=>R?l.classList.add("on"):T(()=>l.classList.add("on"),200+i*260))}},
+{id:"proyek",j:"Proyek",g:"f8",t:"Proyek",
+ d:"Kumpulkan percakapan, berkas, dan catatan dalam satu proyek supaya konteksnya tidak hilang.",
+ p:["Satu tempat untuk satu topik","Konteks proyek ikut dibaca Cakra"],
+ demo(w){w.innerHTML=`<div class="dfold"><b>Skripsi</b><small>12 percakapan · 5 berkas</small></div><div class="dfold"><b>Belajar Arduino</b><small>7 percakapan · 2 berkas</small></div><div class="dfold"><b>Riset kompetitor</b><small>4 percakapan · 9 berkas</small></div>`}},
+{id:"suara",j:"Suara",g:"f8",t:"Cakra",
+ d:"Bicara untuk bertanya dan dengarkan jawabannya dibacakan.",
+ p:["Dikte suara","Jawaban dibacakan"],
+ demo(w){let h="";for(let i=0;i<28;i++)h+=`<i style="--h:${18+Math.round(Math.abs(Math.sin(i*1.7))*80)}px;animation-delay:${(i%7)*.12}s"></i>`;w.innerHTML=`<div class="dwave" aria-hidden="true">${h}</div><div class="dnote" style="text-align:center">Mendengarkan…</div>`}},
+{id:"kanvas",j:"Kanvas",g:"kanvas",t:"Kanvas",
+ d:"Ceritakan ide halaman web. Cakra menulis kodenya dan kamu melihat hasilnya langsung di samping, lalu ubah warnanya.",
+ p:["Pratinjau langsung","Ubah warna dan tampilan lewat obrolan"],
+ demo(w){const C=["#0E5A6B","#7A3FA0","#B4532A"];w.innerHTML=`<div class="dq">Buatkan halaman kedai kopi</div><div class="dprev" id="pv"><h5>Kedai Senja</h5><div><span>Kopi susu</span><span>Rp18.000</span></div><div><span>Es teh</span><span>Rp8.000</span></div></div><div class="dsw2"><span>Warna</span>${C.map((c,i)=>`<button type="button" aria-label="Warna ${i+1}" aria-pressed="${i==0}" style="background:${c}" data-c="${c}"></button>`).join("")}</div>`;
+  const pv=w.querySelector("#pv");pv.style.setProperty("--pc",C[0]);w.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{w.querySelectorAll("[data-c]").forEach(x=>x.setAttribute("aria-pressed",x===b));pv.style.setProperty("--pc",b.dataset.c)})}},
+{id:"pro",j:"Paket Professional",g:"pro",t:"Paket",
+ d:"Jatah lebih besar dan akses lebih awal untuk pekerjaan yang berat.",
+ p:["Jatah pakai lebih besar","Akses fitur terbaru lebih dulu"],
+ demo(w){w.innerHTML=`<div class="dpl"><div data-h="30"><span>GRATIS</span></div><div data-h="62"><span>PLUS</span></div><div data-h="100"><span>PRO</span></div></div><div class="dnote" style="margin-top:34px">Perbandingan jatah (ilustrasi)</div>`;
+  const go=()=>w.querySelectorAll(".dpl div").forEach(d=>d.style.height=d.dataset.h+"%");R?go():T(go,150)}},
+{id:"startup",j:"Paket Startup untuk tim",g:"startup",t:"Paket",
+ d:"Satu paket untuk tim kecil, dengan jatah bersama dan ruang kerja yang sama.",
+ p:["Beberapa anggota dalam satu paket","Jatah dan proyek dipakai bersama"],
+ demo(w){w.innerHTML=`<div class="dteam"><i></i><i style="animation-delay:.1s"></i><i style="animation-delay:.2s"></i><i style="animation-delay:.3s"></i></div><div class="dfold"><b>Ruang kerja tim</b><small>Jatah dan proyek dipakai bersama</small></div>`}}
+];
+let V={ceo:false,fitur8:false,kanvas:false,pro:false,startup:false,plus:true};
+const buka=f=>V.ceo||f.g==="inti"||(f.g==="plus"&&V.plus)||(f.g==="f8"&&V.fitur8)||(f.g==="kanvas"&&V.kanvas)||(f.g==="pro"&&V.pro)||(f.g==="startup"&&V.startup);
+const tersedia=f=>f.g==="inti"||(f.g==="plus"&&V.plus)||(f.g==="f8"&&V.fitur8)||(f.g==="kanvas"&&V.kanvas)||(f.g==="pro"&&V.pro)||(f.g==="startup"&&V.startup);
+let L=[],cur=0,auto=true,hover=false,AT=null,t0=0;const DUR=9000;
+const xl=$("#xl"),demo=$("#demo"),prog=$("#xprog");
+function tampil(i,manual){if(!L.length)return;cur=(i+L.length)%L.length;const f=L[cur];clr();
+ xl.querySelectorAll(".xt").forEach((b,k)=>{const on=k===cur;b.setAttribute("aria-selected",on);b.tabIndex=on?0:-1});
+ const a=xl.children[cur];if(a&&manual&&a.scrollIntoView)a.scrollIntoView({block:"nearest",inline:"nearest"});
+ $("#wt").textContent=f.t;$("#wtag").hidden=tersedia(f);$("#xj").textContent=f.j;$("#xd").textContent=f.d;$("#xp").innerHTML=f.p.map(x=>`<li>${x}</li>`).join("");$("#xhit").textContent=String(cur+1).padStart(2,"0")+" / "+String(L.length).padStart(2,"0");
+ demo.classList.remove("in");demo.innerHTML="";f.demo(demo);void demo.offsetWidth;demo.classList.add("in");t0=performance.now();if(manual)auto=false}
+function bangun(){L=F.filter(buka);xl.innerHTML="";L.forEach((f,k)=>{const b=document.createElement("button");b.type="button";b.className="xt";b.setAttribute("role","tab");b.innerHTML=`<span class="xn">${String(k+1).padStart(2,"0")}</span><span>${f.j}</span>`+(tersedia(f)?"":`<span class="xtg">CEO</span>`);b.onclick=()=>tampil(k,true);b.onkeydown=e=>{if(e.key==="ArrowDown"||e.key==="ArrowRight"){e.preventDefault();tampil(k+1,true);xl.children[cur].focus()}else if(e.key==="ArrowUp"||e.key==="ArrowLeft"){e.preventDefault();tampil(k-1,true);xl.children[cur].focus()}};xl.appendChild(b)});tampil(0,false)}
+$("#xprev").onclick=()=>tampil(cur-1,true);$("#xnext").onclick=()=>tampil(cur+1,true);
+const exp=$("#exp");exp.addEventListener("pointerenter",()=>hover=true);exp.addEventListener("pointerleave",()=>hover=false);exp.addEventListener("focusin",()=>hover=true);exp.addEventListener("focusout",()=>hover=false);
+function loop(now){if(!R&&auto&&!hover&&!document.hidden&&L.length){const p=(now-t0)/DUR;prog.style.width=Math.min(100,p*100)+"%";if(p>=1)tampil(cur+1,false)}else if(R||!auto)prog.style.width="0";else t0+=16;AT=requestAnimationFrame(loop)}
+bangun();AT=requestAnimationFrame(loop);
+fetch("/api/cakra/vitrin",{cache:"no-store",credentials:"same-origin"}).then(r=>r.ok?r.json():null).then(j=>{if(!j)return;V=Object.assign(V,j);auto=true;bangun()}).catch(()=>{});
+window.__vitrin={F,buka,get L(){return L},tampil};
+})();
+
 </script></body></html>
