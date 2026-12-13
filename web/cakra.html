@@ -1545,10 +1545,11 @@ function akunTab(t) { AKUN_TAB = t; $$("#akunF [data-tab]").forEach(b => b.setAt
 $$("#akunF [data-tab]").forEach(b => b.onclick = () => akunTab(b.dataset.tab));
 /* verifikasi email (OTP): Daftar = 2 langkah. Langkah 1 kirim kode ke email, langkah 2 masukkan kode lalu akun dibuat */
 let KODE_LANGKAH = false;
+const otpWajib = () => !!(SAYA && SAYA.otp_wajib);   // false = daftar cukup isi email (unik), tanpa kode; server yang menentukan
 function otpHitung(btn, detik, label) { clearInterval(btn._t); const mulai = () => { btn.disabled = detik > 0; btn.textContent = detik > 0 ? `${label} (${detik})` : label; };
   mulai(); if (detik > 0) btn._t = setInterval(() => { detik--; mulai(); if (detik <= 0) clearInterval(btn._t); }, 1000); }
 function akunKodeReset() { KODE_LANGKAH = false; const f = $("#akunF"); $("#akunKodeW").hidden = true; f.kode.value = ""; f.kode.required = false; clearInterval($("#akunUlang")._t);
-  ["nama", "sandi", "email"].forEach(n => f[n].readOnly = false); $("#akunKirim").textContent = AKUN_TAB === "daftar" ? "Kirim kode ke email" : "Masuk"; }
+  ["nama", "sandi", "email"].forEach(n => f[n].readOnly = false); $("#akunKirim").textContent = AKUN_TAB === "daftar" ? (otpWajib() ? "Kirim kode ke email" : "Daftar") : "Masuk"; }
 function akunKodeTampil(d) { KODE_LANGKAH = true; const f = $("#akunF"); $("#akunKodeW").hidden = false; f.kode.required = true; f.kode.value = ""; ["nama", "sandi", "email"].forEach(n => f[n].readOnly = true);
   $("#akunKodeInfo").textContent = `Kode 6 angka dikirim ke ${d.email}. Berlaku ${Math.round((d.berlaku || 600) / 60)} menit. Cek juga folder Spam.`;
   $("#akunKirim").textContent = "Verifikasi & daftar"; otpHitung($("#akunUlang"), d.tunggu || 60, "Kirim ulang kode"); setTimeout(() => f.kode.focus(), 60); }
@@ -1559,13 +1560,16 @@ $("#akunUlang").onclick = async () => { const b = $("#akunUlang"); $("#akunGalat
 $("#akunGanti").onclick = () => { akunKodeReset(); $("#akunGalat").textContent = ""; $("#akunF").email.focus(); };
 $("#akunF").onsubmit = async e => { e.preventDefault(); const f = $("#akunF"), btn = $("#akunKirim"); btn.disabled = true; $("#akunGalat").textContent = "";
   try {
-    if (AKUN_TAB === "daftar" && !KODE_LANGKAH) { await akunMintaKode(); }
+    if (AKUN_TAB === "daftar" && !otpWajib()) { await api("/api/cakra/daftar", { method: "POST", body: akunIsian() }); location.reload(); }
+    else if (AKUN_TAB === "daftar" && !KODE_LANGKAH) { await akunMintaKode(); }
     else if (AKUN_TAB === "daftar") { await api("/api/cakra/daftar", { method: "POST", body: { ...akunIsian(), kode: f.kode.value } }); location.reload(); }
     else { await api("/api/cakra/masuk", { method: "POST", body: { nama: f.nama.value, sandi: f.sandi.value } }); location.reload(); }
   } catch (er) { $("#akunGalat").textContent = er.message; } btn.disabled = false; };
 /* akun lama: tambah email (boleh ditunda) */
 let EM_LANGKAH = false;
-function emailBuka() { $("#emailW").classList.add("on"); setTimeout(() => $("#emailF").email.focus(), 80); }
+function emailBuka() { const w = otpWajib(); $("#emailKirim").textContent = w ? "Kirim kode" : "Simpan email";
+  $("#emailW p").textContent = w ? "Supaya akunmu aman dan bisa dipulihkan, tambahkan email lalu verifikasi dengan kode 6 angka. Kamu masih bisa memakai Cakra kalau menundanya." : "Supaya akunmu aman dan bisa dipulihkan, tambahkan emailmu. Satu email hanya untuk satu akun. Kamu masih bisa memakai Cakra kalau menundanya.";
+  $("#emailW").classList.add("on"); setTimeout(() => $("#emailF").email.focus(), 80); }
 function emailTutup() { $("#emailW").classList.remove("on"); }
 function emailReset() { EM_LANGKAH = false; const f = $("#emailF"); $("#emailKodeW").hidden = true; f.kode.value = ""; f.kode.required = false; f.email.readOnly = false; clearInterval($("#emailUlang")._t); $("#emailKirim").textContent = "Kirim kode"; }
 function emailKodeTampil(d) { EM_LANGKAH = true; const f = $("#emailF"); $("#emailKodeW").hidden = false; f.kode.required = true; f.kode.value = ""; f.email.readOnly = true;
@@ -1578,7 +1582,8 @@ $("#emailGanti").onclick = () => { emailReset(); $("#emailGalat").textContent = 
 $("#emailNanti").onclick = () => { try { sessionStorage.setItem("cakra_email_tunda", "1"); } catch (e) {} emailTutup(); };
 $("#emailF").onsubmit = async e => { e.preventDefault(); const f = $("#emailF"), btn = $("#emailKirim"); btn.disabled = true; $("#emailGalat").textContent = "";
   try {
-    if (!EM_LANGKAH) { await emailMintaKode(); }
+    if (!otpWajib()) { await api("/api/cakra/email/simpan", { method: "POST", body: { email: f.email.value } }); emailTutup(); SAYA.perlu_email = false; toast("Email tersimpan. Terima kasih!"); }
+    else if (!EM_LANGKAH) { await emailMintaKode(); }
     else { await api("/api/cakra/email/verifikasi", { method: "POST", body: { email: f.email.value, kode: f.kode.value } }); emailTutup(); SAYA.perlu_email = false; toast("Email terverifikasi. Terima kasih!"); }
   } catch (er) { $("#emailGalat").textContent = er.message; } btn.disabled = false; };
 $("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { method: "POST" }); } catch (e) {} location.reload(); };
