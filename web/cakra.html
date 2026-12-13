@@ -30,6 +30,8 @@ button{cursor:pointer}
 .app{min-height:100vh;display:flex;flex-wrap:wrap}
 /* sisi kiri */
 .side{flex:1 1 240px;max-width:264px;padding:24px 18px;background:var(--side);color:var(--sideInk);border-right:1px solid var(--sideLine);display:flex;flex-direction:column;gap:20px;min-height:100vh}
+/* desktop: sisi kiri diam di tempat saat halaman digulir (seperti Claude); isinya sendiri bisa digulir kalau panjang */
+@media (min-width:801px){.side{position:sticky;top:0;align-self:flex-start;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain}}
 .merek{display:flex;align-items:center;gap:10px;text-decoration:none}
 .merek img{width:30px;height:35px;object-fit:contain}
 .merek b{font-family:"MCI Serif",serif;font-size:25px;font-weight:600}
