@@ -203,6 +203,7 @@ footer a{text-decoration:none;color:var(--ink2)}
 .steps h3{margin:0 0 8px;font:400 24px/1.15 var(--serif)}.steps p{margin:0;color:var(--ink2);font-size:14.5px;line-height:1.65}
 @media (max-width:900px){.exp{grid-template-columns:1fr}.xl{flex-direction:row;max-height:none;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}.xt{flex:none;width:auto;white-space:nowrap;scroll-snap-align:start;border-color:var(--line)}.xt .xtg{display:none}.wb{min-height:320px;padding:16px}.dcols{grid-template-columns:1fr}.steps{grid-template-columns:1fr}.sec2{padding-top:20px}}
 @media (prefers-reduced-motion:reduce){.wb.in>*,.dsrc b,.dteam i,.faq details>div{animation:none!important}.dwave i,.dwire,.dimg .shim{animation:none!important}.dbars i,.dpl div,.xt,.dcol,.dopt{transition:none!important}}
+.dmesin{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}.dmesin span{font:600 11px var(--mono);padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink2)}.dmesin .mati{opacity:.6;border-style:dashed}.dmesin small{font:500 9.5px var(--sans);color:var(--ink3);margin-left:4px}
 /* gerak interaksi: tekan, melayang, fokus */
 .pill,.lnk,.links a,.tl,.brand,.card,.n,.band{transition:transform .25s var(--ez),box-shadow .3s var(--ez),background-color .25s,border-color .25s,color .2s,opacity .6s var(--ease)}
 .pill:active{transform:translateY(0) scale(.96)}
@@ -379,8 +380,8 @@ const F=[
   run("Seimbang")}},
 {id:"adu",j:"Adu Model",g:"inti",t:"Adu Model",
  d:"Kirim satu pertanyaan ke dua mesin sekaligus, lihat jawabannya berdampingan, lalu pilih yang paling pas.",
- p:["Bandingkan gaya jawaban tiap seri","Pilih pemenang, Cakra mengingat seleramu"],
- demo(w){w.innerHTML=`<div class="dq">Jelaskan inflasi untuk anak SMP.</div><div class="dcols" style="margin-top:14px"><div class="dcol" id="c1"><h5>7.5 CIPHER</h5><p id="p1"></p><button type="button" class="dbtn">Pilih ini</button></div><div class="dcol" id="c2"><h5>4.9 VERTEX</h5><p id="p2"></p><button type="button" class="dbtn">Pilih ini</button></div></div><div class="dnote" id="dn"></div>`;
+ p:["Bandingkan gaya jawaban tiap seri","Pilih pemenang, Cakra mengingat seleramu","8.0 Cipher: dalam masa uji coba dan pembuatan"],
+ demo(w){w.innerHTML=`<div class="dq">Jelaskan inflasi untuk anak SMP.</div><div class="dcols" style="margin-top:14px"><div class="dcol" id="c1"><h5>7.5 CIPHER</h5><p id="p1"></p><button type="button" class="dbtn">Pilih ini</button></div><div class="dcol" id="c2"><h5>4.9 VERTEX</h5><p id="p2"></p><button type="button" class="dbtn">Pilih ini</button></div></div><div class="dmesin" aria-label="Pilihan mesin"><span>7.5 Cipher</span><span>7 Cipher</span><span>4.9 Vertex</span><span>1 Genesis</span><span class="mati" aria-disabled="true">8.0 Cipher <small>dalam masa uji coba dan pembuatan</small></span></div><div class="dnote" id="dn"></div>`;
   const A="Inflasi itu ketika harga-harga naik pelan-pelan, jadi uang jajan yang sama dapat lebih sedikit. Seperti bakso yang dulu Rp10.000, sekarang Rp12.000.",B="Bayangkan semua orang punya lebih banyak uang, tapi barangnya tetap sama. Penjual lalu menaikkan harga. Itulah inflasi: nilai uang menurun.";
   const p1=w.querySelector("#p1"),p2=w.querySelector("#p2"),dn=w.querySelector("#dn");typ(p1,A,12);typ(p2,B,12);dn.textContent="Pilih salah satu kolom";
   w.querySelectorAll(".dcol").forEach(c=>c.querySelector("button").onclick=()=>{w.querySelectorAll(".dcol").forEach(x=>x.classList.toggle("pick",x===c));dn.textContent="Pilihanmu dicatat untuk pertanyaan berikutnya"})}},

@@ -1335,7 +1335,7 @@ async function aduMuat() {
 }
 function renderMesin() {
   const bpr = ADU.mode === "bpr";
-  const srv = ADU.mesin.map(m => `<label class="${m.siap ? "" : "mati"}"><input type="checkbox" data-m="${esc(m.id)}" ${m.siap ? "" : "disabled"}>${esc(m.nama)} <small>${m.siap ? "MCI" : "tidak siap"}</small></label>`).join("");
+  const srv = ADU.mesin.map(m => `<label class="${m.siap ? "" : "mati"}"><input type="checkbox" data-m="${esc(m.id)}" ${m.siap ? "" : "disabled"}>${esc(m.nama)} <small>${m.siap ? "MCI" : (m.segera || "tidak siap")}</small></label>`).join("");
   const mil = bpr ? "" : MILIK.map((m, i) => `<label><input type="checkbox" data-milik="${i}">${esc(m.nama)} <small>${m.jenis === "lokal" ? "laptop kamu" : "kunci kamu"}</small><button type="button" class="link" style="min-height:24px;padding:0 0 0 4px" data-buang="${i}" aria-label="Hapus ${esc(m.nama)}">×</button></label>`).join("");
   $("#mesinL").innerHTML = srv + mil || `<span class="mute">Belum ada mesin.</span>`;
   $("#mesinInfo").textContent = bpr ? "" : (MILIK.length ? "" : "Tambahkan kunci API atau AI lokal milikmu untuk ikut diadu.");
@@ -1610,7 +1610,7 @@ api = async (path, opt) => { const d = await _apiAsli(path, opt); if (/\/api\/ca
 /* ---------- adu catur ---------- */
 const CTK = { srv: null, lok: ambil("cakra_catur", []), id: null, timer: null, putar: null, jalan: false, henti: false };
 function ctkMesinOpsi() {
-  const srv = (CTK.srv ? CTK.srv.mesin : []).map(m => `<option value="s:${esc(m.id)}" ${m.siap ? "" : "disabled"}>${esc(m.nama)} (MCI${m.siap ? "" : ", tidak siap"})</option>`).join("");
+  const srv = (CTK.srv ? CTK.srv.mesin : []).map(m => `<option value="s:${esc(m.id)}" ${m.siap ? "" : "disabled"}>${esc(m.nama)} (${m.siap ? "MCI" : (m.segera ? "MCI, " + m.segera : "MCI, tidak siap")})</option>`).join("");
   const mil = MILIK.map((m, i) => `<option value="m:${i}">${esc(m.nama)} (${m.jenis === "lokal" ? "laptop kamu" : "kunci kamu"})</option>`).join("");
   return srv + mil;
 }

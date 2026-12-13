@@ -18849,7 +18849,7 @@ def _catur_akses():
 
 
 def _catur_mesin():
-    return [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN]
+    return [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN] + [CAKRA_SEGERA]
 
 
 def _catur_elo():
@@ -21084,6 +21084,7 @@ CK_HAL_ISI = {
 <tr><td><b>4.9 Vertex</b></td><td><code>mci-4.9-vertex</code></td><td>Sangat cepat, untuk tanya jawab singkat dan obrolan.</td></tr>
 <tr><td><b>1 Genesis</b></td><td><code>mci-1-genesis</code></td><td>Ringan dan hemat untuk tugas sehari-hari.</td></tr>
 <tr><td><b>1 Genesis Lite</b></td><td><code>mci-1-genesis-lite</code></td><td>Paling ringan, untuk percobaan dan perbandingan di Adu Model.</td></tr>
+<tr><td><b>8.0 Cipher</b></td><td>belum tersedia</td><td>Seri berikutnya, dalam masa uji coba dan pembuatan.</td></tr>
 </tbody></table>
 <h2>Batasan</h2><ul><li>Jawaban bisa keliru atau tertinggal dari berita terbaru, terutama tanpa penelusuran web.</li><li>Dialek daerah dan istilah sangat khusus belum selalu dipahami dengan baik.</li><li>Pembuat gambar menolak permintaan yang tidak pantas untuk pengguna 13 tahun ke atas.</li></ul>
 <p class="catat">Data pemakaian mesin MCI dipakai untuk riset pengembangan AI MCI tanpa nama akunmu. Lihat <a href="/cakra/syarat">syarat dan privasi</a>.</p>"""),
@@ -23357,6 +23358,9 @@ CAKRA_MESIN = [("zahravi", "hydrogen", "7.5 Cipher"), ("kairo", "mistral_besar",
                ("vortex", "mistral", "1 Genesis"), ("helix", "cloudflare", "1 Genesis Lite")]
 _CAKRA_ASLI = {a: m for a, m, _ in CAKRA_MESIN}
 _CAKRA_NAMA = {a: n for a, _, n in CAKRA_MESIN}
+# 8.0 Cipher (CEO 14 Des 2026): seri berikutnya belum dirilis. Di semua pemilih model tampil sebagai pilihan mati dengan keterangan masa uji coba.
+# Tidak punya mesin, tidak bisa dipanggil lewat API, dan tidak ada nama penyedia di sini. Hapus entri ini saat 8.0 Cipher resmi dirilis.
+CAKRA_SEGERA = {"id": "segera80", "nama": "8.0 Cipher", "siap": False, "segera": "dalam masa uji coba dan pembuatan"}
 _CAKRA_KATA_ASLI = re.compile(r"gemini|hydrogen|google|groq|llama|meta|mistral|mixtral|nvidia|nim|cloudflare|workers ai|qwen|deepseek|gemma|openai|gpt|anthropic|claude|cerebras",
                               re.I)
 
@@ -23387,7 +23391,7 @@ def _cakra_bersih(teks):
 @app.route("/api/cakra/mesin")
 def api_cakra_mesin():
     _ck()
-    return jsonify({"mesin": [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN], "skor": SET.get("cakra_skor") or {}})
+    return jsonify({"mesin": [{"id": a, "nama": n, "siap": adu_siap(m)} for a, m, n in CAKRA_MESIN] + [CAKRA_SEGERA], "skor": SET.get("cakra_skor") or {}})
 
 
 @app.route("/api/cakra/adu", methods=["POST"])
