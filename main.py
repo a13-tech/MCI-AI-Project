@@ -22000,6 +22000,56 @@ def _ck_yt_baca(vid):
     return str(judul)[:160], desk, trans
 
 
+_CK_YT_CATATAN = {}   # id video -> (waktu, catatan): video yang sama tidak ditonton ulang (tanya lanjutan, Adu Model)
+_CK_YT_CATATAN_TTL = 6 * 3600
+CK_YT_TIMEOUT_MS = 90000
+CK_YT_PROMPT = ("Tonton video YouTube ini sampai selesai, lalu tulis CATATAN ISI VIDEO dalam bahasa Indonesia untuk dipakai AI lain yang tidak bisa menonton. Format:\n"
+                "1. Judul dan perkiraan durasi (kalau terlihat).\n2. Ringkasan 5-8 kalimat.\n"
+                "3. Poin-poin per bagian, tiap bagian diawali perkiraan menit (mm:ss).\n"
+                "4. Hal penting yang diucapkan: angka, nama, istilah, langkah, kesimpulan.\n5. Yang terlihat di layar: teks, diagram, demo, produk.\n"
+                "Tulis HANYA yang benar-benar ada di video. Bagian yang tidak jelas tulis \"tidak jelas\". Jangan mengarang dan jangan menambah info dari luar video.")
+
+
+def _ck_yt_catatan(vid):
+    """Mesin utama menonton video YouTube publik, hasilnya berupa teks supaya SEMUA mesin Cakra bisa menjawab darinya.
+    Balik (catatan, alasan_gagal); catatan kosong kalau gagal. Hasil disimpan sementara per video."""
+    now = time.time()
+    c = _CK_YT_CATATAN.get(vid)
+    if c and now - c[0] < _CK_YT_CATATAN_TTL:
+        return c[1], ""
+    kh = kunci_hydrogen()
+    if not kh:
+        return "", "mesin penonton video belum siap"
+    try:
+        cl = client_kunci(kh)
+        url = f"https://www.youtube.com/watch?v={vid}"
+        bag = [types.Part(file_data=types.FileData(file_uri=url)), types.Part(text=CK_YT_PROMPT)]
+        cfg = {"max_output_tokens": 4500}
+        try:
+            cfg["http_options"] = types.HttpOptions(timeout=CK_YT_TIMEOUT_MS)
+            cfg["media_resolution"] = "MEDIA_RESOLUTION_LOW"   # hemat jatah: sekitar sepertiga token per detik
+            cfgo = types.GenerateContentConfig(**cfg)
+        except Exception:
+            cfgo = types.GenerateContentConfig(max_output_tokens=4500)
+        res = cl.models.generate_content(model=HYDROGEN_MODEL, contents=[types.Content(role="user", parts=bag)], config=cfgo)
+        teks = re.sub(r"[ \t]+\n", "\n", str(getattr(res, "text", "") or "")).strip()
+    except Exception as e:
+        t = str(e).lower()
+        log.info("catatan video %s gagal: %s", vid, str(e)[:200])
+        if "429" in t or "quota" in t or "exhausted" in t or "rate" in t:
+            return "", "mesin penonton video sedang penuh, coba lagi beberapa menit lagi"
+        if "private" in t or "permission" in t or "403" in t or "not found" in t or "404" in t or "invalid" in t or "400" in t:
+            return "", "video tidak bisa dibuka (mungkin privat, dibatasi umur, atau terlalu panjang)"
+        return "", "video belum bisa ditonton sekarang"
+    if len(teks) < 80:
+        return "", "video tidak menghasilkan catatan"
+    if len(_CK_YT_CATATAN) > 60:
+        for k_ in sorted(_CK_YT_CATATAN, key=lambda k: _CK_YT_CATATAN[k][0])[:20]:
+            _CK_YT_CATATAN.pop(k_, None)
+    _CK_YT_CATATAN[vid] = (now, teks[:12000])
+    return teks[:12000], ""
+
+
 def ck_baca_tautan(pesan, maks_link=2):
     """Baca link di pertanyaan. Balik daftar {url, judul, ok, teks, ket}."""
     hasil = []
@@ -22009,13 +22059,22 @@ def ck_baca_tautan(pesan, maks_link=2):
         try:
             vid = _ck_yt_id(url)
             if vid:
-                judul, desk, trans = _ck_yt_baca(vid)
+                judul = desk = trans = catatan = ""
+                gal = ""
+                try:   # YouTube sering menolak server cloud (429): jangan sampai itu menghentikan pembacaan video
+                    judul, desk, trans = _ck_yt_baca(vid)
+                except Exception as ex_:
+                    log.info("transkrip YouTube %s tidak terbaca dari server: %s", vid, str(ex_)[:120])
+                if not trans:   # tanpa transkrip: mesin utama menonton videonya, hasilnya teks untuk semua mesin
+                    catatan, gal = _ck_yt_catatan(vid)
                 x["judul"] = judul or "Video YouTube"
                 if trans:
                     x.update(ok=True, teks=f"[Video YouTube] {judul}\nDeskripsi: {desk[:1500]}\n\nTranskrip:\n{trans[:40000]}", ket="transkrip video terbaca")
+                elif catatan:
+                    x.update(ok=True, teks=f"[Video YouTube] {judul}\nDeskripsi: {desk[:1500]}\n\nCATATAN ISI VIDEO (dibuat dengan menonton videonya):\n{catatan}", ket="video ditonton dan dicatat")
                 else:
-                    x.update(ok=bool(desk), teks=(f"[Video YouTube] {judul}\nDeskripsi: {desk}\n\n(TRANSKRIP TIDAK TERSEDIA: hanya judul dan deskripsi yang terbaca.)" if desk else ""),
-                             ket="transkrip tidak tersedia, hanya judul dan deskripsi" if desk else "video tidak bisa dibaca")
+                    x.update(ok=bool(desk), teks=(f"[Video YouTube] {judul}\nDeskripsi: {desk}\n\n(VIDEO TIDAK BISA DITONTON: hanya judul dan deskripsi yang terbaca.)" if desk else ""),
+                             ket=("hanya judul dan deskripsi terbaca; " if desk else "video tidak bisa dibaca; ") + (gal or "transkrip tidak tersedia"))
             else:
                 data, tipe, akhir = _ck_ambil_url(url)
                 if "pdf" in tipe or data[:5] == b"%PDF-":
@@ -23027,8 +23086,20 @@ def api_cakra_adu():
     ck = _ck("adu")
     from concurrent.futures import ThreadPoolExecutor
 
+    prompt_model = prompt
+    try:   # soal memuat link YouTube: video ditonton sekali, semua mesin menjawab dari catatan yang sama
+        vid_ = _ck_yt_id(prompt)
+        if vid_:
+            cat_, _gal = _ck_yt_catatan(vid_)
+            if cat_:
+                prompt_model = prompt + "\n\nCATATAN ISI VIDEO di link itu (dibuat dengan menonton videonya; jawab berdasarkan ini, jangan mengarang di luar catatan):\n" + cat_[:6000]
+            else:
+                prompt_model = prompt + f"\n\n(Video di link itu TIDAK bisa ditonton: {_gal}. Katakan terus terang kalau soal bergantung pada isi video; jangan menebak.)"
+    except Exception:
+        log.debug("catatan video untuk adu gagal", exc_info=True)
+
     def kerja(a):
-        h = adu_satu(_CAKRA_ASLI[a], prompt, _cakra_sistem(_CAKRA_NAMA[a]))
+        h = adu_satu(_CAKRA_ASLI[a], prompt_model, _cakra_sistem(_CAKRA_NAMA[a]))
         if not h.get("ok"):
             log.warning("Cakra adu %s gagal: %s", a, h.get("teks"))
         return {"mesin": a, "nama": _CAKRA_NAMA[a], "ok": bool(h.get("ok")), "detik": h.get("detik"),
