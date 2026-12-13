@@ -114,7 +114,24 @@ footer a{text-decoration:none;color:var(--ink2)}
  .sec{padding-top:140px}
  h1{font-size:clamp(38px,11vw,54px)}
 }
-@media (prefers-reduced-motion:reduce){.rv,.sr{transition:none!important;opacity:1;transform:none;filter:none}.word{transition:none}}
+/* gerak interaksi: tekan, melayang, fokus */
+.pill,.lnk,.links a,.tl,.brand,.card,.n,.band{transition:transform .25s var(--ez),box-shadow .3s var(--ez),background-color .25s,border-color .25s,color .2s,opacity .6s var(--ease)}
+.pill:active{transform:translateY(0) scale(.96)}
+.pill.cy i{transition:transform .3s var(--ez)}.pill.cy:hover i{transform:translateX(4px) rotate(-8deg)}
+.pill.sol:hover{box-shadow:0 10px 30px rgba(226,236,239,.25)}
+.pill.gh:hover{border-color:var(--c1);background:rgba(159,227,240,.12)}
+.lnk:hover{text-decoration-color:var(--c1);color:var(--c1)}
+.links a{position:relative}.links a:after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:1px;background:var(--c1);transform:scaleX(0);transform-origin:left;transition:transform .3s var(--ez)}.links a:hover:after{transform:scaleX(1)}
+.tl:hover{color:var(--c1)}
+.brand img{transition:transform .5s var(--ease)}.brand:hover img{transform:rotate(-12deg) scale(1.08)}
+.card:hover{transform:translateY(-6px);border-color:rgba(159,227,240,.4);box-shadow:0 28px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.22)}
+.card:nth-child(2):hover{transform:translateY(-6px)}
+.card:active{transform:translateY(-2px) scale(.985)}
+.n:hover{transform:translateY(-4px);border-color:rgba(159,227,240,.35);background:rgba(226,236,239,.08)}
+.n .lesson{transition:letter-spacing .3s var(--ez)}.n:hover .lesson{letter-spacing:.2em}
+.band:hover{box-shadow:0 36px 90px rgba(79,181,201,.18)}
+:focus-visible{outline:2px solid var(--c1);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.rv,.sr{transition:none!important;opacity:1;transform:none;filter:none}.word{transition:none}.pill,.card,.n,.brand img,.links a:after{transition:none!important}.card:hover,.n:hover,.pill:hover,.brand:hover img{transform:none}}
 </style></head>
 <body>
 <header class="hero" id="hero">

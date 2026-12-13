@@ -400,6 +400,53 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .tm-sel,.tm-undang,.tm-gabung{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:14px}
 .tm-form{display:flex;flex-direction:column;gap:10px}.tm-form label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600}
 .tm-form input,.tm-form textarea,.tm-form select,#tmKodeIn,#tmLink{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-weight:400}
+
+/* ===== gerak: setiap yang bisa disentuh membalas dengan gerakan (hanya transform/opacity/warna, ringan untuk HP). Mati otomatis bila perangkat meminta kurangi gerakan. ===== */
+@media (prefers-reduced-motion:no-preference){
+:root{--ez:cubic-bezier(.2,.8,.2,1);--ezp:cubic-bezier(.34,1.56,.64,1)}
+.btn,.baru,.link,.tab,.kirim,.nav a,.riw button,.saran a,.riw-semua,.mbar button,.akun .tab button,.akun .kirim,.gerigi,.up .pk,.side .kaki{transition:transform .18s var(--ez),background-color .2s,border-color .2s,color .2s,box-shadow .25s var(--ez),opacity .2s}
+.nav a .ni,.saran a span,.kirim svg,.btn svg{transition:transform .22s var(--ez),opacity .2s}
+.btn:active,.baru:active,.kirim:active,.akun .kirim:active,.tab:active,.mbar button:active{transform:scale(.96)}
+.nav a:active,.riw button.buka:active,.link:active{transform:scale(.985)}
+.riw button.hapus:active{transform:scale(.88)}
+.btn.utama-b,.kirim{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 0%,transparent)}
+@media (hover:hover){
+ .btn:hover:not(:disabled){transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+ .btn.utama-b:hover:not(:disabled),.kirim:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 22px color-mix(in srgb,var(--accent) 40%,transparent)}
+ .btn:active:not(:disabled),.kirim:active:not(:disabled){transform:scale(.96)}
+ .baru:hover{transform:translateY(-1px);background:rgba(255,255,255,.07);border-color:var(--sideAccent)}
+ .nav a:hover{background:rgba(255,255,255,.06)}.nav a:hover .ni{transform:translateX(2px) scale(1.08);opacity:1}
+ .riw button.buka:hover{transform:translateX(3px)}.riw.kecil button.buka:hover{background:rgba(255,255,255,.07)}
+ .riw button.hapus:hover{opacity:1;background:rgba(255,255,255,.1)}
+ .saran a:hover span{transform:translateX(4px);color:var(--ink)}
+ .tab:hover{color:var(--ink)}
+ .kirim:hover:not(:disabled) svg{transform:translateX(2px) translateY(-2px)}
+ .link:hover{text-decoration-color:var(--accent)}
+ .up .pk:hover,.kotak.ber:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.28)}
+ .side .kaki:hover{transform:translateY(-2px);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.1),0 16px 38px rgba(0,0,0,.42),0 3px 8px rgba(0,0,0,.25)}
+ .mbar button:hover{background:var(--hi)}
+}
+.tab{transition:border-color .25s var(--ez),color .2s,transform .18s var(--ez)}
+/* kolom ketik: bersinar lembut saat difokuskan */
+input[type=text],input[type=url],input[type=password],select,textarea.isi,.kotak{transition:border-color .2s,box-shadow .25s var(--ez),background-color .2s}
+input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:focus,textarea.isi:focus,.kotak:focus-within{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent);outline:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;transition:outline-offset .15s var(--ez)}
+/* buka-tutup: kotak dialog (masuk/daftar, tawaran paket, suara) naik halus di atas kabut */
+.akunw.on{animation:gKabut .22s ease both}
+.akunw.on>.akun,.akunw.on>.up,.akunw.on>div{animation:gMuncul .34s var(--ezp) both}
+.suaraw:not([hidden]){animation:gKabut .25s ease both}
+.toast{animation:gToast .3s var(--ezp) both}
+.gaya:not([hidden]){animation:gMuncul .22s var(--ez) both}
+.panelkanan.sheet:not([hidden]){animation:gSheet .3s var(--ez) both}
+.ps-banner:not([hidden]){animation:gMuncul .3s var(--ez) both}
+.akun [data-tab]{transition:background-color .2s,color .2s,transform .18s var(--ez)}
+#akunDaftar:not([hidden]){animation:gTurun .28s var(--ez) both}
+}
+@keyframes gKabut{from{opacity:0}}
+@keyframes gMuncul{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes gToast{from{opacity:0;transform:translate(-50%,12px) scale(.94)}}
+@keyframes gSheet{from{opacity:0;transform:translateY(24px)}}
+@keyframes gTurun{from{opacity:0;transform:translateY(-6px)}}
 </style>
 </head>
 <body>
