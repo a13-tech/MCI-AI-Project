@@ -126,6 +126,7 @@ sup.rj a{font-family:"MCI Sans",sans-serif;font-size:11.5px;font-weight:600;colo
 .ikonb[aria-pressed=true]{background:#E5484D;border-color:#E5484D;color:#fff}
 .kiri-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lamp{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.lamp:empty{display:none}
+.tulis.seret .kotak{outline:2px dashed var(--teal,#2dd4bf);outline-offset:3px}.tulis.seret .kotak::after{content:"Lepas berkas di sini";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(13,43,54,.82);color:#fff;font-weight:600;border-radius:inherit;pointer-events:none}.tulis .kotak{position:relative}
 .lamp span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 10px;font-size:13px}
 .lamp button{border:0;background:transparent;color:var(--mute);font-size:16px;cursor:pointer;width:26px;height:26px}
 .chips{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 28px}
@@ -505,7 +506,7 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
                   <button type="button" data-mode="mendalam" aria-pressed="false" title="Telusuri dan bandingkan banyak sumber">Mendalam</button>
                 </div>
                 <select id="tqMesin" class="pilmesin" aria-label="Mesin untuk menjawab" title="Pilih mesin MCI untuk menjawab"></select>
-                <label class="ikonb" title="Lampirkan foto atau PDF" style="cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg><span class="sr">Lampirkan foto atau PDF</span><input type="file" id="tqFile" accept="image/jpeg,image/png,image/webp,application/pdf" multiple hidden></label>
+                <label class="ikonb" title="Lampirkan berkas (foto, PDF, dokumen, kode, data). Bisa juga diseret ke sini" style="cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l8-8"/></svg><span class="sr">Lampirkan berkas</span><input type="file" id="tqFile" multiple hidden></label>
                 <button type="button" class="ikonb" id="tqMic" aria-pressed="false" aria-label="Dikte suara"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
                 <button type="button" class="ikonb" id="tqSuara" aria-label="Mode suara langsung" title="Ngobrol pakai suara" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 11v2"/></svg></button>
                 <span class="gaya" id="tqGaya" hidden><span id="tqGayaT"></span><button type="button" id="tqGayaX" aria-label="Hapus gaya">×</button></span>
@@ -949,7 +950,7 @@ addEventListener("hashchange", buka);
 
 /* ---------- TANYA ---------- */
 let OB = ambil("cakra_obrolan", []), AKTIF = null, PILIH = null, SIBUK = false;
-let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [];
+let MODE = ambil("cakra_mode", "seimbang"), JENIS = "riset", LAMP = [], BERKAS = [];
 const JENIS_NAMA = { riset: "Riset", belajar: "Belajar", rakit: "Rakit", kode: "Kode", gambar: "Gambar", kanvas: "Kanvas", laporan: "Laporan Riset", copilot: "Copilot", suara: "Suara" };
 const CHIP = [["riset", "Riset", "Cari fakta bersumber"], ["belajar", "Belajar", "Dijelaskan seperti guru, ada latihan"], ["rakit", "Rakit", "Komponen, wiring, dan kode"], ["kode", "Kode", "Kode lengkap siap jalan"], ["gambar", "Gambar", "Buat gambar dari teks (3 per hari)"]];
 let MESIN = ambil("cakra_mesin_tanya", "zahravi");   // kunci terpisah: "cakra_mesin" sudah dipakai untuk daftar mesin milik pengguna (MILIK)
@@ -967,17 +968,75 @@ function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mo
 $$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE); mesinMuat();
 function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (["kanvas", "laporan", "copilot"].includes(j) ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
 $("#tqGayaX").onclick = () => pasangJenis("riset");
-function renderLamp() { $("#tqLamp").innerHTML = LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : LAMP_DATA(f) ? "Data" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
-$("#tqLamp").onclick = e => { const b = e.target.closest("[data-lx]"); if (b) { LAMP.splice(+b.dataset.lx, 1); renderLamp(); } };
-$("#tqFile").onchange = async e => {
-  for (const f of [...e.target.files]) {
-    if (LAMP.length >= 3) { toast("Maksimal 3 lampiran"); break; }
-    if (f.size > 4 * 1024 * 1024) { toast(f.name + " lebih dari 4 MB"); continue; }
-    const data = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.readAsDataURL(f); });
-    LAMP.push({ nama: f.name, tipe: f.type, data });
+function renderLamp() { $("#tqLamp").innerHTML = BERKAS.map((f, i) => `<span>Berkas · ${esc(f.nama.slice(0, 28))}<button type="button" data-bx="${i}" aria-label="Hapus berkas ${esc(f.nama)}">×</button></span>`).join("") + LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : LAMP_DATA(f) ? "Data" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
+$("#tqLamp").onclick = e => { const b = e.target.closest("[data-lx]"); if (b) { LAMP.splice(+b.dataset.lx, 1); renderLamp(); } const x = e.target.closest("[data-bx]"); if (x) { BERKAS.splice(+x.dataset.bx, 1); renderLamp(); } };
+// ---- Lampiran: pilih, seret-lepas, tempel. Foto/PDF/CSV/Excel dikirim apa adanya; teks, kode, HTML, docx, pptx dibaca di browser lalu dikirim sebagai teks ----
+const BERKAS_MAKS = 10, TEKS_HURUF = 60000, TEKS_HURUF_CEO = 1500000;
+const KODE_EKS = /\.(txt|md|markdown|html?|css|scss|js|mjs|cjs|jsx|ts|tsx|json|jsonc|xml|svg|yaml|yml|toml|ini|cfg|conf|env|log|py|ipynb|c|h|cpp|hpp|cc|ino|java|kt|go|rs|rb|php|sh|bash|bat|ps1|sql|r|m|swift|lua|tex|srt|vtt|rtf|gitignore|dockerfile)$/i;
+const adaCEO = () => !!(SAYA && SAYA.ceo);
+function unzipBerkas(buf) {   // pembaca ZIP sederhana (docx/pptx): { nama: () => Promise<Uint8Array> }
+  const v = new DataView(buf), u8 = new Uint8Array(buf); let e = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error("Bukan berkas ZIP/Office yang valid");
+  const n = v.getUint16(e + 10, true); let p = v.getUint32(e + 16, true); const out = {};
+  for (let k = 0; k < n; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const met = v.getUint16(p + 10, true), cs = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), el = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const nama = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    out[nama] = async () => {
+      const lnl = v.getUint16(lo + 26, true), lel = v.getUint16(lo + 28, true), mulai = lo + 30 + lnl + lel, data = u8.subarray(mulai, mulai + cs);
+      if (met === 0) return data;
+      if (met !== 8 || typeof DecompressionStream === "undefined") throw new Error("Browser ini belum bisa membuka berkas Office");
+      const ds = new DecompressionStream("deflate-raw"), w = ds.writable.getWriter(); w.write(data); w.close();
+      return new Uint8Array(await new Response(ds.readable).arrayBuffer());
+    };
+    p += 46 + nl + el + cl;
   }
-  e.target.value = ""; renderLamp();
-};
+  return out;
+}
+const xmlTeks = x => x.replace(/<\/(w:p|a:p|w:tr)>/g, "\n").replace(/<w:tab\/>/g, "\t").replace(/<w:br\/>/g, "\n").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\n{3,}/g, "\n\n").trim();
+async function bacaOffice(f) {
+  const z = unzipBerkas(await f.arrayBuffer()), dek = new TextDecoder();
+  if (/\.docx$/i.test(f.name)) { if (!z["word/document.xml"]) throw new Error("Isi docx tidak ditemukan"); return xmlTeks(dek.decode(await z["word/document.xml"]())); }
+  const sl = Object.keys(z).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).sort((a, b) => parseInt(a.match(/(\d+)\.xml/)[1]) - parseInt(b.match(/(\d+)\.xml/)[1]));
+  if (!sl.length) throw new Error("Isi pptx tidak ditemukan");
+  let t = ""; for (let i = 0; i < sl.length; i++) t += `--- Slide ${i + 1} ---\n` + xmlTeks(dek.decode(await z[sl[i]]())) + "\n\n"; return t.trim();
+}
+async function tambahBerkas(daftar) {
+  const ceo = adaCEO();
+  for (const f of [...daftar]) {
+    const nm = f.name || "tempelan", tipe = f.type || "", gambar = /^image\/(jpeg|png|webp|heic)$/.test(tipe), pdf = tipe === "application/pdf" || /\.pdf$/i.test(nm), data = /\.(csv|tsv|xlsx)$/i.test(nm) || /csv|spreadsheet|excel/.test(tipe);
+    try {
+      if (gambar || pdf || data) {
+        if (LAMP.length >= 3) { toast("Foto, PDF, dan data maksimal 3 per pesan"); continue; }
+        if (!ceo && f.size > 4 * 1024 * 1024) { toast(nm + " lebih dari 4 MB"); continue; }
+        const d = await new Promise((r, x) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(",")[1]); fr.onerror = () => x(new Error("gagal dibaca")); fr.readAsDataURL(f); });
+        LAMP.push({ nama: nm, tipe, data: d }); continue;
+      }
+      if (BERKAS.length >= BERKAS_MAKS) { toast("Maksimal " + BERKAS_MAKS + " berkas teks per pesan"); continue; }
+      let t;
+      if (/\.(docx|pptx)$/i.test(nm)) t = await bacaOffice(f);
+      else if (/^text\//.test(tipe) || KODE_EKS.test(nm) || /json|xml|javascript|x-sh/.test(tipe) || !tipe) {
+        const buf = await f.arrayBuffer(); const u = new Uint8Array(buf.slice(0, 4096));
+        if (u.includes(0)) { toast(nm + " berkas biner, belum bisa dibaca"); continue; }
+        t = new TextDecoder("utf-8").decode(buf);
+      } else { toast(nm + ": jenis berkas ini belum bisa dibaca Cakra"); continue; }
+      if (!t.trim()) { toast(nm + " tidak berisi teks yang bisa dibaca"); continue; }
+      const maks = ceo ? TEKS_HURUF_CEO : TEKS_HURUF; if (t.length > maks) { toast(nm + " dipotong di " + maks.toLocaleString("id-ID") + " karakter"); t = t.slice(0, maks); }
+      BERKAS.push({ nama: nm, teks: t });
+    } catch (er) { toast(nm + ": " + (er.message || "gagal dibaca")); }
+  }
+  renderLamp();
+}
+$("#tqFile").onchange = async e => { await tambahBerkas(e.target.files); e.target.value = ""; };
+(() => {
+  const fm = $("#fTanya"); let dalam = 0; const adaBerkas = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+  document.addEventListener("dragenter", e => { if (!adaBerkas(e) || !$("#v-tanya").classList.contains("on")) return; dalam++; fm.classList.add("seret"); });
+  document.addEventListener("dragover", e => { if (adaBerkas(e)) e.preventDefault(); });
+  document.addEventListener("dragleave", e => { if (!adaBerkas(e)) return; dalam = Math.max(0, dalam - 1); if (!dalam) fm.classList.remove("seret"); });
+  document.addEventListener("drop", e => { if (!adaBerkas(e)) return; e.preventDefault(); dalam = 0; fm.classList.remove("seret"); if (e.dataTransfer.files.length && $("#tq").offsetParent !== null) tambahBerkas(e.dataTransfer.files); });
+  $("#tq").addEventListener("paste", e => { const fs = [...(e.clipboardData ? e.clipboardData.files : [])]; if (fs.length) { e.preventDefault(); tambahBerkas(fs); } });
+})();
 let REK = null;
 $("#tqMic").onclick = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $("#tqMic");
@@ -1140,9 +1199,9 @@ async function kirimTanya() {
   let o = obAktif();
   if (!o) { o = { id: Date.now().toString(36), judul: q.slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
   const riwayat = o.pesan.filter(m => !m.galat).map(m => ({ role: m.role, text: m.text })).slice(-12);
-  const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data, nama: f.nama }));
+  const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data, nama: f.nama })), berkas = BERKAS.map(f => ({ nama: f.nama, teks: f.teks }));
   SIBUK_T = JENIS === "laporan" ? "Memulai Laporan Riset…" : JENIS === "copilot" ? "Copilot sedang bekerja…" : LAMP.some(LAMP_DATA) ? "Cakra sedang membaca datamu dan menghitung statistiknya…" : (F("baca") && /https?:\/\//i.test(q)) ? "Cakra sedang membuka link dan membacanya…" : "";
-  o.pesan.push({ role: "user", text: q + (LAMP.length ? `  [${LAMP.length} lampiran: ${LAMP.map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; renderLamp();
+  o.pesan.push({ role: "user", text: q + (LAMP.length + BERKAS.length ? `  [${LAMP.length + BERKAS.length} lampiran: ${[...LAMP, ...BERKAS].map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; BERKAS = []; renderLamp();
   SIBUK = true; PILIH = null; $("#tqKirim").disabled = true; simpanOb(); renderObrol();
   if (JENIS === "laporan") { await lapMulai(o, q); SIBUK = false; SIBUK_T = ""; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
   if (JENIS === "kanvas") { await kvKirim(o, q); SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
@@ -1152,7 +1211,7 @@ async function kirimTanya() {
     SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return;
   }
   try {
-    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, obrolan: o.id, proyek: o.proyek || undefined, mesin: MESIN !== "zahravi" ? MESIN : undefined } });
+    const d = await api("/api/cakra/tanya", { method: "POST", body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, berkas: berkas.length ? berkas : undefined, obrolan: o.id, proyek: o.proyek || undefined, mesin: MESIN !== "zahravi" ? MESIN : undefined } });
     const mb = { role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] };
     if (d.grafik) mb.grafik = d.grafik; if (d.tautan) mb.tautan = d.tautan; if (d.hemat) mb.hemat = true; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
     o.pesan.push(mb);
