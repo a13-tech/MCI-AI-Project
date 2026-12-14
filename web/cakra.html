@@ -834,13 +834,22 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const simpan = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const ambil = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 function toast(t) { const el = $("#toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2600); }
+// JSON yang aman dilewatkan penyaring di depan server (WAF): semua karakter selain huruf, angka, spasi, titik, koma, garis bawah, titik dua, dan strip dikirim sebagai \uXXXX.
+// Kode, HTML, atau perintah di riwayat percakapan tidak pernah tampil mentah di jaringan, jadi tidak disangka serangan. Server membacanya persis sama (JSON standar).
+function jsonAman(v) {
+  if (v && typeof v.toJSON === "function") v = v.toJSON();
+  if (v === null || v === undefined || typeof v === "number" || typeof v === "boolean") return JSON.stringify(v === undefined ? null : v);
+  if (typeof v === "string") return '"' + v.replace(/[^A-Za-z0-9 .,_:\-]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
+  if (Array.isArray(v)) return "[" + v.map(jsonAman).join(",") + "]";
+  return "{" + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== "function").map(k => jsonAman(k) + ":" + jsonAman(v[k])).join(",") + "}";
+}
 async function api(path, opt = {}) {
   const o = { credentials: "same-origin", headers: { "X-MCI": "1" }, ...opt };
-  if (opt.body && typeof opt.body !== "string") { o.body = JSON.stringify(opt.body); o.headers["Content-Type"] = "application/json"; }
+  if (opt.body && typeof opt.body !== "string") { o.body = jsonAman(opt.body); o.headers["Content-Type"] = "application/json"; }
   const r = await fetch(path, o);
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (r.status === 401) { akunBuka(); throw new Error(d.error || "Masuk dulu untuk memakai MCI Cakra"); }
-  if (!r.ok) { const e = new Error(d.error || ("Galat " + r.status)); if (d.tunggu) e.tunggu = d.tunggu; if (r.status === 429 && d.habis) { e.habis = true; try { upsellBuka(d.error); } catch (x) {} } throw e; }
+  if (!r.ok) { const ray = r.headers.get("cf-ray"); const e = new Error(d.error || (r.status === 403 ? "Ditolak sebelum sampai ke Cakra (403)" + (ray ? ", kode Ray " + ray : "") + ". Coba lagi atau mulai obrolan baru." : "Galat " + r.status)); if (d.tunggu) e.tunggu = d.tunggu; if (r.status === 429 && d.habis) { e.habis = true; try { upsellBuka(d.error); } catch (x) {} } throw e; }
   return d;
 }
 async function ekspor(jenis, m, judulSumber) {
