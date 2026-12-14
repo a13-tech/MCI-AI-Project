@@ -53,8 +53,16 @@
             font-family: var(--font-sans);
             line-height: 1.45;
             min-height: 100vh;
+        }
+
+        /* Hanya html yang jadi wadah scroll. body memakai clip (bukan hidden) supaya tidak menjadi
+           wadah scroll kedua yang "menelan" geseran jari (bug: halaman tidak bisa di-scroll). */
+        html {
             overflow-x: hidden;
-            overscroll-behavior-y: contain;
+        }
+
+        body {
+            overflow-x: clip;
         }
 
         body {
