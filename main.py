@@ -14,6 +14,7 @@ import studio3d
 import panduan as rakit
 import gambar_teknik as gt
 import catur as ct
+import kuis_rapat   # halaman /kuisrapatevaluasi (14 Des 2026)
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -2847,6 +2848,7 @@ def sehat_data(ringkas=False):
 
 # ---------- WEB ----------
 app = Flask(__name__, static_folder=None)
+app.register_blueprint(kuis_rapat.bp)   # Kuis Rapat Evaluasi: soal + penilaian di server, kunci tidak dikirim ke browser
 
 
 @app.after_request
