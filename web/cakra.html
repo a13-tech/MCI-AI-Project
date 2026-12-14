@@ -964,7 +964,7 @@ async function mesinMuat() {
   sel.onchange = () => { MESIN = sel.value; simpan("cakra_mesin_tanya", MESIN); mesinTampil(); };
   mesinTampil();
 }
-function mesinTampil() { const bukanUtama = MESIN !== "zahravi"; const m = $("#tqMode"); if (m) m.hidden = bukanUtama; const s = $("#tqMesin"); if (s) s.title = bukanUtama ? "Mesin ini menjawab tanpa penelusuran web" : "Pilih mesin MCI untuk menjawab"; }
+function mesinTampil() { const m = $("#tqMode"); if (m) m.hidden = false; const s = $("#tqMesin"); if (s) s.title = "Pilih mesin MCI untuk menjawab; semua mesin punya fitur yang sama"; }
 function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
 $$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE); mesinMuat();
 function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (["kanvas", "laporan", "copilot"].includes(j) ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
