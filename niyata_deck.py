@@ -31,7 +31,7 @@ def halaman():
     if request.headers.get("If-None-Match") == p["etag"]:
         return Response(status=304, headers={"ETag": p["etag"]})
     return Response(p["raw"], mimetype="text/html",
-                    headers={"Cache-Control": "public, max-age=300", "ETag": p["etag"],
+                    headers={"Cache-Control": "no-cache", "ETag": p["etag"],
                              "X-Robots-Tag": "noindex, nofollow"})
 
 

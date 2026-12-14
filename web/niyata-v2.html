@@ -55,15 +55,9 @@
             min-height: 100vh;
         }
 
-        /* Hanya html yang jadi wadah scroll. body memakai clip (bukan hidden) supaya tidak menjadi
-           wadah scroll kedua yang "menelan" geseran jari (bug: halaman tidak bisa di-scroll). */
-        html {
-            overflow-x: hidden;
-        }
-
-        body {
-            overflow-x: clip;
-        }
+        /* html & body sengaja TANPA overflow / overscroll / height: biar browser apa pun (Chrome Android,
+           Samsung Internet, browser di dalam WA/IG) memakai scroll halaman biasa. Pemotong sisi kiri-kanan
+           dipindah ke .app-shell. */
 
         body {
             background-image:
@@ -79,6 +73,7 @@
            LAYOUT & CONTAINER
            ===================================================================== */
         .app-shell {
+            overflow-x: hidden;
             width: 100%;
             max-width: 520px;
             margin: 0 auto;
