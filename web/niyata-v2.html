@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NIYATA V2 — MCI Control Deck</title>
+    <meta name="claude:search" content="Dashboard kontrol gelap untuk sistem absensi dan kedisiplinan siswa berbasis RFID dan ESP32. Pengguna menghubungkan perangkat lewat Bluetooth, men-tap kartu, memilih status A/B/C/D, melihat log aktivitas dan mengekspor CSV. Memiliki mode simulasi untuk uji tanpa alat. Mirip panel kontrol IoT atau dashboard absensi.">
+    <style>
+        /* =====================================================================
+           DESIGN TOKENS & RESET (STANDALONE OFFLINE-SAFE CSS)
+           ===================================================================== */
+        :root {
+            --bg-canvas: #060b14;
+            --bg-surface: #0f172a;
+            --bg-card: #131f35;
+            --bg-card-elevated: #192844;
+            --bg-input: #09101d;
+            --border-subtle: rgba(148, 163, 184, 0.16);
+            --border-strong: rgba(148, 163, 184, 0.28);
+
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+
+            --accent-cyan: #22d3ee;
+            --accent-cyan-strong: #06b6d4;
+            --accent-blue: #3b82f6;
+            --accent-amber: #fbbf24;
+            --accent-emerald: #10b981;
+            --accent-orange: #f97316;
+            --accent-rose: #f43f5e;
+
+            --radius-xl: 20px;
+            --radius-lg: 16px;
+            --radius-md: 12px;
+            --radius-sm: 8px;
+            --shadow-card: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+            --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            line-height: 1.45;
+            min-height: 100vh;
+            overflow-x: hidden;
+            overscroll-behavior-y: contain;
+        }
+
+        body {
+            background-image:
+                radial-gradient(circle at 15% 0%, rgba(34, 211, 238, 0.11), transparent 45%),
+                radial-gradient(circle at 88% 10%, rgba(59, 130, 246, 0.10), transparent 42%);
+        }
+
+        .mono {
+            font-family: var(--font-mono);
+        }
+
+        /* =====================================================================
+           LAYOUT & CONTAINER
+           ===================================================================== */
+        .app-shell {
+            width: 100%;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 14px 14px 56px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xl);
+            padding: 16px;
+            box-shadow: var(--shadow-card);
+        }
+
+        .card-compact {
+            padding: 14px;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 0;
+        }
+
+        .section-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            margin: 2px 0 0;
+        }
+
+        /* =====================================================================
+           TOAST NOTIFICATIONS
+           ===================================================================== */
+        .toast-stack {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: calc(100% - 28px);
+            max-width: 492px;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .toast {
+            pointer-events: auto;
+            background: var(--bg-card-elevated);
+            border: 1px solid var(--border-strong);
+            border-left-width: 4px;
+            border-radius: var(--radius-md);
+            padding: 11px 14px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.65);
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .toast.info { border-left-color: var(--accent-cyan); }
+        .toast.success { border-left-color: var(--accent-emerald); background: #07221b; }
+        .toast.warning { border-left-color: var(--accent-amber); background: #261b05; }
+        .toast.error { border-left-color: var(--accent-rose); background: #2b0a14; }
+        .toast.hiding { opacity: 0; transform: translateY(-8px); }
+
+        /* =====================================================================
+           HEADER & STATUS BADGES
+           ===================================================================== */
+        .header-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .brand-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .pulse-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: var(--accent-cyan);
+            box-shadow: 0 0 12px var(--accent-cyan);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 900;
+            letter-spacing: -0.02em;
+        }
+
+        .brand-title span {
+            color: var(--accent-cyan);
+        }
+
+        .pill-tag {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(34, 211, 238, 0.14);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(34, 211, 238, 0.35);
+        }
+
+        .org-label {
+            margin: 5px 0 0;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--accent-amber);
+        }
+
+        .sub-label {
+            margin: 2px 0 0;
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .clock-box {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 7px 10px;
+            white-space: nowrap;
+        }
+
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 13px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .status-chip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 7px 8px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .status-chip.ble-off {
+            border-color: rgba(244, 63, 94, 0.45);
+            color: #fda4af;
+        }
+
+        .status-chip.ble-connected {
+            border-color: rgba(16, 185, 129, 0.55);
+            background: rgba(16, 185, 129, 0.12);
+            color: #6ee7b7;
+        }
+
+        .status-chip.ble-sim {
+            border-color: rgba(251, 191, 36, 0.55);
+            background: rgba(251, 191, 36, 0.12);
+            color: #fde68a;
+        }
+
+        .dot-sm {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+
+        .dot-rose { background: var(--accent-rose); }
+        .dot-emerald { background: var(--accent-emerald); box-shadow: 0 0 8px var(--accent-emerald); }
+        .dot-amber { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
+        .dot-cyan { background: var(--accent-cyan); }
+        .dot-slate { background: #64748b; }
+
+        /* =====================================================================
+           BUTTONS & CONTROLS
+           ===================================================================== */
+        button {
+            font-family: var(--font-sans);
+            cursor: pointer;
+            border: none;
+            transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-primary-ble {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            padding: 13px 16px;
+            border-radius: var(--radius-lg);
+            font-size: 0.9rem;
+            font-weight: 800;
+            color: #04101c;
+            background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-blue) 100%);
+            box-shadow: 0 8px 20px rgba(6, 182, 212, 0.25);
+        }
+
+        .btn-primary-ble.is-connected {
+            background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+            color: #ffffff;
+            box-shadow: 0 8px 20px rgba(225, 29, 72, 0.28);
+        }
+
+        .ble-subbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-ghost-amber {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 11px;
+            border-radius: var(--radius-sm);
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #fde68a;
+            background: rgba(251, 191, 36, 0.12);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+        }
+
+        .btn-ghost-amber.active {
+            background: rgba(251, 191, 36, 0.24);
+            border-color: var(--accent-amber);
+            color: #fffbeb;
+        }
+
+        .btn-ghost-cyan {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 11px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #a5f3fc;
+            background: rgba(34, 211, 238, 0.12);
+            border: 1px solid rgba(34, 211, 238, 0.32);
+        }
+
+        /* Simulation Box */
+        .sim-panel {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--border-subtle);
+            display: none;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .sim-panel.open {
+            display: flex;
+        }
+
+        .sim-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--bg-input);
+            border: 1px solid rgba(251, 191, 36, 0.32);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+        }
+
+        .btn-sim-tap {
+            background: var(--accent-amber);
+            color: #171003;
+            font-size: 0.76rem;
+            font-weight: 800;
+            padding: 9px 12px;
+            border-radius: var(--radius-sm);
+            white-space: nowrap;
+        }
+
+        .sim-chips-label {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .sim-card-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .sim-card-pill {
+            background: var(--bg-input);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-subtle);
+            border-radius: 999px;
+            padding: 5px 10px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .sim-card-pill.locked-pill {
+            border-color: rgba(244, 63, 94, 0.45);
+            color: #fda4af;
+            background: rgba(244, 63, 94, 0.08);
+        }
+
+        /* =====================================================================
+           RFID SCAN CARD & ERROR ALERT BANNER
+           ===================================================================== */
+        .scan-card.ready {
+            border-color: rgba(34, 211, 238, 0.65);
+            box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), var(--shadow-card);
+        }
+
+        .scan-card.blocked {
+            border-color: rgba(244, 63, 94, 0.8);
+            box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.2), var(--shadow-card);
+        }
+
+        .scan-pill {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 4px 9px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.15);
+            color: var(--text-secondary);
+        }
+
+        .scan-pill.ready {
+            background: rgba(34, 211, 238, 0.18);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(34, 211, 238, 0.4);
+        }
+
+        .scan-pill.blocked {
+            background: rgba(244, 63, 94, 0.22);
+            color: #fda4af;
+            border: 1px solid rgba(244, 63, 94, 0.55);
+        }
+
+        .scan-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: 13px;
+        }
+
+        .scan-student-name {
+            margin: 2px 0 0;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            word-break: break-word;
+        }
+
+        .scan-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 11px;
+            padding-top: 10px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .meta-caption {
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+        }
+
+        .meta-val {
+            margin-top: 2px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .dup-error-banner {
+            display: none;
+            margin-top: 10px;
+            background: rgba(244, 63, 94, 0.14);
+            border: 1px solid rgba(244, 63, 94, 0.6);
+            border-radius: var(--radius-md);
+            padding: 11px 12px;
+            color: #fecdd3;
+        }
+
+        .dup-error-banner.visible {
+            display: block;
+            animation: shakeAlert 0.36s ease-in-out;
+        }
+
+        @keyframes shakeAlert {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .dup-error-title {
+            font-size: 0.78rem;
+            font-weight: 900;
+            color: #fda4af;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dup-error-desc {
+            font-size: 0.72rem;
+            color: #ffe4e6;
+            margin: 4px 0 0;
+        }
+
+        /* =====================================================================
+           4 DISCIPLINE BUTTONS (A, B, C, D)
+           ===================================================================== */
+        .discipline-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+
+        .btn-disc {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            min-height: 98px;
+            padding: 13px;
+            border-radius: var(--radius-lg);
+            text-align: left;
+            border: 1px solid transparent;
+        }
+
+        .disc-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            font-weight: 900;
+        }
+
+        .disc-title {
+            margin-top: 8px;
+            font-size: 0.84rem;
+            font-weight: 800;
+            line-height: 1.25;
+        }
+
+        .disc-sub {
+            margin-top: 2px;
+            font-size: 0.69rem;
+            opacity: 0.85;
+        }
+
+        .disc-a {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #a7f3d0;
+        }
+        .disc-a .disc-badge { background: var(--accent-emerald); color: #042017; }
+
+        .disc-b {
+            background: rgba(251, 191, 36, 0.14);
+            border-color: rgba(251, 191, 36, 0.45);
+            color: #fde68a;
+        }
+        .disc-b .disc-badge { background: var(--accent-amber); color: #241702; }
+
+        .disc-c {
+            background: rgba(249, 115, 22, 0.14);
+            border-color: rgba(249, 115, 22, 0.45);
+            color: #fed7aa;
+        }
+        .disc-c .disc-badge { background: var(--accent-orange); color: #260d02; }
+
+        .disc-d {
+            background: rgba(244, 63, 94, 0.15);
+            border-color: rgba(244, 63, 94, 0.48);
+            color: #fecdd3;
+        }
+        .disc-d .disc-badge { background: var(--accent-rose); color: #ffffff; }
+
+        /* =====================================================================
+           QUICK UTILITIES (3 BUTTONS)
+           ===================================================================== */
+        .util-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .btn-util {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 11px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: var(--text-primary);
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-align: center;
+        }
+
+        .btn-util:hover:not(:disabled) {
+            background: var(--bg-card-elevated);
+            border-color: var(--border-strong);
+        }
+
+        /* =====================================================================
+           LOCKED CARDS INSPECTOR
+           ===================================================================== */
+        .locked-box {
+            margin-top: 10px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 10px 12px;
+        }
+
+        .locked-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+        }
+
+        .locked-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .locked-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.68rem;
+            background: rgba(34, 211, 238, 0.1);
+            border: 1px solid rgba(34, 211, 238, 0.28);
+            color: #cffafe;
+            padding: 4px 8px;
+            border-radius: 999px;
+        }
+
+        .btn-unlock-mini {
+            background: rgba(244, 63, 94, 0.22);
+            color: #fecdd3;
+            border-radius: 999px;
+            padding: 1px 6px;
+            font-size: 0.64rem;
+            font-weight: 800;
+        }
+
+        /* =====================================================================
+           ACTIVITY LOG, FILTER & CSV EXPORT
+           ===================================================================== */
+        .log-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .filter-group {
+            display: inline-flex;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 3px;
+            gap: 2px;
+        }
+
+        .filter-btn {
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            background: transparent;
+        }
+
+        .filter-btn.active {
+            background: var(--bg-card-elevated);
+            color: var(--text-primary);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+        }
+
+        .filter-btn.active.filter-err {
+            background: rgba(244, 63, 94, 0.24);
+            color: #fda4af;
+        }
+
+        .btn-csv {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 11px;
+            border-radius: var(--radius-sm);
+            background: var(--accent-cyan);
+            color: #04101c;
+            font-size: 0.72rem;
+            font-weight: 800;
+        }
+
+        .log-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 340px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        .log-empty {
+            text-align: center;
+            padding: 24px 12px;
+            background: var(--bg-input);
+            border: 1px dashed var(--border-subtle);
+            border-radius: var(--radius-md);
+            font-size: 0.76rem;
+            color: var(--text-muted);
+        }
+
+        .log-item {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 10px 11px;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .log-item.is-error {
+            border-color: rgba(244, 63, 94, 0.6);
+            background: rgba(244, 63, 94, 0.08);
+        }
+
+        .log-main {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .log-top-line {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .log-name {
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            word-break: break-word;
+        }
+
+        .log-badge {
+            font-family: var(--font-mono);
+            font-size: 0.64rem;
+            font-weight: 800;
+            padding: 2px 7px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+        }
+
+        .badge-valid {
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+
+        .badge-warn {
+            background: rgba(251, 191, 36, 0.16);
+            color: #fde68a;
+            border-color: rgba(251, 191, 36, 0.4);
+        }
+
+        .badge-error {
+            background: rgba(244, 63, 94, 0.24);
+            color: #fda4af;
+            border-color: rgba(244, 63, 94, 0.65);
+        }
+
+        .log-meta {
+            margin-top: 4px;
+            font-size: 0.69rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            word-break: break-word;
+        }
+
+        .btn-delete-log {
+            flex-shrink: 0;
+            background: rgba(244, 63, 94, 0.14);
+            color: #fda4af;
+            border: 1px solid rgba(244, 63, 94, 0.4);
+            border-radius: var(--radius-sm);
+            padding: 6px 9px;
+            font-size: 0.7rem;
+            font-weight: 700;
+        }
+
+        .btn-delete-log:hover {
+            background: var(--accent-rose);
+            color: #ffffff;
+        }
+
+        /* =====================================================================
+           FOOTER CREDIT
+           ===================================================================== */
+        .footer-card {
+            background: rgba(19, 31, 53, 0.75);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-xl);
+            padding: 14px 16px;
+        }
+
+        .footer-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent-cyan);
+        }
+
+        .footer-ketua {
+            margin: 8px 0 4px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .footer-ketua span {
+            color: var(--accent-amber);
+        }
+
+        .footer-members {
+            margin: 0;
+            font-size: 0.73rem;
+            color: var(--text-secondary);
+        }
+
+        /* =====================================================================
+           TECHNICAL DRAWER / MODAL
+           ===================================================================== */
+        .drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 14, 0.82);
+            backdrop-filter: blur(5px);
+            z-index: 80;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+        }
+
+        @media (min-width: 640px) {
+            .drawer-backdrop {
+                align-items: center;
+                padding: 16px;
+            }
+        }
+
+        .drawer-backdrop.open {
+            display: flex;
+        }
+
+        .drawer-panel {
+            width: 100%;
+            max-width: 560px;
+            max-height: 88vh;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-strong);
+            border-radius: 24px 24px 0 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 24px 50px rgba(0, 0, 0, 0.75);
+        }
+
+        @media (min-width: 640px) {
+            .drawer-panel {
+                border-radius: 20px;
+            }
+        }
+
+        .drawer-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 16px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .drawer-body {
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .code-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            padding: 12px;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            color: #e2e8f0;
+            overflow-x: auto;
+            white-space: pre;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .uuid-row {
+            margin-top: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            word-break: break-all;
+        }
+
+        .uuid-label {
+            color: var(--text-muted);
+            display: block;
+            font-size: 0.64rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast Stack -->
+    <div id="toastStack" class="toast-stack" role="status" aria-live="polite"></div>
+
+    <div class="app-shell">
+        <!-- 1. HEADER & STATUS TELEMETRI -->
+        <header class="card card-compact">
+            <div class="header-top">
+                <div>
+                    <div class="brand-row">
+                        <span class="pulse-dot"></span>
+                        <h1 class="brand-title">NIYATA <span>V2</span></h1>
+                        <span class="pill-tag">MCI Control Deck</span>
+                    </div>
+                    <p class="org-label">Mahardika Cakrawala Indonesia (MCI) &bull; Kelompok 1</p>
+                    <p class="sub-label">Sistem Absensi &amp; Kedisiplinan IoT &bull; 1 Kartu = 1 Tap</p>
+                </div>
+                <div id="clockDisplay" class="clock-box">--:--:-- WIB</div>
+            </div>
+
+            <div class="status-grid">
+                <div id="bleChip" class="status-chip ble-off">
+                    <span id="bleDot" class="dot-sm dot-rose"></span>
+                    <span id="bleStatusText">BLE Terputus</span>
+                </div>
+                <div id="wifiChip" class="status-chip">
+                    <span id="wifiDot" class="dot-sm dot-slate"></span>
+                    <span id="wifiStatusText">WiFi: --</span>
+                </div>
+                <div id="sdChip" class="status-chip">
+                    <span id="sdDot" class="dot-sm dot-slate"></span>
+                    <span id="sdStatusText">SD: --</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 2. WEB BLUETOOTH (BLE) & MODE SIMULASI -->
+        <section class="card card-compact">
+            <button id="btnConnectBle" type="button" class="btn-primary-ble" onclick="toggleBleConnection()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+                </svg>
+                <span id="btnConnectBleText">Hubungkan BLE ESP32</span>
+            </button>
+
+            <div class="ble-subbar">
+                <button id="btnSimMode" type="button" class="btn-ghost-amber" onclick="toggleSimulationMode()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span id="simModeText">Mode Simulasi: OFF</span>
+                </button>
+
+                <button type="button" class="btn-ghost-cyan" onclick="openTechModal()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <polyline points="16 18 22 12 16 6"></polyline>
+                        <polyline points="8 6 2 12 8 18"></polyline>
+                    </svg>
+                    <span>UUID &amp; Kode ESP32</span>
+                </button>
+            </div>
+
+            <!-- Panel Simulasi Tap RFID -->
+            <div id="simPanel" class="sim-panel">
+                <div class="sim-row">
+                    <div>
+                        <div style="font-size: 0.76rem; font-weight: 800; color: #fde68a;">Simulator Tap Kartu RFID</div>
+                        <div style="font-size: 0.69rem; color: var(--text-muted);">Uji tap baru maupun tap ulang kartu yang sama</div>
+                    </div>
+                    <button type="button" class="btn-sim-tap" onclick="simulateRandomCardTap()">
+                        Simulasi Tap RFID
+                    </button>
+                </div>
+
+                <div class="sim-chips-label">Pilih kartu uji (klik lagi kartu yang sudah di-tap untuk memicu ERROR duplikat):</div>
+                <div id="simCardQuickList" class="sim-card-list"></div>
+            </div>
+        </section>
+
+        <!-- 3. STATUS KARTU RFID & ALERT ERROR DUPLIKAT -->
+        <section id="scanCardSection" class="card scan-card">
+            <div class="section-head">
+                <h2 class="section-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2">
+                        <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                        <circle cx="8" cy="12" r="2"></circle>
+                        <line x1="13" y1="9" x2="18" y2="9"></line>
+                        <line x1="13" y1="13" x2="18" y2="13"></line>
+                    </svg>
+                    Status Kartu RFID
+                </h2>
+                <span id="scanBadge" class="scan-pill">Menunggu Tap</span>
+            </div>
+
+            <div class="scan-box">
+                <div class="meta-caption">Identitas Siswa Terbaca</div>
+                <h3 id="activeStudentName" class="scan-student-name">Belum Ada Kartu Di-Tap</h3>
+
+                <div class="scan-meta-grid">
+                    <div>
+                        <div class="meta-caption">Kelas / NISN</div>
+                        <div id="activeStudentClass" class="meta-val">--</div>
+                    </div>
+                    <div>
+                        <div class="meta-caption">Waktu Tap</div>
+                        <div id="activeStudentTime" class="meta-val mono" style="color: var(--accent-cyan);">--:--:--</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div class="meta-caption">UID Kartu</div>
+                        <div id="activeStudentUid" class="meta-val mono" style="color: var(--accent-amber);">--:--:--:--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Banner Error Duplikat -->
+            <div id="dupErrorBanner" class="dup-error-banner" role="alert">
+                <div class="dup-error-title">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span id="dupErrorTitle">ERROR: Kartu sudah di-tap (Duplikat / Ditolak)</span>
+                </div>
+                <p id="dupErrorDesc" class="dup-error-desc">
+                    Kartu ini sudah tercatat pada sesi aktif. Hapus entri log kartu tersebut secara manual untuk membuka kunci tap ulang.
+                </p>
+            </div>
+        </section>
+
+        <!-- 4. INPUT KEDISIPLINAN (4 TOMBOL UTAMA A, B, C, D) -->
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">Input Kedisiplinan Siswa</h2>
+                    <p class="section-sub">Pilih status setelah kartu RFID valid di-tap</p>
+                </div>
+                <span class="mono" style="font-size: 0.68rem; color: var(--text-muted);">1x Per Kartu</span>
+            </div>
+
+            <div class="discipline-grid">
+                <button id="btnDiscA" type="button" class="btn-disc disc-a" disabled onclick="submitDiscipline('A', 'AMAN_TERTIB', 'Aman / Tertib')">
+                    <span class="disc-badge">A</span>
+                    <div>
+                        <div class="disc-title">Aman / Tertib</div>
+                        <div class="disc-sub">Seragam, atribut &amp; kuku rapi</div>
+                    </div>
+                </button>
+
+                <button id="btnDiscB" type="button" class="btn-disc disc-b" disabled onclick="submitDiscipline('B', 'KUKU_PANJANG', 'Kuku Panjang')">
+                    <span class="disc-badge">B</span>
+                    <div>
+                        <div class="disc-title">Kuku Panjang</div>
+                        <div class="disc-sub">Perlu perapian kuku siswa</div>
+                    </div>
+                </button>
+
+                <button id="btnDiscC" type="button" class="btn-disc disc-c" disabled onclick="submitDiscipline('C', 'ATRIBUT_KURANG', 'Atribut Kurang')">
+                    <span class="disc-badge">C</span>
+                    <div>
+                        <div class="disc-title">Atribut Kurang</div>
+                        <div class="disc-sub">Badge, dasi, sabuk atau topi</div>
+                    </div>
+                </button>
+
+                <button id="btnDiscD" type="button" class="btn-disc disc-d" disabled onclick="submitDiscipline('D', 'PELANGGARAN_LAIN', 'Pelanggaran Lain')">
+                    <span class="disc-badge">D</span>
+                    <div>
+                        <div class="disc-title">Pelanggaran Lain</div>
+                        <div class="disc-sub">Terlambat / tata tertib lain</div>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- 5. UTILITAS CEPAT & PENGELOLA KARTU TERKUNCI -->
+        <section class="card card-compact">
+            <div class="section-head">
+                <h2 class="section-title">Utilitas Cepat Perangkat</h2>
+                <span class="mono" style="font-size: 0.68rem; color: var(--text-muted);">BLE Command</span>
+            </div>
+
+            <div class="util-grid">
+                <button type="button" class="btn-util" onclick="sendUtilityCommand('CMD:BUZZER', 'Test Buzzer')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-cyan)" stroke-width="2.2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                    <span>Test Buzzer</span>
+                </button>
+
+                <button type="button" class="btn-util" onclick="sendUtilityCommand('CMD:SYNC_SD', 'Sync MicroSD')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" stroke-width="2.2">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <polyline points="1 20 1 14 7 14"></polyline>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                    </svg>
+                    <span>Sync MicroSD</span>
+                </button>
+
+                <button type="button" class="btn-util" onclick="sendUtilityCommand('CMD:RESET_LCD', 'Reset LCD')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fda4af" stroke-width="2.2">
+                        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                    </svg>
+                    <span>Reset LCD</span>
+                </button>
+            </div>
+
+            <!-- Daftar UID Kartu Terkunci (Tersimpan di localStorage) -->
+            <div class="locked-box">
+                <div class="locked-header">
+                    <span>Kartu Terkunci (1x Tap): <strong id="lockedCountLabel" class="mono" style="color: var(--accent-cyan);">0</strong></span>
+                    <button type="button" onclick="resetAllLockedCards()" style="background: rgba(148,163,184,0.14); color: var(--text-secondary); padding: 4px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: 700;">
+                        Reset Semua Kunci
+                    </button>
+                </div>
+                <div id="lockedCardsContainer" class="locked-tags">
+                    <span style="font-size: 0.69rem; color: var(--text-muted);">Belum ada kartu yang terkunci.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- 6. LOG AKTIVITAS, FILTER & EXPORT CSV -->
+        <section class="card">
+            <div class="section-head">
+                <div>
+                    <h2 class="section-title">Log Aktivitas</h2>
+                    <p class="section-sub">
+                        Total tampil: <strong id="logVisibleCount" class="mono" style="color: var(--accent-cyan);">0</strong> &bull;
+                        Error: <strong id="logErrorCount" class="mono" style="color: #fda4af;">0</strong>
+                    </p>
+                </div>
+
+                <button type="button" class="btn-csv" onclick="exportLogToCsv()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Export CSV</span>
+                </button>
+            </div>
+
+            <div class="log-toolbar">
+                <div class="filter-group" role="group" aria-label="Filter status log">
+                    <button id="filterAll" type="button" class="filter-btn active" onclick="setLogFilter('ALL')">Semua</button>
+                    <button id="filterValid" type="button" class="filter-btn" onclick="setLogFilter('VALID')">Valid</button>
+                    <button id="filterError" type="button" class="filter-btn" onclick="setLogFilter('ERROR')">Error</button>
+                </div>
+                <span style="font-size: 0.68rem; color: var(--text-muted);">Klik <strong>Hapus</strong> untuk buka kunci kartu</span>
+            </div>
+
+            <div id="logListContainer" class="log-list">
+                <div class="log-empty">Belum ada log aktivitas. Tap kartu RFID atau aktifkan Mode Simulasi.</div>
+            </div>
+        </section>
+
+        <!-- 7. KREDIT TIM MAHARDIKA CAKRAWALA INDONESIA (MCI) -->
+        <footer class="footer-card">
+            <div class="footer-head">
+                <span>Mahardika Cakrawala Indonesia (MCI)</span>
+                <span class="mono" style="color: var(--text-muted); font-size: 0.65rem;">Kelompok 1</span>
+            </div>
+            <p class="footer-ketua">Ketua: <span>Alvaro Ararya A.P.</span></p>
+            <p class="footer-members">
+                Anggota: Desriera Humaira R., M. Afkar Ahza D., M. Alkhalifi H., Nico Tri D., Sherania Dhira F., M. Fadhil T.
+            </p>
+        </footer>
+    </div>
+
+    <!-- MODAL / DRAWER TEKNIS: UUID BLE, FIRMWARE ESP32 (CAKRA AI MCI) & TIM -->
+    <div id="techModal" class="drawer-backdrop" onclick="handleBackdropClick(event)">
+        <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="techModalTitle">
+            <div class="drawer-header">
+                <div>
+                    <h3 id="techModalTitle" style="margin: 0; font-size: 0.92rem; font-weight: 800;">
+                        UUID BLE &amp; Firmware ESP32
+                    </h3>
+                    <div style="font-size: 0.69rem; color: var(--accent-cyan); font-weight: 600;">
+                        Ditinjau Cakra AI MCI &bull; NUS + RFID + LCD 20x4 + Buzzer + MicroSD + WiFi
+                    </div>
+                </div>
+                <button type="button" onclick="closeTechModal()" style="background: var(--bg-input); color: var(--text-secondary); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 7px 10px; font-size: 0.75rem; font-weight: 700;">
+                    Tutup
+                </button>
+            </div>
+
+            <div class="drawer-body">
+                <!-- BLE UUIDs -->
+                <div style="background: var(--bg-input); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px;">
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                        <strong style="font-size: 0.74rem; color: var(--text-secondary); text-transform: uppercase;">
+                            Nordic UART Service (NUS) UUID
+                        </strong>
+                        <button type="button" onclick="copyUuids()" style="background: rgba(34, 211, 238, 0.16); color: var(--accent-cyan); border: 1px solid rgba(34, 211, 238, 0.35); border-radius: 8px; padding: 5px 10px; font-size: 0.7rem; font-weight: 700;">
+                            Salin UUID
+                        </button>
+                    </div>
+                    <div class="uuid-row">
+                        <span class="uuid-label">Service UUID</span>
+                        <span style="color: var(--accent-cyan);">6e400001-b5a3-f393-e0a9-e50e24dcca9e</span>
+                    </div>
+                    <div class="uuid-row">
+                        <span class="uuid-label">TX Characteristic (HP &rarr; ESP32 Write)</span>
+                        <span style="color: var(--accent-amber);">6e400002-b5a3-f393-e0a9-e50e24dcca9e</span>
+                    </div>
+                    <div class="uuid-row">
+                        <span class="uuid-label">RX Characteristic (ESP32 &rarr; HP Notify)</span>
+                        <span style="color: #6ee7b7;">6e400003-b5a3-f393-e0a9-e50e24dcca9e</span>
+                    </div>
+                </div>
+
+                <!-- Cakra AI MCI Firmware Snippet -->
+                <div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                        <strong style="font-size: 0.76rem; color: var(--text-primary);">
+                            Firmware ESP32 (C++ / Arduino — Cakra AI MCI Reviewed)
+                        </strong>
+                        <button type="button" onclick="copyFirmwareCode()" style="background: var(--bg-card-elevated); color: var(--text-primary); border: 1px solid var(--border-strong); border-radius: 8px; padding: 5px 10px; font-size: 0.7rem; font-weight: 700;">
+                            Salin Kode
+                        </button>
+                    </div>
+<pre id="firmwareCodeBlock" class="code-box">// Niyata V2 Firmware — Mahardika Cakrawala Indonesia (MCI)
+// Reviewed by Cakra AI MCI | BLE NUS + RFID + LCD 20x4 + Buzzer + MicroSD + WiFi
+#include &lt;WiFi.h&gt;
+#include &lt;HTTPClient.h&gt;
+#include &lt;BLEDevice.h&gt;
+#include &lt;BLEServer.h&gt;
+#include &lt;BLEUtils.h&gt;
+#include &lt;BLE2902.h&gt;
+#include &lt;Wire.h&gt;
+#include &lt;LiquidCrystal_I2C.h&gt;
+#include &lt;SD.h&gt;
+
+#define NUS_SERVICE_UUID "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
+#define NUS_TX_UUID      "6e400002-b5a3-f393-e0a9-e50e24dcca9e" // HP -&gt; ESP32
+#define NUS_RX_UUID      "6e400003-b5a3-f393-e0a9-e50e24dcca9e" // ESP32 -&gt; HP
+
+const int PIN_BUZZER = 25;
+const int PIN_SD_CS  = 5;
+const char* WIFI_SSID = "MCI_SCHOOL_WIFI";
+const char* WIFI_PASS = "PASSWORD_WIFI";
+const char* GSHEET_WEBHOOK = "https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec";
+
+LiquidCrystal_I2C lcd(0x27, 20, 4);
+BLECharacteristic *pRxNotifyChar = nullptr;
+
+void beepAlert(int count, int ms = 90) {
+  for (int i = 0; i &lt; count; i++) {
+    digitalWrite(PIN_BUZZER, HIGH);
+    delay(ms);
+    digitalWrite(PIN_BUZZER, LOW);
+    if (i &lt; count - 1) delay(75);
+  }
+}
+
+void bleNotify(const String &amp;msg) {
+  if (pRxNotifyChar) {
+    pRxNotifyChar-&gt;setValue((uint8_t*)msg.c_str(), msg.length());
+    pRxNotifyChar-&gt;notify();
+  }
+}
+
+void saveToMicroSD(const String &amp;csvLine) {
+  File file = SD.open("/niyata_v2.csv", FILE_APPEND);
+  if (file) {
+    file.println(csvLine);
+    file.close();
+  }
+}
+
+void syncToGoogleSheets(const String &amp;payloadJson) {
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    http.begin(GSHEET_WEBHOOK);
+    http.addHeader("Content-Type", "application/json");
+    http.POST(payloadJson);
+    http.end();
+  }
+}
+
+class NiyataBleCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *pChar) override {
+    String cmd = String(pChar-&gt;getValue().c_str());
+    cmd.trim();
+    if (cmd.length() == 0) return;
+
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("NIYATA V2 - MCI");
+
+    if (cmd == "CMD:BUZZER") {
+      beepAlert(2, 95);
+      lcd.setCursor(0, 1);
+      lcd.print("TEST BUZZER OK");
+      bleNotify("INFO|BUZZER_OK");
+    } else if (cmd == "CMD:SYNC_SD") {
+      beepAlert(1, 130);
+      lcd.setCursor(0, 1);
+      lcd.print("SYNC MICROSD &amp; WIFI");
+      String st = String("STATUS|") + (WiFi.status() == WL_CONNECTED ? "WIFI_OK" : "WIFI_OFF") + "|SD_OK";
+      bleNotify(st);
+    } else if (cmd == "CMD:RESET_LCD") {
+      beepAlert(1, 70);
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("NIYATA V2 SIAP TAP");
+      bleNotify("INFO|LCD_RESET");
+    } else if (cmd.startsWith("ERR:DUP:")) {
+      // Bunyi peringatan ganda saat HP mendeteksi tap kartu duplikat
+      beepAlert(3, 85);
+      lcd.setCursor(0, 1);
+      lcd.print("ERROR: KARTU SUDAH");
+      lcd.setCursor(0, 2);
+      lcd.print("DI-TAP (DUPLIKAT)");
+    } else if (cmd.startsWith("DISCIPLINE:")) {
+      // Format: DISCIPLINE:A:AMAN_TERTIB:A4:8E:19:02:Alvaro Ararya A.P.
+      beepAlert(1, 110);
+      saveToMicroSD(cmd);
+      syncToGoogleSheets("{\"raw\":\"" + cmd + "\"}");
+      lcd.setCursor(0, 1);
+      lcd.print("TERCATAT: " + cmd.substring(11, 20));
+      bleNotify("SAVED|" + cmd);
+    }
+  }
+};
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(PIN_BUZZER, OUTPUT);
+
+  lcd.init();
+  lcd.backlight();
+  lcd.setCursor(0, 0);
+  lcd.print("NIYATA V2 - MCI");
+  lcd.setCursor(0, 1);
+  lcd.print("Inisialisasi...");
+
+  SD.begin(PIN_SD_CS);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+
+  BLEDevice::init("NIYATA_V2_MCI");
+  BLEServer *pServer = BLEDevice::createServer();
+  BLEService *pService = pServer-&gt;createService(NUS_SERVICE_UUID);
+
+  pRxNotifyChar = pService-&gt;createCharacteristic(
+    NUS_RX_UUID,
+    BLECharacteristic::PROPERTY_NOTIFY
+  );
+  pRxNotifyChar-&gt;addDescriptor(new BLE2902());
+
+  BLECharacteristic *pTxWriteChar = pService-&gt;createCharacteristic(
+    NUS_TX_UUID,
+    BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+  );
+  pTxWriteChar-&gt;setCallbacks(new NiyataBleCallbacks());
+
+  pService-&gt;start();
+  pServer-&gt;getAdvertising()-&gt;start();
+
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print("NIYATA V2 READY");
+  lcd.setCursor(0, 1);
+  lcd.print("Tap Kartu RFID...");
+}
+
+void loop() {
+  // Saat kartu RFID RC522 terbaca, kirim ke HP via BLE:
+  // bleNotify("RFID|A4:8E:19:02|Alvaro Ararya A.P.|9A / 00912041");
+  delay(50);
+}</pre>
+                </div>
+
+                <!-- Team Summary inside Modal -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: 12px; font-size: 0.74rem;">
+                    <div style="font-weight: 800; color: var(--accent-amber); margin-bottom: 4px;">
+                        Mahardika Cakrawala Indonesia (MCI) &bull; Kelompok 1
+                    </div>
+                    <div style="color: var(--text-primary); font-weight: 700;">Ketua: Alvaro Ararya A.P.</div>
+                    <div style="color: var(--text-secondary); margin-top: 2px;">
+                        Anggota: Desriera Humaira R., M. Afkar Ahza D., M. Alkhalifi H., Nico Tri D., Sherania Dhira F., M. Fadhil T.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           KONFIGURASI NORDIC UART SERVICE (NUS) & STORAGE KEYS
+           ===================================================================== */
+        const NUS_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+        const NUS_TX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // HP -> ESP32 (Write)
+        const NUS_RX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // ESP32 -> HP (Notify)
+
+        const STORAGE_LOCKED_KEY = 'niyata_v2_locked_cards_v1';
+        const STORAGE_LOGS_KEY   = 'niyata_v2_logs_v1';
+
+        const SAMPLE_CARDS = [
+            { uid: 'A4:8E:19:02', name: 'Alvaro Ararya A.P.', classNisn: '9A / 00912041' },
+            { uid: 'B2:44:7C:19', name: 'Desriera Humaira R.', classNisn: '9A / 00912042' },
+            { uid: 'C9:10:55:8E', name: 'M. Alkhalifi H.', classNisn: '9B / 00912043' },
+            { uid: 'D3:61:2A:47', name: 'Sherania Dhira F.', classNisn: '9A / 00912044' },
+            { uid: 'E7:29:83:11', name: 'Nico Tri D.', classNisn: '9B / 00912045' },
+            { uid: 'F1:57:04:6C', name: 'M. Fadhil T.', classNisn: '9C / 00912046' }
+        ];
+
+        /* =====================================================================
+           STATE APLIKASI
+           ===================================================================== */
+        let bleDevice = null;
+        let bleTxChar = null;
+        let bleRxChar = null;
+        let isBleConnected = false;
+        let isSimulationMode = false;
+
+        // Map UID -> { uid, name, classNisn, lockedAt, logId }
+        let lockedCardsMap = new Map();
+        // Array entri log: { id, type: 'VALID'|'ERROR', uid, name, classNisn, tapTime, logTime, code, label, message }
+        let activityLogs = [];
+        // Kartu aktif yang siap dinilai (hanya terisi jika UID belum terkunci)
+        let pendingCard = null;
+        let activeFilter = 'ALL'; // 'ALL' | 'VALID' | 'ERROR'
+
+        /* =====================================================================
+           INISIALISASI & JAM REAL-TIME
+           ===================================================================== */
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clockDisplay').textContent =
+                now.toLocaleTimeString('id-ID', { hour12: false }) + ' WIB';
+        }
+
+        function loadPersistedState() {
+            try {
+                const rawLocked = localStorage.getItem(STORAGE_LOCKED_KEY);
+                if (rawLocked) {
+                    const parsed = JSON.parse(rawLocked);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach((item) => {
+                            if (item && item.uid) {
+                                lockedCardsMap.set(normalizeUid(item.uid), item);
+                            }
+                        });
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memuat kartu terkunci dari localStorage:', err);
+            }
+
+            try {
+                const rawLogs = localStorage.getItem(STORAGE_LOGS_KEY);
+                if (rawLogs) {
+                    const parsedLogs = JSON.parse(rawLogs);
+                    if (Array.isArray(parsedLogs)) {
+                        activityLogs = parsedLogs;
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memuat log dari localStorage:', err);
+            }
+        }
+
+        function persistState() {
+            try {
+                localStorage.setItem(STORAGE_LOCKED_KEY, JSON.stringify(Array.from(lockedCardsMap.values())));
+                localStorage.setItem(STORAGE_LOGS_KEY, JSON.stringify(activityLogs));
+            } catch (err) {
+                console.warn('Gagal menyimpan state ke localStorage:', err);
+            }
+        }
+
+        function normalizeUid(uid) {
+            return String(uid || '').trim().toUpperCase();
+        }
+
+        /* =====================================================================
+           TOAST & AUDIO ERROR ALERT (WEB AUDIO API - OFFLINE SAFE)
+           ===================================================================== */
+        function showToast(text, type = 'info') {
+            const stack = document.getElementById('toastStack');
+            const el = document.createElement('div');
+            el.className = `toast ${type}`;
+            el.textContent = text;
+            stack.appendChild(el);
+
+            setTimeout(() => {
+                el.classList.add('hiding');
+                setTimeout(() => el.remove(), 260);
+            }, 3000);
+        }
+
+        function playDuplicateErrorSound() {
+            if (navigator.vibrate) {
+                navigator.vibrate([120, 60, 120]);
+            }
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, ctx.currentTime);
+                osc.frequency.setValueAtTime(210, ctx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.28);
+            } catch (_) {
+                // Abaikan jika browser memblokir audio sebelum interaksi
+            }
+        }
+
+        /* =====================================================================
+           WEB BLUETOOTH API (BLE) CONNECTION & NUS MESSAGING
+           ===================================================================== */
+        async function toggleBleConnection() {
+            if (isBleConnected) {
+                disconnectBle();
+                return;
+            }
+
+            if (!navigator.bluetooth) {
+                showToast('Web Bluetooth tidak didukung di browser ini. Aktifkan Mode Simulasi untuk menguji.', 'warning');
+                return;
+            }
+
+            try {
+                showToast('Mencari perangkat BLE Niyata V2...', 'info');
+                bleDevice = await navigator.bluetooth.requestDevice({
+                    filters: [
+                        { services: [NUS_SERVICE_UUID] },
+                        { namePrefix: 'NIYATA' },
+                        { namePrefix: 'ESP32' }
+                    ],
+                    optionalServices: [NUS_SERVICE_UUID]
+                });
+
+                bleDevice.addEventListener('gattserverdisconnected', onBleDisconnected);
+
+                const server = await bleDevice.gatt.connect();
+                const service = await server.getPrimaryService(NUS_SERVICE_UUID);
+                bleTxChar = await service.getCharacteristic(NUS_TX_CHAR_UUID);
+                bleRxChar = await service.getCharacteristic(NUS_RX_CHAR_UUID);
+
+                await bleRxChar.startNotifications();
+                bleRxChar.addEventListener('characteristicvaluechanged', onBleNotification);
+
+                isBleConnected = true;
+                if (isSimulationMode) {
+                    isSimulationMode = false;
+                    syncSimModeUi();
+                }
+
+                syncStatusUi();
+                setTelemetryUi(true, true);
+                showToast(`Terhubung ke ${bleDevice.name || 'Niyata V2 ESP32'}`, 'success');
+            } catch (err) {
+                if (err && err.name !== 'NotFoundError') {
+                    showToast(`Koneksi BLE gagal: ${err.message}`, 'error');
+                }
+            }
+        }
+
+        function disconnectBle() {
+            if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+                bleDevice.gatt.disconnect();
+            }
+            onBleDisconnected();
+        }
+
+        function onBleDisconnected() {
+            isBleConnected = false;
+            bleTxChar = null;
+            bleRxChar = null;
+            syncStatusUi();
+            if (!isSimulationMode) {
+                setTelemetryUi(false, false);
+            }
+            showToast('Koneksi BLE terputus.', 'warning');
+        }
+
+        function onBleNotification(event) {
+            try {
+                const raw = new TextDecoder('utf-8').decode(event.target.value).trim();
+                if (!raw) return;
+
+                // Format notifikasi dari ESP32: RFID|UID|NAMA|KELAS_NISN
+                if (raw.startsWith('RFID|')) {
+                    const parts = raw.split('|');
+                    const uid = normalizeUid(parts[1] || '');
+                    const name = (parts[2] || 'Siswa RFID').trim();
+                    const classNisn = (parts[3] || 'Terdaftar').trim();
+                    if (uid) {
+                        handleIncomingCardTap({ uid, name, classNisn });
+                    }
+                } else if (raw.startsWith('STATUS|')) {
+                    const parts = raw.split('|');
+                    setTelemetryUi(parts[1] === 'WIFI_OK', parts[2] === 'SD_OK');
+                } else {
+                    showToast(`ESP32: ${raw}`, 'info');
+                }
+            } catch (err) {
+                console.error('Error membaca notifikasi BLE:', err);
+            }
+        }
+
+        async function writeBlePayload(payload) {
+            if (isBleConnected && bleTxChar) {
+                try {
+                    const bytes = new TextEncoder().encode(payload + '\n');
+                    await bleTxChar.writeValue(bytes);
+                    return true;
+                } catch (err) {
+                    showToast(`Gagal kirim BLE: ${err.message}`, 'error');
+                    return false;
+                }
+            }
+            if (isSimulationMode) {
+                return true;
+            }
+            showToast('Hubungkan BLE ESP32 atau aktifkan Mode Simulasi terlebih dahulu.', 'warning');
+            return false;
+        }
+
+        /* =====================================================================
+           MODE SIMULASI & SIMULATOR TAP RFID
+           ===================================================================== */
+        function toggleSimulationMode() {
+            if (isBleConnected) {
+                showToast('Putuskan koneksi BLE fisik dulu sebelum memakai Mode Simulasi.', 'warning');
+                return;
+            }
+            isSimulationMode = !isSimulationMode;
+            syncSimModeUi();
+            syncStatusUi();
+            setTelemetryUi(isSimulationMode, isSimulationMode);
+            showToast(
+                isSimulationMode ? 'Mode Simulasi aktif. Anda bisa mengetes tap kartu & duplikat.' : 'Mode Simulasi dimatikan.',
+                'info'
+            );
+        }
+
+        function syncSimModeUi() {
+            const panel = document.getElementById('simPanel');
+            const btn = document.getElementById('btnSimMode');
+            const label = document.getElementById('simModeText');
+
+            if (isSimulationMode) {
+                panel.classList.add('open');
+                btn.classList.add('active');
+                label.textContent = 'Mode Simulasi: ON';
+            } else {
+                panel.classList.remove('open');
+                btn.classList.remove('active');
+                label.textContent = 'Mode Simulasi: OFF';
+            }
+            renderSimCardChips();
+        }
+
+        function renderSimCardChips() {
+            const container = document.getElementById('simCardQuickList');
+            container.innerHTML = SAMPLE_CARDS.map((card) => {
+                const isLocked = lockedCardsMap.has(normalizeUid(card.uid));
+                return `
+                    <button type="button" class="sim-card-pill ${isLocked ? 'locked-pill' : ''}" onclick="triggerSampleTap('${card.uid}')">
+                        <span>${card.name.split(' ')[0]} (${card.uid})</span>
+                        <span>${isLocked ? 'LOCKED' : 'TAP'}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function triggerSampleTap(uid) {
+            if (!isSimulationMode && !isBleConnected) {
+                isSimulationMode = true;
+                syncSimModeUi();
+                syncStatusUi();
+                setTelemetryUi(true, true);
+            }
+            const found = SAMPLE_CARDS.find((c) => normalizeUid(c.uid) === normalizeUid(uid));
+            if (found) {
+                handleIncomingCardTap(found);
+            }
+        }
+
+        function simulateRandomCardTap() {
+            if (!isSimulationMode && !isBleConnected) {
+                isSimulationMode = true;
+                syncSimModeUi();
+                syncStatusUi();
+                setTelemetryUi(true, true);
+            }
+            // Pilih acak dari daftar kartu uji (termasuk kartu yang sudah di-tap untuk menguji blokir duplikat)
+            const card = SAMPLE_CARDS[Math.floor(Math.random() * SAMPLE_CARDS.length)];
+            handleIncomingCardTap(card);
+        }
+
+        /* =====================================================================
+           ATURAN KETAT 1 KARTU = 1 TAP (LOCK + DUPLICATE ERROR + UNLOCK ON DELETE)
+           ===================================================================== */
+        async function handleIncomingCardTap(cardInfo) {
+            const uid = normalizeUid(cardInfo.uid);
+            const name = (cardInfo.name || 'Siswa RFID').trim();
+            const classNisn = (cardInfo.classNisn || '-').trim();
+            const now = new Date();
+            const tapTime = now.toLocaleTimeString('id-ID', { hour12: false });
+
+            // Cek apakah UID sudah pernah di-tap & terkunci di sesi ini
+            if (lockedCardsMap.has(uid)) {
+                const lockedInfo = lockedCardsMap.get(uid);
+                pendingCard = null;
+                setDisciplineButtonsEnabled(false);
+
+                const errorMsg = `ERROR: Kartu sudah di-tap (Duplikat / Ditolak) — terkunci sejak ${lockedInfo.lockedAt}`;
+                showDuplicateErrorState(uid, name, classNisn, tapTime, lockedInfo.lockedAt);
+                playDuplicateErrorSound();
+                showToast(`ERROR: Kartu ${name} (${uid}) sudah di-tap dan ditolak!`, 'error');
+
+                // Kirim notifikasi error ke ESP32 jika terhubung BLE
+                if (isBleConnected) {
+                    await writeBlePayload(`ERR:DUP:${uid}`);
+                }
+
+                // Catat entri ERROR ke log aktivitas
+                const errEntry = {
+                    id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    type: 'ERROR',
+                    uid,
+                    name,
+                    classNisn,
+                    tapTime,
+                    logTime: tapTime,
+                    code: 'ERR_DUP_TAP',
+                    label: 'ERROR: Kartu sudah di-tap (Duplikat / Ditolak)',
+                    message: `Tap ditolak karena UID ${uid} sudah tercatat pukul ${lockedInfo.lockedAt}`
+                };
+                activityLogs.unshift(errEntry);
+                persistState();
+                renderActivityLogs();
+                return;
+            }
+
+            // Kartu belum pernah di-tap: izinkan input kedisiplinan
+            hideDuplicateErrorState();
+            pendingCard = { uid, name, classNisn, tapTime };
+
+            document.getElementById('activeStudentName').textContent = name;
+            document.getElementById('activeStudentClass').textContent = classNisn;
+            document.getElementById('activeStudentTime').textContent = tapTime;
+            document.getElementById('activeStudentUid').textContent = uid;
+
+            const section = document.getElementById('scanCardSection');
+            const badge = document.getElementById('scanBadge');
+            section.classList.remove('blocked');
+            section.classList.add('ready');
+            badge.className = 'scan-pill ready';
+            badge.textContent = 'Siap Input (1x Tap)';
+
+            setDisciplineButtonsEnabled(true);
+            showToast(`Kartu valid: ${name} (${uid}). Pilih status kedisiplinan.`, 'info');
+        }
+
+        async function submitDiscipline(slotKey, statusCode, statusLabel) {
+            if (!pendingCard) {
+                showToast('Tap kartu RFID yang belum terkunci terlebih dahulu.', 'warning');
+                return;
+            }
+
+            const uid = normalizeUid(pendingCard.uid);
+            // Pengamanan ganda: jika karena alasan apa pun UID sudah terkunci, blokir
+            if (lockedCardsMap.has(uid)) {
+                const lockedInfo = lockedCardsMap.get(uid);
+                pendingCard = null;
+                setDisciplineButtonsEnabled(false);
+                showDuplicateErrorState(uid, pendingCard?.name || 'Siswa', pendingCard?.classNisn || '-', pendingCard?.tapTime || '-', lockedInfo.lockedAt);
+                playDuplicateErrorSound();
+                return;
+            }
+
+            const logTime = new Date().toLocaleTimeString('id-ID', { hour12: false });
+            const blePayload = `DISCIPLINE:${slotKey}:${statusCode}:${uid}:${pendingCard.name}`;
+            const sent = await writeBlePayload(blePayload);
+            if (!sent) return;
+
+            const logId = 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            const entry = {
+                id: logId,
+                type: 'VALID',
+                uid,
+                name: pendingCard.name,
+                classNisn: pendingCard.classNisn,
+                tapTime: pendingCard.tapTime,
+                logTime,
+                code: `${slotKey}:${statusCode}`,
+                label: `${slotKey} — ${statusLabel}`,
+                message: `Tercatat ${statusLabel} (Kartu dikunci 1x tap)`
+            };
+
+            // Kunci kartu UID agar tidak bisa di-tap lagi kecuali log-nya dihapus manual
+            lockedCardsMap.set(uid, {
+                uid,
+                name: pendingCard.name,
+                classNisn: pendingCard.classNisn,
+                lockedAt: logTime,
+                logId
+            });
+
+            activityLogs.unshift(entry);
+            persistState();
+
+            pendingCard = null;
+            setDisciplineButtonsEnabled(false);
+            resetScanCardNeutral('Tercatat & Terkunci');
+            renderLockedCards();
+            renderSimCardChips();
+            renderActivityLogs();
+
+            showToast(`Tersimpan: ${entry.name} (${statusLabel}). Kartu ${uid} kini terkunci.`, 'success');
+        }
+
+        function deleteLogEntry(logId) {
+            const targetIndex = activityLogs.findIndex((item) => item.id === logId);
+            if (targetIndex === -1) return;
+
+            const removed = activityLogs[targetIndex];
+            activityLogs.splice(targetIndex, 1);
+
+            // Jika log yang dihapus adalah entri VALID atau terkait UID yang terkunci, buka kunci kartu tersebut
+            if (removed && removed.uid) {
+                const uid = normalizeUid(removed.uid);
+                const stillHasValidLog = activityLogs.some((item) => item.type === 'VALID' && normalizeUid(item.uid) === uid);
+                if (!stillHasValidLog && lockedCardsMap.has(uid)) {
+                    lockedCardsMap.delete(uid);
+                    showToast(`Log dihapus: Kartu ${uid} dibuka kuncinya & bisa di-tap ulang.`, 'success');
+                } else {
+                    showToast('Entri log dihapus.', 'info');
+                }
+            }
+
+            if (pendingCard && normalizeUid(pendingCard.uid) === normalizeUid(removed.uid || '')) {
+                hideDuplicateErrorState();
+            }
+
+            persistState();
+            renderLockedCards();
+            renderSimCardChips();
+            renderActivityLogs();
+        }
+
+        function unlockSingleCard(uid) {
+            const norm = normalizeUid(uid);
+            if (lockedCardsMap.has(norm)) {
+                lockedCardsMap.delete(norm);
+                persistState();
+                renderLockedCards();
+                renderSimCardChips();
+                showToast(`Kunci kartu ${norm} dibuka. Kartu dapat di-tap kembali.`, 'success');
+            }
+        }
+
+        function resetAllLockedCards() {
+            if (lockedCardsMap.size === 0) {
+                showToast('Tidak ada kartu yang sedang terkunci.', 'info');
+                return;
+            }
+            lockedCardsMap.clear();
+            persistState();
+            renderLockedCards();
+            renderSimCardChips();
+            showToast('Semua kunci kartu direset.', 'info');
+        }
+
+        /* =====================================================================
+           UTILITAS CEPAT (BUZZER, SYNC MICROSD, RESET LCD)
+           ===================================================================== */
+        async function sendUtilityCommand(cmd, label) {
+            const ok = await writeBlePayload(cmd);
+            if (!ok) return;
+
+            if (cmd === 'CMD:RESET_LCD') {
+                pendingCard = null;
+                setDisciplineButtonsEnabled(false);
+                hideDuplicateErrorState();
+                resetScanCardNeutral('Menunggu Tap');
+            }
+
+            const nowTime = new Date().toLocaleTimeString('id-ID', { hour12: false });
+            activityLogs.unshift({
+                id: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                type: 'VALID',
+                uid: '-',
+                name: `Utilitas: ${label}`,
+                classNisn: '-',
+                tapTime: nowTime,
+                logTime: nowTime,
+                code: cmd,
+                label: `Utilitas — ${label}`,
+                message: isBleConnected ? `Perintah ${cmd} dikirim via BLE` : `Perintah ${cmd} (Mode Simulasi)`
+            });
+
+            persistState();
+            renderActivityLogs();
+            showToast(`${label} dikirim ke perangkat.`, 'success');
+        }
+
+        /* =====================================================================
+           RENDER UI & FILTER / CSV EXPORT
+           ===================================================================== */
+        function syncStatusUi() {
+            const chip = document.getElementById('bleChip');
+            const dot = document.getElementById('bleDot');
+            const text = document.getElementById('bleStatusText');
+            const btn = document.getElementById('btnConnectBle');
+            const btnText = document.getElementById('btnConnectBleText');
+
+            chip.classList.remove('ble-off', 'ble-connected', 'ble-sim');
+            dot.classList.remove('dot-rose', 'dot-emerald', 'dot-amber');
+            btn.classList.remove('is-connected');
+
+            if (isBleConnected) {
+                chip.classList.add('ble-connected');
+                dot.classList.add('dot-emerald');
+                text.textContent = 'BLE Terhubung';
+                btn.classList.add('is-connected');
+                btnText.textContent = 'Putuskan BLE ESP32';
+            } else if (isSimulationMode) {
+                chip.classList.add('ble-sim');
+                dot.classList.add('dot-amber');
+                text.textContent = 'Mode Simulasi';
+                btnText.textContent = 'Hubungkan BLE ESP32';
+            } else {
+                chip.classList.add('ble-off');
+                dot.classList.add('dot-rose');
+                text.textContent = 'BLE Terputus';
+                btnText.textContent = 'Hubungkan BLE ESP32';
+            }
+        }
+
+        function setTelemetryUi(wifiOk, sdOk) {
+            const wifiDot = document.getElementById('wifiDot');
+            const wifiText = document.getElementById('wifiStatusText');
+            const sdDot = document.getElementById('sdDot');
+            const sdText = document.getElementById('sdStatusText');
+
+            wifiDot.className = 'dot-sm ' + (wifiOk ? 'dot-cyan' : 'dot-slate');
+            wifiText.textContent = wifiOk ? 'WiFi: Aktif' : 'WiFi: --';
+
+            sdDot.className = 'dot-sm ' + (sdOk ? 'dot-amber' : 'dot-slate');
+            sdText.textContent = sdOk ? 'SD: Siap' : 'SD: --';
+        }
+
+        function setDisciplineButtonsEnabled(enabled) {
+            ['btnDiscA', 'btnDiscB', 'btnDiscC', 'btnDiscD'].forEach((id) => {
+                document.getElementById(id).disabled = !enabled;
+            });
+        }
+
+        function resetScanCardNeutral(badgeLabel = 'Menunggu Tap') {
+            const section = document.getElementById('scanCardSection');
+            const badge = document.getElementById('scanBadge');
+            section.classList.remove('ready');
+            if (!section.classList.contains('blocked')) {
+                badge.className = 'scan-pill';
+                badge.textContent = badgeLabel;
+            }
+        }
+
+        function showDuplicateErrorState(uid, name, classNisn, tapTime, lockedAt) {
+            const section = document.getElementById('scanCardSection');
+            const badge = document.getElementById('scanBadge');
+            const banner = document.getElementById('dupErrorBanner');
+
+            document.getElementById('activeStudentName').textContent = name;
+            document.getElementById('activeStudentClass').textContent = classNisn;
+            document.getElementById('activeStudentTime').textContent = tapTime;
+            document.getElementById('activeStudentUid').textContent = uid;
+
+            section.classList.remove('ready');
+            section.classList.add('blocked');
+            badge.className = 'scan-pill blocked';
+            badge.textContent = 'ERROR DUPLIKAT';
+
+            document.getElementById('dupErrorTitle').textContent =
+                `ERROR: Kartu sudah di-tap (Duplikat / Ditolak) — ${uid}`;
+            document.getElementById('dupErrorDesc').textContent =
+                `Kartu milik ${name} sudah tercatat pada ${lockedAt}. Hapus entri log kartu ini untuk mengizinkan tap ulang.`;
+            banner.classList.add('visible');
+        }
+
+        function hideDuplicateErrorState() {
+            const section = document.getElementById('scanCardSection');
+            const banner = document.getElementById('dupErrorBanner');
+            section.classList.remove('blocked');
+            banner.classList.remove('visible');
+        }
+
+        function renderLockedCards() {
+            const countEl = document.getElementById('lockedCountLabel');
+            const container = document.getElementById('lockedCardsContainer');
+            const items = Array.from(lockedCardsMap.values());
+            countEl.textContent = items.length;
+
+            if (items.length === 0) {
+                container.innerHTML = '<span style="font-size: 0.69rem; color: var(--text-muted);">Belum ada kartu yang terkunci.</span>';
+                return;
+            }
+
+            container.innerHTML = items.map((item) => `
+                <span class="locked-tag">
+                    <span>${escapeHtml(item.uid)} (${escapeHtml(item.name.split(' ')[0])})</span>
+                    <button type="button" class="btn-unlock-mini" title="Buka kunci kartu" onclick="unlockSingleCard('${escapeHtml(item.uid)}')">
+                        Buka
+                    </button>
+                </span>
+            `).join('');
+        }
+
+        function setLogFilter(filterType) {
+            activeFilter = filterType;
+            document.getElementById('filterAll').className = 'filter-btn' + (filterType === 'ALL' ? ' active' : '');
+            document.getElementById('filterValid').className = 'filter-btn' + (filterType === 'VALID' ? ' active' : '');
+            document.getElementById('filterError').className = 'filter-btn' + (filterType === 'ERROR' ? ' active filter-err' : '');
+            renderActivityLogs();
+        }
+
+        function renderActivityLogs() {
+            const container = document.getElementById('logListContainer');
+            const totalErrors = activityLogs.filter((l) => l.type === 'ERROR').length;
+            const filtered = activityLogs.filter((l) => activeFilter === 'ALL' || l.type === activeFilter);
+
+            document.getElementById('logVisibleCount').textContent = filtered.length;
+            document.getElementById('logErrorCount').textContent = totalErrors;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="log-empty">Tidak ada entri log untuk filter <strong>${escapeHtml(activeFilter)}</strong>.</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.map((entry) => {
+                const isErr = entry.type === 'ERROR';
+                const badgeClass = isErr ? 'badge-error' : 'badge-valid';
+                return `
+                    <div class="log-item ${isErr ? 'is-error' : ''}">
+                        <div class="log-main">
+                            <div class="log-top-line">
+                                <span class="log-name">${escapeHtml(entry.name)}</span>
+                                <span class="log-badge ${badgeClass}">${escapeHtml(entry.label)}</span>
+                            </div>
+                            <div class="log-meta">
+                                ${escapeHtml(entry.logTime)} &bull; UID: ${escapeHtml(entry.uid)} &bull; ${escapeHtml(entry.classNisn)}
+                            </div>
+                            <div class="log-meta" style="font-family: var(--font-sans); color: ${isErr ? '#fecdd3' : 'var(--text-secondary)'}; margin-top: 3px;">
+                                ${escapeHtml(entry.message)}
+                            </div>
+                        </div>
+                        <button type="button" class="btn-delete-log" onclick="deleteLogEntry('${escapeHtml(entry.id)}')">
+                            Hapus
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function exportLogToCsv() {
+            if (activityLogs.length === 0) {
+                showToast('Log kosong, tidak ada data untuk di-export.', 'warning');
+                return;
+            }
+
+            const headers = ['Waktu Log', 'Tipe', 'UID Kartu', 'Nama / Item', 'Kelas / NISN', 'Kode', 'Status / Keterangan'];
+            const rows = activityLogs.map((item) => [
+                `"${csvEscape(item.logTime)}"`,
+                `"${csvEscape(item.type)}"`,
+                `"${csvEscape(item.uid)}"`,
+                `"${csvEscape(item.name)}"`,
+                `"${csvEscape(item.classNisn)}"`,
+                `"${csvEscape(item.code)}"`,
+                `"${csvEscape(item.label)} - ${csvEscape(item.message)}"`
+            ].join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Niyata_V2_MCI_Log_${dateStr}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('File CSV log berhasil diunduh.', 'success');
+        }
+
+        function csvEscape(val) {
+            return String(val ?? '').replace(/"/g, '""');
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /* =====================================================================
+           TECHNICAL MODAL & CLIPBOARD HELPERS
+           ===================================================================== */
+        function openTechModal() {
+            document.getElementById('techModal').classList.add('open');
+        }
+
+        function closeTechModal() {
+            document.getElementById('techModal').classList.remove('open');
+        }
+
+        function handleBackdropClick(e) {
+            if (e.target && e.target.id === 'techModal') {
+                closeTechModal();
+            }
+        }
+
+        function copyToClipboard(text, successMsg) {
+            try {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.setAttribute('readonly', '');
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+                showToast(successMsg, 'success');
+            } catch (_) {
+                showToast('Gagal menyalin teks.', 'error');
+            }
+        }
+
+        function copyUuids() {
+            const text = [
+                `Service UUID: ${NUS_SERVICE_UUID}`,
+                `TX Characteristic (Write): ${NUS_TX_CHAR_UUID}`,
+                `RX Characteristic (Notify): ${NUS_RX_CHAR_UUID}`
+            ].join('\n');
+            copyToClipboard(text, 'UUID Nordic UART Service disalin!');
+        }
+
+        function copyFirmwareCode() {
+            const code = document.getElementById('firmwareCodeBlock').textContent;
+            copyToClipboard(code, 'Kode firmware ESP32 disalin!');
+        }
+
+        /* =====================================================================
+           BOOT
+           ===================================================================== */
+        loadPersistedState();
+        updateClock();
+        setInterval(updateClock, 1000);
+        syncStatusUi();
+        renderSimCardChips();
+        renderLockedCards();
+        renderActivityLogs();
+    </script>
+</body>
+</html>

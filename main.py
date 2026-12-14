@@ -16,6 +16,7 @@ import gambar_teknik as gt
 import catur as ct
 import kuis_rapat   # halaman /kuisrapatevaluasi (14 Des 2026)
 import kuis_remedial   # halaman /kuisremedial (14 Des 2026)
+import niyata_deck   # halaman /niyataalazhar27: NIYATA V2 MCI Control Deck (14 Des 2026)
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -2851,6 +2852,7 @@ def sehat_data(ringkas=False):
 app = Flask(__name__, static_folder=None)
 app.register_blueprint(kuis_rapat.bp)   # Kuis Rapat Evaluasi: soal + penilaian di server, kunci tidak dikirim ke browser
 app.register_blueprint(kuis_remedial.bp)   # Kuis Remedial: batas lulus 70, kunci tidak dikirim ke browser
+app.register_blueprint(niyata_deck.bp)   # NIYATA V2 Control Deck: halaman statis, semua data di browser pengguna
 
 
 @app.after_request
