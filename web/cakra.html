@@ -495,6 +495,7 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
         <div class="isiobrol" id="isiObrol" aria-live="polite"></div>
         <form class="tulis" id="fTanya">
           <div class="kotak">
+            <div class="lamp antre" id="tqAntre"></div>
             <div class="lamp" id="tqLamp"></div>
             <label for="tq" class="sr">Pertanyaan</label>
             <textarea id="tq" rows="2" placeholder="Tanyakan apa saja kepada Cakra"></textarea>
@@ -1194,7 +1195,38 @@ $("#isiObrol").onclick = e => {
 $("#tq").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); kirimTanya(); } });
 $("#tq").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = Math.min(220, e.target.scrollHeight) + "px"; });
 $("#fTanya").onsubmit = e => { e.preventDefault(); kirimTanya(); };
+// ---- Antrean kirim: selagi Cakra menjawab, pesan berikutnya boleh dikirim; masuk antrean dan jalan satu per satu dengan urutan yang sama ----
+let ANTRE = [];
+const ANTRE_MAKS = 8;
+function renderAntre() {
+  const el = $("#tqAntre"); if (!el) return;
+  el.innerHTML = ANTRE.map((a, i) => `<span>Antre ${i + 1} · ${esc(a.q.slice(0, 40))}<button type="button" data-ax="${i}" aria-label="Batalkan pesan antre ${i + 1}">×</button></span>`).join("");
+}
+$("#tqAntre").onclick = e => { const b = e.target.closest("[data-ax]"); if (b) { const a = ANTRE.splice(+b.dataset.ax, 1)[0]; if (a && !$("#tq").value.trim()) { $("#tq").value = a.q; LAMP = a.lamp; BERKAS = a.berkas; renderLamp(); } renderAntre(); } };
+const bisaAntre = () => !!(SAYA && (SAYA.ceo || (SAYA.paket && SAYA.paket.plus)));   // khusus paket berbayar (Plus/Pro/Startup, termasuk masa coba) dan CEO
+function antreTambah() {
+  const q = $("#tq").value.trim(); if (!q) return;
+  if (!bisaAntre()) { toast("Antrean pesan khusus paket Plus. Tunggu jawaban selesai dulu, ya"); return; }
+  if (ANTRE.length >= ANTRE_MAKS) { toast("Antrean penuh (maksimal " + ANTRE_MAKS + " pesan)"); return; }
+  ANTRE.push({ q, lamp: LAMP, berkas: BERKAS, jenis: JENIS, oid: AKTIF });
+  $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; BERKAS = []; renderLamp(); renderAntre(); toast("Masuk antrean, dikirim setelah jawaban ini selesai");
+}
+async function antreLanjut() {
+  while (ANTRE.length && !SIBUK) {
+    const a = ANTRE.shift(); renderAntre();
+    if (a.oid && OB.some(x => x.id === a.oid)) AKTIF = a.oid;
+    if (a.jenis !== JENIS) pasangJenis(a.jenis);
+    const sisaT = $("#tq").value, sisaL = LAMP, sisaB = BERKAS;   // yang sedang diketik pengguna dititipkan dulu
+    $("#tq").value = a.q; LAMP = a.lamp; BERKAS = a.berkas;
+    await kirimTanya0();
+    if (!$("#tq").value.trim()) { $("#tq").value = sisaT; LAMP = sisaL; BERKAS = sisaB; renderLamp(); }
+  }
+}
 async function kirimTanya() {
+  if (SIBUK) { antreTambah(); return; }
+  await kirimTanya0(); await antreLanjut();
+}
+async function kirimTanya0() {
   const q = $("#tq").value.trim(); if (!q || SIBUK) return;
   let o = obAktif();
   if (!o) { o = { id: Date.now().toString(36), judul: q.slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
@@ -1202,7 +1234,7 @@ async function kirimTanya() {
   const lampiran = LAMP.map(f => ({ tipe: f.tipe, data: f.data, nama: f.nama })), berkas = BERKAS.map(f => ({ nama: f.nama, teks: f.teks }));
   SIBUK_T = JENIS === "laporan" ? "Memulai Laporan Riset…" : JENIS === "copilot" ? "Copilot sedang bekerja…" : LAMP.some(LAMP_DATA) ? "Cakra sedang membaca datamu dan menghitung statistiknya…" : (F("baca") && /https?:\/\//i.test(q)) ? "Cakra sedang membuka link dan membacanya…" : "";
   o.pesan.push({ role: "user", text: q + (LAMP.length + BERKAS.length ? `  [${LAMP.length + BERKAS.length} lampiran: ${[...LAMP, ...BERKAS].map(f => f.nama).join(", ")}]` : "") }); $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; BERKAS = []; renderLamp();
-  SIBUK = true; PILIH = null; $("#tqKirim").disabled = true; simpanOb(); renderObrol();
+  SIBUK = true; PILIH = null; simpanOb(); renderObrol();
   if (JENIS === "laporan") { await lapMulai(o, q); SIBUK = false; SIBUK_T = ""; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
   if (JENIS === "kanvas") { await kvKirim(o, q); SIBUK = false; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol(); return; }
   if (JENIS === "gambar") {
