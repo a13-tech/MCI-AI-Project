@@ -31,6 +31,20 @@ button{cursor:pointer}
 /* sisi kiri */
 .side{flex:1 1 240px;max-width:264px;padding:24px 18px;background:var(--side);color:var(--sideInk);border-right:1px solid var(--sideLine);display:flex;flex-direction:column;gap:20px;min-height:100vh}
 /* desktop/tablet: sisi kiri DIPASANG TETAP di layar (bukan ikut halaman), jadi tidak ikut bergerak/memantul saat chat digulir */
+/* sembunyikan/tampilkan sisi kiri di desktop (Ctrl+B); pilihan diingat */
+.sisi-kepala{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sisi-btn{width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--sideMute);display:grid;place-items:center;flex:none;cursor:pointer}
+.sisi-btn:hover{background:var(--sideLine);color:var(--sideInk)}
+#sisiBuka{display:none}
+@media (min-width:801px){
+  .side{transition:transform .34s var(--ez),box-shadow .34s,visibility 0s}
+  .utama{transition:margin-left .34s var(--ez)}
+  body.sisi-tutup .side{transform:translateX(-102%);box-shadow:none;visibility:hidden;transition:transform .34s var(--ez),box-shadow .34s,visibility 0s .34s}
+  body.sisi-tutup .utama{margin-left:0}
+  body.sisi-tutup #sisiBuka{display:grid;position:fixed;top:14px;left:14px;z-index:6;width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);place-items:center;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12);animation:msMasuk .3s var(--ez) both}
+  body.sisi-tutup #sisiBuka:hover{background:var(--hi)}
+}
+@media (max-width:800px){.sisi-btn,#sisiBuka{display:none!important}}
 @media (min-width:801px){.side{position:fixed;top:0;left:0;bottom:0;z-index:5;flex:none;width:264px;max-width:264px;min-height:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.side::-webkit-scrollbar{display:none}.utama{margin-left:264px}}
 .merek{display:flex;align-items:center;gap:10px;text-decoration:none}
 .merek img{width:30px;height:35px;object-fit:contain}
@@ -91,8 +105,10 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 .sambut p{font-size:17px;line-height:1.6;color:var(--mute);max-width:560px;margin:0 0 30px}
 .saran a{display:flex;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--line);text-decoration:none;font-size:16px}
 .saran a span{font-size:13.5px;color:var(--mute);white-space:nowrap}
-.tanyaku{margin:26px 0 6px;font-size:14px;color:var(--mute)}
-.tanyaku+h2{font-family:"MCI Serif",serif;font-weight:400;font-size:clamp(24px,3vw,32px);line-height:1.22;margin:0 0 22px}
+/* chat normal: pesanmu gelembung di kanan, jawaban Cakra polos di kiri; label "Kamu bertanya" hanya terbaca pembaca layar */
+.tanyaku{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.tanyaku+h2{font-family:"MCI Sans",system-ui,sans-serif;font-weight:400;font-size:16.5px;line-height:1.55;letter-spacing:.004em;margin:24px 0 16px auto;width:fit-content;max-width:min(82%,640px);padding:11px 17px;border-radius:20px 20px 6px 20px;background:var(--hi);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
+.ms{scroll-margin-top:72px;scroll-margin-bottom:28px}
 .jwb{font-family:"MCI Sans",system-ui,sans-serif;font-size:17.5px;line-height:1.72;letter-spacing:.006em;word-spacing:.09em}
 .jwb p{margin:0 0 14px}
 .jwb ul,.jwb ol{margin:0 0 14px;padding-left:24px}
@@ -107,9 +123,20 @@ sup.rj a{font-family:"MCI Sans",sans-serif;font-size:11.5px;font-weight:600;colo
 .tunggu{font-size:15px;color:var(--mute);display:flex;align-items:center;gap:10px;padding:10px 0}
 .titik{width:10px;height:10px;border-radius:50%;background:var(--accent);animation:dyut 1.2s infinite}
 @keyframes dyut{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes msMasuk{from{opacity:0;transform:translateY(12px)}}
+@keyframes msKanan{from{opacity:0;transform:translateY(10px) scale(.97);transform-origin:100% 100%}}
+@media (prefers-reduced-motion:no-preference){
+  .ms.masuk{animation:msMasuk .36s var(--ez) both}
+  .ms.masuk .tanyaku+h2{animation:msKanan .3s var(--ez) both}
+  .tunggu{animation:msMasuk .3s var(--ez) both}
+  html{scroll-behavior:smooth}
+}
 @media (prefers-reduced-motion:reduce){.titik{animation:none}}
 .galat{color:var(--bad);font-size:14.5px}
 .tulis{width:100%;max-width:780px;margin:0 auto;padding:0 34px 26px}
+/* desktop: kolom ketik tetap di dasar layar saat obrolan panjang digulir (HP sudah begitu) */
+@media (min-width:801px){.obrol{min-height:100vh;min-height:100dvh}.isiobrol{display:flex;flex-direction:column}.isiobrol>.sambut{margin:auto 0}}
+@media (min-width:801px){#v-tanya .tulis{position:sticky;bottom:0;z-index:4;padding-top:18px;background:linear-gradient(to bottom,transparent 0,var(--bg) 22px)}}
 .tulis .kotak{padding:14px 14px 10px 18px}
 .tulis textarea{width:100%;border:0;outline:none;resize:none;background:transparent;color:var(--ink);font-size:16.5px;line-height:1.5;min-height:52px;max-height:220px}
 .tulis .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
@@ -331,7 +358,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   .tulis .bar{align-items:center;gap:8px;flex-wrap:nowrap}
   .tulis .kiri-bar{flex:1 1 auto;min-width:0;display:flex}
   .jwb{font-size:17.5px}
-  .tanyaku+h2{font-size:24px}
+  .tanyaku+h2{font-size:16px;max-width:88%;margin-top:18px}
   .pk-tutup{display:block;margin:-6px 0 8px auto;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;min-height:40px;padding:0 16px;font:inherit;font-weight:600;font-size:14px}
   .panelkanan{display:none!important}
   .panelkanan.sheet:not([hidden]){display:block!important;position:fixed;left:0;right:0;bottom:0;z-index:35;max-height:72vh;max-height:72dvh;overflow:auto;max-width:none;border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -14px 44px rgba(0,0,0,.35)}
@@ -462,9 +489,11 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
   <button type="button" id="mBaru" aria-label="Obrolan baru"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
 </header>
 <div class="mgelap" id="mGelap"></div>
+<button type="button" id="sisiBuka" aria-label="Tampilkan menu" title="Tampilkan menu (Ctrl+B)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
 <div class="app">
   <aside class="side" id="sisi" aria-label="Menu Cakra">
-    <a class="merek" href="#tanya"><img src="/aset/logo-cakra-simbol-192.png" alt="Logo Cakra"><b>Cakra</b></a>
+    <div class="sisi-kepala"><a class="merek" href="#tanya"><img src="/aset/logo-cakra-simbol-192.png" alt="Logo Cakra"><b>Cakra</b></a>
+      <button type="button" class="sisi-btn" id="sisiTutup" aria-label="Sembunyikan menu" title="Sembunyikan menu (Ctrl+B)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button></div>
     <button type="button" class="baru" id="btnBaru"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Pertanyaan baru</button>
     <nav class="nav" aria-label="Halaman">
       <a href="#tanya" data-v="tanya"><svg class="ni" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Tanya</span></a>
@@ -834,12 +863,12 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const simpan = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 const ambil = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 function toast(t) { const el = $("#toast"); el.textContent = t; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => el.style.display = "none", 2600); }
-// JSON yang aman dilewatkan penyaring di depan server (WAF): semua karakter selain huruf, angka, spasi, titik, koma, garis bawah, titik dua, dan strip dikirim sebagai \uXXXX.
+// JSON yang aman dilewatkan penyaring di depan server (WAF): semua karakter selain huruf dan angka (termasuk spasi) dikirim sebagai \uXXXX, jadi frasa seperti "union select" pun tidak pernah utuh di jaringan.
 // Kode, HTML, atau perintah di riwayat percakapan tidak pernah tampil mentah di jaringan, jadi tidak disangka serangan. Server membacanya persis sama (JSON standar).
 function jsonAman(v) {
   if (v && typeof v.toJSON === "function") v = v.toJSON();
   if (v === null || v === undefined || typeof v === "number" || typeof v === "boolean") return JSON.stringify(v === undefined ? null : v);
-  if (typeof v === "string") return '"' + v.replace(/[^A-Za-z0-9 .,_:\-]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
+  if (typeof v === "string") return '"' + v.replace(/[^A-Za-z0-9]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + '"';
   if (Array.isArray(v)) return "[" + v.map(jsonAman).join(",") + "]";
   return "{" + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== "function").map(k => jsonAman(k) + ":" + jsonAman(v[k])).join(",") + "}";
 }
@@ -1133,6 +1162,7 @@ async function bukaOb(id) {
   if (!o) return;
   AKTIF = id; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); await obPastikan(o); renderObrol();
 }
+const RENDER_N = {};   // jumlah pesan yang sudah tampil per obrolan: hanya pesan baru yang dianimasikan
 function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
   if (!o) {
@@ -1143,7 +1173,9 @@ function renderObrol() {
   }
   if (!o.pesan) { box.innerHTML = `<div class="tunggu"><span class="titik" aria-hidden="true"></span>Membuka obrolan…</div>`; return; }
   let h = f8Kepala(o) + (SERVER ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px"><label class="cek" for="obFolder" style="min-height:36px">Folder <select id="obFolder" style="width:auto;min-height:36px"><option value="">Tanpa folder</option>${FOLDER.map(f => `<option value="${f.id}"${o.folder == f.id ? " selected" : ""}>${esc(f.nama)}</option>`).join("")}</select></label></div>` : "");
+  const n0 = RENDER_N[o.id];
   o.pesan.forEach((m, i) => {
+    const mulai = h.length;
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
     else if (m.jenis === "kuis" && m.kuis) h += kuisHtml(m, i);
@@ -1154,13 +1186,19 @@ function renderObrol() {
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}${f8Atas(m)}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>${m.grafik ? grafikHtml(m.grafik, i) : ""}
       <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
       ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
+    h = h.slice(0, mulai) + `<div class="ms${n0 !== undefined && i >= n0 ? " masuk" : ""}">` + h.slice(mulai) + "</div>";
   });
+  RENDER_N[o.id] = o.pesan.length;
   if (SIBUK) h += `<div class="tunggu"><span class="titik" aria-hidden="true"></span>${SIBUK_T || (JENIS === "gambar" ? "Cakra sedang menggambar… (sekitar 10 detik)" : JENIS === "kanvas" ? "Cakra sedang menyusun kanvas… (bisa sampai 1 menit)" : MODE === "kilat" ? "Cakra sedang menyusun jawaban…" : MODE === "mendalam" ? "Cakra sedang menelusuri dan membandingkan banyak sumber…" : "Cakra sedang menelusuri sumber dan menyusun jawaban…")}</div>`;
   box.innerHTML = h;
   const fs = $("#obFolder"); if (fs) fs.onchange = async () => { o.folder = fs.value ? +fs.value : null; try { await api("/api/cakra/obrolan/" + o.id, { method: "POST", body: { folder: fs.value } }); toast(fs.value ? "Dipindah ke folder" : "Dikeluarkan dari folder"); } catch (e) { toast(e.message); } };
   if (KV.tampil && KV.obrolan !== o.id) kvSembunyi();
   renderPanel(); kvPlaceholder();
-  if (o.pesan.length && matchMedia("(max-width:800px)").matches) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
+  const baruEl = box.querySelectorAll(".ms.masuk"), tgg = SIBUK ? box.querySelector(".tunggu") : null;
+  if (baruEl.length || (tgg && n0 !== undefined)) {   // pesan baru: gulir halus (pertanyaanmu atau penanda menunggu di dasar; jawaban dibaca dari awalnya)
+    const el = tgg || baruEl[baruEl.length - 1], jawab = !tgg && !!el.querySelector(".jwb, .galat");
+    requestAnimationFrame(() => el.scrollIntoView({ behavior: "smooth", block: jawab ? "start" : "end" }));
+  } else if (o.pesan.length && matchMedia("(max-width:800px)").matches) requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 function jwbTerpilih() { const o = obAktif(); if (!o) return null; const idx = PILIH ?? o.pesan.map((m, i) => m.role === "model" && !m.galat ? i : -1).filter(i => i >= 0).pop(); return idx == null || idx < 0 ? null : { i: idx, m: o.pesan[idx], q: (o.pesan[idx - 1] || {}).text || "" }; }
 function renderPanel() {
@@ -2091,6 +2129,15 @@ function laciBuka(b) {
   $("#sisi").classList.toggle("buka", b); $("#mGelap").classList.toggle("buka", b); document.body.classList.toggle("laci", b); $("#mMenu").setAttribute("aria-expanded", b);
   if (b) { const f = $("#sisi a, #sisi button"); if (f && matchMedia("(max-width:800px)").matches) setTimeout(() => $("#btnBaru").focus({ preventScroll: true }), 280); } else $("#mMenu").blur();
 }
+function sisiTutup(t, simpanKe = true) {
+  document.body.classList.toggle("sisi-tutup", t);
+  $("#sisiTutup").setAttribute("aria-expanded", String(!t)); $("#sisiBuka").setAttribute("aria-expanded", String(!t));
+  if (simpanKe) simpan("cakra_sisi_tutup", t);
+}
+$("#sisiTutup").onclick = () => sisiTutup(true);
+$("#sisiBuka").onclick = () => sisiTutup(false);
+addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b" && matchMedia("(min-width:801px)").matches) { e.preventDefault(); sisiTutup(!document.body.classList.contains("sisi-tutup")); } });
+sisiTutup(!!ambil("cakra_sisi_tutup", false), false);
 $("#pkTutup").onclick = () => $("#panelKanan").classList.remove("sheet");
 $("#mMenu").onclick = () => laciBuka(true);
 $("#mGelap").onclick = () => laciBuka(false);
