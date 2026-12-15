@@ -272,7 +272,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .srv{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}.srv code{font-size:13px}
 .srv details summary{cursor:pointer;font-size:13.5px;color:var(--mute)}.srv details ul{margin:6px 0 0;padding-left:18px;font-size:13.5px;line-height:1.6}
 .kunci-g{border:1px dashed var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
-.ps-banner{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:18;width:min(560px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:16px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
+.ps-banner{position:fixed;right:20px;bottom:20px;z-index:18;width:min(400px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--accent);border-radius:16px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
 .ps-banner[hidden]{display:none}.ps-banner p{margin:0;font-size:14.5px;line-height:1.55}
 @media (max-width:760px){.aturp{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);height:calc(100vh - 16px)}.aturp nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}.aturp nav h2{display:none}.aturp nav button{flex:none}.aturp .isi-p{padding:18px 16px 26px}}
 /* kanvas (11 Des 2026) */
@@ -363,6 +363,15 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
   .panelkanan{display:none!important}
   .panelkanan.sheet:not([hidden]){display:block!important;position:fixed;left:0;right:0;bottom:0;z-index:35;max-height:72vh;max-height:72dvh;overflow:auto;max-width:none;border:1px solid var(--line);border-radius:20px 20px 0 0;padding:16px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -14px 44px rgba(0,0,0,.35)}
   .tulis .mode{padding:2px;gap:0}.tulis .mode button{font-size:12.5px;padding:6px 8px;min-height:36px}
+  /* kolom ketik HP: boleh turun baris supaya pemilih mesin terbaca dan tombol kirim tidak menimpa tombol lain */
+  .tulis .bar{flex-wrap:wrap;row-gap:8px}
+  .tulis .kiri-bar{display:contents}
+  .tulis .mode{order:1;flex:none}
+  .tulis .pilmesin{order:2;flex:1 1 96px;min-width:0;max-width:none;text-overflow:ellipsis;font-size:12.5px;padding:0 4px 0 10px}
+  .tulis .ikonb{order:3}
+  .tulis .kirim{order:4;margin-left:auto}
+  .ps-banner{left:12px;right:12px;bottom:calc(168px + env(safe-area-inset-bottom));width:auto;padding:12px 14px}
+  .ps-banner p{font-size:13.5px}
   .tulis .kiri-bar{flex-wrap:nowrap;gap:5px;align-items:center}
   .tulis .ikonb{width:40px;height:40px;flex:none}
   .tulis .kotak{position:relative}.tulis .gaya:not([hidden]){position:absolute;top:-38px;left:8px;z-index:2;box-shadow:0 4px 14px rgba(0,0,0,.25)}   /* label mode di atas kotak ketik supaya tidak menabrak tombol kirim */
@@ -1205,8 +1214,9 @@ function renderPanel() {
   const j = jwbTerpilih(), p = $("#panelKanan");
   if (KV.tampil) { p.hidden = true; return; }
   if (!j) { p.hidden = true; return; }
-  p.hidden = false;
   const S = j.m.sumber || [];
+  if (!S.length && !(j.m.jalur || []).length) { p.hidden = true; return; }   // tanpa sumber/jalur panel kosong hanya memakan tempat
+  p.hidden = false;
   $("#ptSumber").innerHTML = S.length ? `<ol class="sumberl">${S.map((s, i) => `<li id="sb-${i + 1}"><span class="no${s.dikutip ? "" : " redup"}">${i + 1}</span><span><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.judul)}</a><br><span class="mute">${s.dikutip ? "Dikutip dalam jawaban" : "Dibaca untuk memeriksa"}</span></span></li>`).join("")}</ol>
     <a href="#sumber" class="link" style="display:inline-block;color:var(--accentText);font-weight:600;text-decoration:none">Buka halaman sumber</a>`
     : `<p class="mute" style="font-size:14.5px;line-height:1.55;margin-top:16px">${j.m.dicari ? "Penelusuran tidak menemukan sumber yang dipakai." : "Jawaban ini tanpa penelusuran web. Pilih Seimbang atau Mendalam untuk jawaban bersumber."}</p>`;
@@ -1973,6 +1983,7 @@ function betaPasang() {
   const ps = SAYA.personal || {};
   if (ps.aktif && ps.favorit && !AT.favDipakai) { AT.favDipakai = true; if (ps.favorit.mode) pasangMode(ps.favorit.mode); if (ps.favorit.jenis && JENIS_NAMA[ps.favorit.jenis]) pasangJenis(ps.favorit.jenis); }
   $("#psBanner").hidden = !(ps.aktif && !ps.diberitahu);
+  psPosisi();
   const kartu = $$("#v-paket .paket article")[2];
   if (kartu && SAYA.paket && SAYA.paket.jenis !== "ceo") {
     const b = kartu.querySelector("button"), sub = kartu.querySelector(".harga + .mute");
@@ -2080,6 +2091,17 @@ $("#psProfil").onsubmit = e => { e.preventDefault(); psKirim({ profil: { panggil
 $("#psFakta").onclick = e => { const b = e.target.closest("[data-psx]"); if (b) psKirim({ hapus_fakta: +b.dataset.psx }, "Dihapus"); };
 $("#psHapusSemua").onclick = () => { if (confirm("Hapus semua yang Cakra pelajari dari obrolanmu, termasuk mode dan gaya favorit?")) psKirim({ hapus_semua: true }, "Semua dihapus"); };
 const psTutupBanner = () => { $("#psBanner").hidden = true; };
+// Di HP, spanduk duduk tepat di atas kolom ketik (tingginya berubah-ubah), bukan di angka tetap.
+function psPosisi() {
+  const pb = $("#psBanner"), f = $("#fTanya");
+  if (!pb || !f || pb.hidden) return;
+  pb.style.bottom = "";
+  if (!matchMedia("(max-width:800px)").matches) return;
+  const r = f.getBoundingClientRect();
+  if (r.height > 2 && r.top > 0) pb.style.bottom = Math.max(8, Math.round(innerHeight - r.top + 8)) + "px";
+}
+addEventListener("resize", psPosisi);
+if (window.ResizeObserver && $("#fTanya")) new ResizeObserver(psPosisi).observe($("#fTanya"));
 $("#psOke").onclick = () => { psTutupBanner(); psKirim({ diberitahu: true }); };
 $("#psAtur").onclick = () => { psTutupBanner(); psKirim({ diberitahu: true }); aturBuka("personal"); };
 $("#psMati").onclick = () => { psTutupBanner(); psKirim({ aktif: false, diberitahu: true }, "Kecerdasan personal dimatikan. Bisa dinyalakan lagi di Pengaturan."); };

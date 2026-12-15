@@ -21749,9 +21749,9 @@ def ck_buat_xlsx(teks):
                 v = v.strip()
                 if re.fullmatch(r"-?\d+(\.\d+)?", v):
                     v = float(v) if "." in v else int(v)
-                elif v[:1] in "=+-@":
-                    v = "'" + v   # cegah injeksi rumus dari teks jawaban
                 cl = ws.cell(row=r, column=c, value=v)
+                if isinstance(v, str) and v[:1] in "=+-@":
+                    cl.data_type = "s"   # cegah injeksi rumus dari teks jawaban: disimpan sebagai teks murni, tanpa tanda petik yang terlihat
                 if r == 1:
                     cl.font, cl.fill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="0D2B36")
         for c in range(1, max(len(x) for x in tb) + 1):

@@ -68,7 +68,7 @@ h1 em{font-style:normal;color:var(--c1)}
 .mini{aspect-ratio:1;border-radius:14px;padding:11px;background:linear-gradient(160deg,#0B2A35,#06161C);border:1px solid var(--line);display:flex;flex-direction:column;gap:7px;overflow:hidden;position:relative}
 .q{align-self:flex-end;max-width:90%;font-size:10px;line-height:1.35;padding:6px 8px;border-radius:10px 10px 2px 10px;background:rgba(159,227,240,.16);color:var(--ink)}
 .ln{height:5px;border-radius:3px;background:rgba(226,236,239,.18)}.ln.s{width:62%}.ln.m{width:84%}
-.src{display:flex;gap:5px;margin-top:auto}.src b{font:600 8.5px var(--mono);padding:3px 6px;border-radius:5px;background:rgba(159,227,240,.14);color:var(--c1)}
+.src{display:flex;gap:5px;margin-top:auto;margin-bottom:24px}.src b{font:600 8.5px var(--mono);padding:3px 6px;border-radius:5px;background:rgba(159,227,240,.14);color:var(--c1)}
 .vs{display:flex;gap:7px;flex:1}.vs div{flex:1;border-radius:9px;background:rgba(255,255,255,.05);padding:7px;display:flex;flex-direction:column;gap:6px}
 .vs span{font:600 8px var(--mono);letter-spacing:.1em;color:var(--c1)}
 .cap{position:absolute;left:0;right:0;bottom:0;padding:16px 11px 8px;background:linear-gradient(0deg,rgba(6,22,28,.95),transparent);font:500 9px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink2)}
@@ -349,7 +349,8 @@ $("#lewati").onclick=lewati;
 /* jaring pengaman: hero tidak boleh kosong */
 setTimeout(()=>{ if(!revealed){ final(); } },9000);
 document.addEventListener("visibilitychange",()=>{ if(document.hidden&&jalan){ final(); }});
-if(reduce){ final(); } else { mulai(); }
+let sudah=false; try{ sudah=!!localStorage.getItem("cakra_intro_lihat"); }catch(e){}   /* pengunjung ulang langsung melihat hasil akhir; "Putar ulang" tetap ada */
+if(reduce||sudah){ final(); } else { mulai(); try{ localStorage.setItem("cakra_intro_lihat","1"); }catch(e){} }
 /* bagian bawah: muncul saat terlihat */
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target)}}),{threshold:.18});
 document.querySelectorAll(".sr").forEach(el=>io.observe(el));
