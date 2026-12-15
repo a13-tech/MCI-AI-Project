@@ -16588,11 +16588,19 @@ def adu_satu(m, prompt, sistem=None, maks=1500):
             model = m[3:] if ":" in m else {"flash": MODEL, "lite": MODEL_LITE, "hydrogen": HYDROGEN_MODEL, "argon": ARGON_MODEL}[m]
             cl = (client_kunci(kunci_hydrogen()) if m == "hydrogen" or m.startswith("gf:") else client_kunci(kunci_argon()) if m == "argon"
                   else client_kunci(KUNCI_TIER1) if m.startswith("g1:") else client("canvas"))
-            r = cl.models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(system_instruction=sistem, max_output_tokens=maks))
+            # Model penalaran (Neon dan sejenisnya) menghabiskan jatah max_output_tokens untuk "berpikir": dengan batas 1500 jawabannya bisa kosong sama sekali.
+            # Maka tingkat berpikir dibuat rendah dan jatah token diberi ruang tambahan khusus untuk pikiran.
+            kw = dict(system_instruction=sistem, max_output_tokens=maks + (3000 if m == "argon" or "neon" in model.lower() or "carbon" in model.lower() else 1000))
+            tc = think_cfg(model)
+            if tc is not None:
+                kw["thinking_config"] = tc
+            r = cl.models.generate_content(model=model, contents=prompt, config=types.GenerateContentConfig(**kw))
             u = r.usage_metadata
             masuk, keluar = int(getattr(u, "prompt_token_count", 0) or 0), int(getattr(u, "candidates_token_count", 0) or 0)
             usage_add(model, masuk, keluar, int(getattr(u, "thoughts_token_count", 0) or 0))
             teks = (r.text or "").strip()
+            if not teks:   # jawaban kosong bukan "berhasil": laporkan sebagai gagal supaya kuota dikembalikan dan pengguna tahu
+                raise RuntimeError("Mesin tidak mengembalikan jawaban (jatah token habis untuk berpikir atau jawaban diblokir)")
             biaya = ""
             if m == "argon" or m.startswith("g1:"):
                 hm, hk = harga_tier1(model) if m.startswith("g1:") else (SET.get("argon_harga") or [2, 10])
