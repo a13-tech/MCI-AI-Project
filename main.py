@@ -11361,7 +11361,7 @@ def halaman_produk():
 # Hanya data PUBLIK yang dibuka: profil, sejarah (dari Tentang Kami), katalog. Data internal tetap diblokir di robots.txt.
 SEO = {
     "nama": "Mahardika Cakrawala Indonesia", "singkat": "MCI", "alternatif": ["MCI", "3 Serangkai Production"],
-    "slogan": "Engineering, Researching & Evolving", "berdiri": "2023-12", "berdiri_teks": "Desember 2023", "pendiri": "Alvaro",
+    "slogan": "Engineering, Researching & Evolving", "berdiri": "2023-12", "berdiri_teks": "Desember 2023", "pendiri": "Alvaro Ararya Aditya Perdanaputra",
     "kota": "Cilegon", "provinsi": "Banten", "negara": "ID",
     "deskripsi": ("Mahardika Cakrawala Indonesia (MCI) adalah organisasi riset dan pengembangan (R&D) teknologi yang berbasis di Cilegon, Banten. "
                   "MCI bergerak di bidang roket, rekayasa elektronika, Internet of Things (IoT), robotika, dan kecerdasan buatan (AI)."),
