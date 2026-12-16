@@ -21217,23 +21217,23 @@ print(jawab.choices[0].message.content)</code></pre>
 }
 CK_HAL_CSS = """<style>
 @font-face{font-family:"MCI Serif";src:url(/aset/mci-serif-roman.woff) format("woff");font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#F1E8D6,#081428);--ink:light-dark(#081428,#F1E8D6);--mute:light-dark(#4A5873,#A9B4C8);--line:light-dark(#D9CFBC,#1F3358);--panel:light-dark(#FBF7EF,#0F1F3B);--acc:#19E3FF;--acc2:light-dark(#1F4FE0,#19E3FF)}
+:root{color-scheme:light dark;--bg:light-dark(#E7EDEF,#081428);--ink:light-dark(#0D2B36,#F1E8D6);--mute:light-dark(#4E6670,#A9B4C8);--line:light-dark(#C9D6DB,#1F3358);--panel:light-dark(#FFFFFF,#0F1F3B);--acc:light-dark(#0E5A6B,#38D6FF);--accInk:light-dark(#FFFFFF,#061229);--acc2:light-dark(#0E5A6B,#38D6FF);--hi:light-dark(#DCEBEE,#13284A)}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.65 "Instrument Sans",system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:16px max(5vw,18px);border-bottom:1px solid var(--line)}
 header a{color:var(--ink);text-decoration:none;font-size:15px}header a.on{color:var(--acc2);font-weight:600}header .merek{font:600 22px "MCI Serif",Georgia,serif;margin-right:auto;display:flex;align-items:center;gap:10px}header .merek img{width:34px;height:34px;border-radius:9px}
-header .coba{background:var(--acc);color:#041029;font-weight:700;padding:9px 16px;border-radius:999px}
+header .coba{background:var(--acc);color:var(--accInk);font-weight:700;padding:9px 16px;border-radius:999px}
 main{max-width:980px;margin:0 auto;padding:40px max(5vw,18px) 70px}h1{font:500 clamp(34px,6vw,52px)/1.05 "MCI Serif",Georgia,serif;margin:0 0 12px}
 h2{font:600 22px/1.25 "MCI Serif",Georgia,serif;margin:28px 0 8px}.lead{font-size:19px;color:var(--mute);max-width:62ch;margin:0 0 26px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}.grid section,.paket,article{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
 .grid section h2,.paket h2,article h2{margin-top:0}.paket.utama{border-color:var(--acc2)}.hrg{font:600 34px "MCI Serif",Georgia,serif;margin:0}.hrg small{font:15px system-ui;color:var(--mute)}
-.btn{display:inline-block;margin-top:10px;background:var(--acc);color:#041029;font-weight:700;padding:11px 18px;border-radius:999px;text-decoration:none}.btn.mati{opacity:.55}
+.btn{display:inline-block;margin-top:10px;background:var(--acc);color:var(--accInk);font-weight:700;padding:11px 18px;border-radius:999px;text-decoration:none}.btn.mati{opacity:.55}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
 pre{background:#081428;color:#E6EEFF;padding:16px;border-radius:14px;overflow-x:auto;font-size:14px}code{font-family:ui-monospace,Menlo,monospace;font-size:.92em}
 a{color:var(--acc2)}.catat{color:var(--mute);font-size:14.5px;margin-top:26px}article{margin-bottom:14px}
 footer{border-top:1px solid var(--line);padding:22px max(5vw,18px);color:var(--mute);font-size:14px;display:flex;flex-wrap:wrap;gap:8px 18px}
 .grid.tiga{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.grid.dua{grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}h2.sub{font:600 26px "MCI Serif",Georgia,serif;margin:34px 0 14px}
 .paket{position:relative;display:flex;flex-direction:column}.paket .btn{margin-top:auto;align-self:flex-start}.paket ul{margin-bottom:14px}.paket h3{font:600 13px system-ui;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:16px 0 4px}.paket ul{padding-left:20px;margin:6px 0 4px}.paket li{margin:4px 0;font-size:15px}
-.lencana{position:absolute;top:-11px;right:16px;background:#E3B54F;color:#0E2350;font:700 12px system-ui;padding:4px 12px;border-radius:999px}.promo{background:light-dark(#FFF3D6,#2a2410);border:1px solid #E3B54F;border-radius:12px;padding:9px 12px;font-size:14.5px;margin:10px 0}
+.lencana{position:absolute;top:-11px;right:16px;background:var(--acc);color:var(--accInk);font:700 12px system-ui;padding:4px 12px;border-radius:999px}.promo{background:var(--hi);border:1px solid var(--acc2);border-radius:12px;padding:9px 12px;font-size:14.5px;margin:10px 0}
 @media(max-width:600px){table{font-size:13.5px}th,td{padding:8px 6px}}
 header{view-transition-name:hdr}header .merek img{view-transition-name:logo}main h1{view-transition-name:judul}main{view-transition-name:isi}
 @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}
