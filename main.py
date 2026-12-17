@@ -17,6 +17,7 @@ import catur as ct
 import kuis_rapat   # halaman /kuisrapatevaluasi (14 Des 2026)
 import kuis_remedial   # halaman /kuisremedial (14 Des 2026)
 import niyata_deck   # halaman /niyataalazhar27: NIYATA V2 MCI Control Deck (14 Des 2026)
+import cadangan_hemat   # mesin cadangan AI: prompt dikemas sesuai kapasitas tiap mesin (17 Des 2026)
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -16311,46 +16312,72 @@ def cadangan_siap(k):
     return k in MESIN_LAIN and bool(mesin_kunci(k)) and not MESIN_LAIN[k].get("kurang")
 
 
+def cadangan_node_aktif():
+    """Ollama di HDD MacBook sedang offline lama (17 Des 2026). Nyalakan lagi lewat env CADANGAN_NODE=nyala."""
+    return cadangan_hemat.node_dipakai(os.getenv("CADANGAN_NODE", ""))
+
+
 def cadangan_daftar():
     now = time.time()
-    return [k for k in cadangan_urut() if cadangan_siap(k) and now >= _CAD_ISTIRAHAT.get(k, 0)]
+    siap = [k for k in cadangan_urut() if cadangan_siap(k) and now >= _CAD_ISTIRAHAT.get(k, 0)]
+    return cadangan_hemat.saring_node(siap, cadangan_node_aktif())
 
 
 def cadangan_jalan(sysp, pesan, maks=4000, json_mode=False, utamakan=None):
-    """Coba penyedia satu per satu sesuai urutan. Balik (teks, penyedia). Yang kena batas diistirahatkan 2 menit."""
+    """Coba penyedia satu per satu sesuai urutan. Balik (teks, penyedia).
+    Prompt dikemas ulang sesuai kapasitas tiap mesin (lihat cadangan_hemat.py), jadi riwayat panjang, isi link, dan berkas
+    tidak lagi membuat Groq/Cloudflare menolak. Lama istirahat setelah gagal tergantung jenis galatnya (cadangan_hemat.ISTIRAHAT)."""
     urut = cadangan_daftar()
     if utamakan and utamakan in urut:
         urut = [utamakan] + [k for k in urut if k != utamakan]
     if not urut:
         raise RuntimeError("Tidak ada AI cadangan yang siap (isi kuncinya di Panel CEO)")
-    last = None
-    node_mati = False
-    for k in urut:
-        if node_mati and is_node(k):
-            continue   # laptop markas tidak terjangkau: model Ollama lain di laptop yang sama pasti gagal juga
+
+    def panggil(k, s2, p2, m2):
+        return _kompatibel(k, s2, "", m2, json_mode, p2)
+
+    def profil(k):
+        m = MESIN_LAIN.get(k) or {}
+        return cadangan_hemat.profil_mesin(k, m.get("penyedia") or m.get("nama") or "")
+
+    def model_lain(k):
+        if not k.startswith("mistral"):
+            return []
+        return cadangan_hemat.mistral_model_lain(MESIN_LAIN[k]["model"], os.getenv("MISTRAL_MODEL_LAIN", ""))
+
+    def ganti_model(k, model):
+        log.warning("Model %s ditolak paket Mistral, coba %s. Supaya permanen, isi MISTRAL_MODEL=%s di Panel CEO.",
+                    MESIN_LAIN[k]["model"], model, model)
+        MESIN_LAIN[k]["model"] = model   # hanya di memori: kembali ke MISTRAL_MODEL saat server menyala ulang
+
+    def saat_gagal(k, e, jenis):
         st = CAD_PER.setdefault(k, {"dipakai": 0, "gagal": 0, "terakhir": ""})
-        try:
-            out = _kompatibel(k, sysp[:24000], "", maks, json_mode, pesan[-12:])
-            if not out:
-                raise RuntimeError("jawaban kosong")
-        except Exception as e:
-            last = e
-            st["gagal"] += 1
-            CADANGAN_STAT["gagal"] += 1
-            penuh = any(x in str(e) for x in ("429", "rate", "limit", "quota", "503", "overloaded"))
-            _CAD_ISTIRAHAT[k] = time.time() + (120 if penuh else 30)
-            if penuh:
-                kuota_penuh_tandai(k)
-            if is_node(k) and not ("model" in str(e).lower() and "not found" in str(e).lower()):
-                node_mati = True
-            log.warning("Cadangan %s gagal (%s), coba berikutnya", k, str(e)[:120])
-            continue
+        st["gagal"] += 1
+        CADANGAN_STAT["gagal"] += 1
+        tunda = cadangan_hemat.ISTIRAHAT.get(jenis, 30)
+        if jenis == "folder_ollama":   # satu laptop: semua model Ollama ikut diistirahatkan
+            for kk in MESIN_LAIN:
+                if is_node(kk):
+                    _CAD_ISTIRAHAT[kk] = time.time() + tunda
+            CADANGAN_STAT["catatan_node"] = cadangan_hemat.PESAN_FOLDER_OLLAMA
+            log.warning("MCI Node: %s", cadangan_hemat.PESAN_FOLDER_OLLAMA)
+        _CAD_ISTIRAHAT[k] = time.time() + tunda
+        if jenis == "penuh":
+            kuota_penuh_tandai(k)
+        log.warning("Cadangan %s gagal [%s] (%s), coba berikutnya", k, jenis, str(e)[:120])
+
+    def saat_berhasil(k):
+        st = CAD_PER.setdefault(k, {"dipakai": 0, "gagal": 0, "terakhir": ""})
         st["dipakai"] += 1
         st["terakhir"] = _now()
         CADANGAN_STAT["dipakai"] += 1
         CADANGAN_STAT["terakhir"] = _now()
-        return out, k
-    raise last or RuntimeError("Semua AI cadangan gagal")
+        if is_node(k):
+            CADANGAN_STAT.pop("catatan_node", None)
+        log.info("Cadangan %s berhasil menjawab", k)
+
+    return cadangan_hemat.jalan_antrean(urut, panggil, sysp, pesan, maks, profil=profil, model_lain=model_lain,
+                                        ganti_model=ganti_model, saat_gagal=saat_gagal, saat_berhasil=saat_berhasil)
 
 
 # ---------- 5. Meteran kuota per penyedia (diagram batang di Panel CEO) ----------
