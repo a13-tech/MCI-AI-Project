@@ -22442,6 +22442,8 @@ def ck_pesan_bersih(daftar):
             x["dicari"] = bool(m["dicari"])
         if m.get("hemat"):
             x["hemat"] = True
+        if m.get("nilai") in (1, -1):   # penilaian jawaban: 1 membantu, -1 kurang membantu
+            x["nilai"] = int(m["nilai"])
         jn = str(m.get("jenis") or "")
         if jn in ("kanvas", "gambar", "kuis", "data", "laporan", "copilot", "suara"):
             x["jenis"] = jn
