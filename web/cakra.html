@@ -1308,7 +1308,11 @@ $("#isiObrol").onclick = e => {
   if (a.dataset.ulang) { const i = +a.dataset.ulang; const q = (o.pesan[i - 1] || {}).text; if (!q || SIBUK) return; o.pesan.splice(i - 1); simpanOb(); $("#tq").value = q; kirimTanya(); }
 };
 $("#tq").addEventListener("keydown", e => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); kirimTanya(); return; }
+  // Laptop (penunjuk halus): Enter kirim, Shift+Enter baris baru. iPad/HP (layar sentuh): Enter baris baru, kirim lewat tombol atau Ctrl/Cmd+Enter.
+  if (e.key === "Enter" && !e.isComposing) {
+    const sentuh = matchMedia("(pointer:coarse)").matches;
+    if (sentuh ? (e.ctrlKey || e.metaKey) : !e.shiftKey) { e.preventDefault(); kirimTanya(); return; }
+  }
   if (e.key === "Escape") { if (EDIT) { e.preventDefault(); editBatal(); } else if (SIBUK && STOP_CTL) { e.preventDefault(); STOP_CTL.abort(); } }
 });
 $("#tq").addEventListener("input", e => { e.target.style.height = "auto"; e.target.style.height = Math.min(220, e.target.scrollHeight) + "px"; });
