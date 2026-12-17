@@ -284,6 +284,7 @@ SKILL_SEED = [
 DB_IDLE, DB_KOLAM_MAKS = 45, 6
 _KOLAM, _KOLAM_LOCK = [], threading.Lock()
 DB_AKTIF = [0.0]   # waktu terakhir database dipakai oleh permintaan web (database sedang "bangun")
+DB_PAKAI = [0.0]   # waktu terakhir database dipakai oleh SIAPA PUN (web, bot Telegram, utas latar)
 DB_BANGUN = {"sampai": 0.0, "detik": 0.0}   # detik database menyala yang belum dicatat ke pengaturan
 
 
@@ -334,6 +335,7 @@ def db():
             c.close()
         return
     t = time.time()
+    DB_PAKAI[0] = t
     if has_request_context():
         DB_AKTIF[0] = t
     # meteran "database bangun": Neon tetap menyala 5 menit setelah query terakhir, dan itulah yang memakan jatah jam komputasi
@@ -18778,22 +18780,55 @@ def api_kalender_olah():
     return jsonify({"acara": acara})
 
 
+# Hemat jam komputasi Neon (17 Des 2026): dulu loop ini bertanya ke database tiap 5 menit tanpa syarat.
+# Neon gratis baru "tidur" setelah 5 menit tanpa query, jadi database TIDAK PERNAH tidur sejak 6 Des (24 jam x 0,25 CU = 6 CU-jam/hari).
+# Analogi: satpam lewat tepat tiap 5 menit di depan lampu sensor gerak, persis saat lampunya mau padam.
+# Sekarang satpam hanya lewat kalau (a) ada pengingat yang jatuh tempo, (b) lampu memang sedang menyala karena dipakai orang lain,
+# atau (c) sudah KAL_CEK_AMAN detik tanpa pemeriksaan (jaring pengaman). Jam pengingat berikutnya disimpan di memori.
+KAL_CEK_AMAN = 6 * 3600      # paling lama 6 jam tanpa pemeriksaan
+KAL_CEK_JEDA = 180           # saat database sedang dipakai pihak lain: periksa paling sering tiap 3 menit (masih di dalam 5 menit bangunnya)
+KAL_CEK = {"selesai": 0.0, "berikut": None, "gagal_sampai": 0.0}   # berikut = datetime pengingat terdekat yang belum terkirim (None = tidak ada)
+
+
+def _kal_perlu_cek():
+    """True kalau loop pengingat boleh/harus bertanya ke database sekarang (tanpa menyentuh database)."""
+    t = time.time()
+    if t < KAL_CEK["gagal_sampai"]:
+        return False
+    if KAL_CEK["selesai"] == 0.0 or t - KAL_CEK["selesai"] >= KAL_CEK_AMAN:
+        return True   # pemeriksaan pertama sesudah server hidup, atau jaring pengaman
+    b = KAL_CEK["berikut"]
+    if b is not None and datetime.now(WIB) >= b:
+        return True   # ada pengingat yang jatuh tempo
+    # database sedang bangun karena dipakai pihak lain (web, bot, jadwal baru) -> numpang periksa, gratis
+    return DB_PAKAI[0] > KAL_CEK["selesai"] and t - KAL_CEK["selesai"] >= KAL_CEK_JEDA and t - DB_PAKAI[0] < 240
+
+
 def kal_pengingat_loop():
-    """Tiap 5 menit: kirim notifikasi web H-2 dan H-1 (cadangan alarm Kalender iPad)."""
+    """Kirim notifikasi web H-2 dan H-1 (cadangan alarm Kalender iPad). Cek ringan tiap menit di memori; database hanya ditanya bila perlu."""
     time.sleep(90)
     while True:
         try:
+            if not _kal_perlu_cek():
+                time.sleep(60)
+                continue
             skr = datetime.now(WIB)
             awal = (skr.date() - timedelta(days=1)).isoformat()
             akhir = (skr.date() + timedelta(days=3)).isoformat()
             with db() as c:
                 rows = sql(c, f"SELECT {_KAL_KOLOM} FROM kalender WHERE tanggal>=? AND tanggal<=? AND (ingat2=0 OR ingat1=0)", (awal, akhir)).fetchall()
+            berikut = None
             for r in rows:
                 a = _kal_dict(r)
                 pem, kirim = [int(r[9])] + a["peserta"], []
                 for hari, kol, sudah in ((2, "ingat2", r[7]), (1, "ingat1", r[8])):
-                    if not sudah and _kal_ingat_waktu(a, hari) <= skr:
+                    if sudah:
+                        continue
+                    w = _kal_ingat_waktu(a, hari)
+                    if w <= skr:
                         kirim.append((hari, kol))
+                    elif berikut is None or w < berikut:
+                        berikut = w   # pengingat ini belum waktunya: ingat jamnya, jangan tanya database sampai saat itu
                 if not kirim:
                     continue
                 hari = min(h for h, _ in kirim)   # kalau dua-duanya tertinggal, cukup kirim yang terdekat
@@ -18803,9 +18838,12 @@ def kal_pengingat_loop():
                 if _kal_mulai(a) + timedelta(hours=1) < skr:
                     continue
                 push_kirim(pem, f"🗓️ H-{hari}: {a['judul']}", _kal_kapan(a), tautan("kalender"))
+            KAL_CEK["berikut"] = berikut
+            KAL_CEK["selesai"] = time.time()   # dicatat SESUDAH query sendiri, supaya query loop ini tidak dianggap "dipakai pihak lain"
         except Exception:
+            KAL_CEK["gagal_sampai"] = time.time() + 300   # database bermasalah (mis. kuota Neon habis): jangan diketuk tiap menit
             log.exception("pengingat kalender gagal")
-        time.sleep(300)
+        time.sleep(60)
 
 
 threading.Thread(target=kal_pengingat_loop, daemon=True, name="pengingat-kalender").start()
