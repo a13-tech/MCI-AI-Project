@@ -292,7 +292,7 @@ code.blok{display:block;font-size:13px;padding:10px 12px;border-radius:8px;backg
 .kv-lama{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--hi);border-bottom:1px solid var(--line);font-size:13.5px}
 .kv-badan{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .kv-prat{flex:1 1 auto;min-height:0;overflow:auto}
-.kv-prat.kv-prat-html{display:flex;background:#fff;overflow:hidden}
+.kv-prat.kv-prat-html{display:flex;flex-direction:column;background:#fff;overflow:hidden}
 .kv-ifr{flex:1 1 auto;width:100%;height:100%;border:0;display:block;background:#fff}
 .kv-dok{max-width:760px;margin:0 auto;padding:28px 32px 56px;font-size:16.5px;line-height:1.7}
 .kv-dok h1{font-family:"MCI Serif",Georgia,serif;font-weight:500;font-size:32px;line-height:1.2;margin:0 0 16px}
@@ -1396,8 +1396,20 @@ function kvPlaceholder() {
   t.placeholder = JENIS === "kanvas" ? (kvAktifId(obAktif()) ? "Minta perubahan pada kanvas, misalnya: ganti warnanya jadi hijau" : "Kanvas apa yang mau dibuat? Misalnya: landing page kedai kopi") : "Tanyakan apa saja kepada Cakra";
 }
 
-function kvSrcdoc(isi) {   // CSP di dalam dokumen: tidak ada jaringan, tidak ada sumber luar. iframe juga tersandbox tanpa allow-same-origin
-  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; media-src data:">`;
+// Mesin 3D untuk Kanvas: Three.js r128 (versi yang sama dengan web MCI HQ). Diambil sekali oleh halaman Cakra ini (bukan oleh pratinjau), lalu disisipkan
+// sebagai skrip biasa ke dalam dokumen pratinjau. Pratinjau tetap tanpa jaringan dan tanpa akses ke halaman Cakra.
+const KV_LIB3D = ["https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js", "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"];
+let KV_LIB_P = null, KV_PRAT_N = 0;
+const kvButuh3d = isi => /\bTHREE\b/.test(String(isi || ""));
+function kvMuatLib() {
+  if (!KV_LIB_P) KV_LIB_P = Promise.all(KV_LIB3D.map(u => fetch(u, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" }).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })))
+    .then(a => { const t = a.join("\n;\n"); if (t.length < 50000 || !/THREE/.test(t)) throw new Error("pustaka tidak utuh"); return t; })
+    .catch(e => { KV_LIB_P = null; throw e; });
+  return KV_LIB_P;
+}
+const kvTagLib = lib => "<script>" + String(lib).replace(/<\/script/gi, "<\\/script") + "<\/script>";
+function kvSrcdoc(isi, lib) {   // CSP di dalam dokumen: tidak ada jaringan, tidak ada sumber luar. iframe juga tersandbox tanpa allow-same-origin
+  const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; media-src data:">` + (lib ? kvTagLib(lib) : "");
   if (/<head(\s[^>]*)?>/i.test(isi)) return isi.replace(/<head(\s[^>]*)?>/i, m => m + csp);
   if (/<html(\s[^>]*)?>/i.test(isi)) return isi.replace(/<html(\s[^>]*)?>/i, m => m + "<head>" + csp + "</head>");
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${csp}</head><body>${isi}</body></html>`;
@@ -1438,7 +1450,7 @@ function kvMenu() {
 }
 function kvAksi(k) {
   const d = KV.d, isi = kvIsi(), nama = kvNama();
-  if (k === "html") kvUnduh(nama + ".html", isi, "text/html");
+  if (k === "html") kvUnduh(nama + ".html", kvButuh3d(isi) && !/<script[^>]+src=/i.test(isi) ? isi.replace(/<script/i, KV_LIB3D.map(u => `<script src="${u}"><\/script>\n`).join("") + "<script") : isi, "text/html");
   else if (k === "md") kvUnduh(nama + ".md", isi, "text/markdown");
   else if (k === "csv") kvUnduh(nama + ".csv", "﻿" + kvCsv(kvTabelRows(isi)), "text/csv");
   else if (k === "kode") kvUnduh(nama + "." + (KV_EKS[d.bahasa] || "txt"), isi, "text/plain");
@@ -1462,7 +1474,16 @@ function kvPrat() {
   const d = KV.d, isi = kvIsi(), box = $("#kvPrat"); box.textContent = "";
   if (d.jenis === "html") {
     box.className = "kv-prat kv-prat-html";
-    const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("referrerpolicy", "no-referrer"); f.className = "kv-ifr"; f.title = "Pratinjau " + d.judul; f.srcdoc = kvSrcdoc(isi); box.appendChild(f); return;
+    const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts allow-modals"); f.setAttribute("referrerpolicy", "no-referrer"); f.className = "kv-ifr"; f.title = "Pratinjau " + d.judul;
+    const sid = ++KV_PRAT_N;
+    if (!kvButuh3d(isi)) { f.srcdoc = kvSrcdoc(isi); box.appendChild(f); return; }
+    box.innerHTML = '<p class="kv-muat3d" role="status" style="padding:28px 20px;color:var(--mute)">Memuat mesin 3D…</p>';
+    kvMuatLib().then(lib => { if (sid !== KV_PRAT_N) return; box.textContent = ""; f.srcdoc = kvSrcdoc(isi, lib); box.appendChild(f); })
+      .catch(() => { if (sid !== KV_PRAT_N) return; box.textContent = "";   // pustaka 3D tidak terambil: halaman tetap tampil (bagian 2D jalan), dengan catatan di atasnya
+        const n = document.createElement("p"); n.className = "kv-galat3d"; n.setAttribute("role", "alert"); n.style.cssText = "margin:0;padding:10px 14px;font-size:13px;background:var(--panel2,#eef3f4);border-bottom:1px solid var(--garis,#c8d6da)";
+        n.innerHTML = 'Mesin 3D belum termuat (perlu internet), jadi bagian 3D mungkin kosong. <button type="button" class="link" id="kv3dUlang" style="min-height:30px;padding:0">Coba lagi</button>';
+        f.srcdoc = kvSrcdoc(isi); box.appendChild(n); box.appendChild(f); $("#kv3dUlang").onclick = () => kvPrat(); });
+    return;
   }
   box.className = "kv-prat";
   box.innerHTML = d.jenis === "dokumen" ? `<article class="kv-dok">${md(isi, true)}</article>` : d.jenis === "tabel" ? kvTabelHtml(isi) : `<pre class="kv-kodebox"><code>${esc(isi)}</code></pre>`;

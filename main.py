@@ -23438,7 +23438,22 @@ RINGKAS: 1-2 kalimat untuk obrolan tentang apa yang kamu buat atau ubah
 
 Aturan jenis html:
 - Satu berkas lengkap: <!doctype html>, <html lang="id">, <meta charset>, <meta name="viewport">, semua CSS di <style>, JS (kalau perlu) di <script>.
-- Tanpa CDN, tanpa font atau gambar dari internet, tanpa fetch atau XMLHttpRequest, tanpa form yang mengirim ke luar. Gambar hanya SVG inline, data URI, atau emoji.
+- Tanpa CDN dan tanpa <script src>, tanpa font atau gambar dari internet, tanpa fetch atau XMLHttpRequest, tanpa form yang mengirim ke luar, tanpa memuat berkas luar (STL, OBJ, gambar). Gambar hanya SVG inline, data URI, atau emoji. Semua data (angka, daftar, titik grafik) ditulis langsung di dalam halaman.
+- Satu-satunya pustaka yang ada: Three.js r128 sebagai variabel global THREE beserta THREE.OrbitControls. Keduanya DISISIPKAN OTOMATIS kalau skripmu memakai kata THREE, jadi jangan menulis tag <script src>. Pustaka lain (Chart.js, D3, jQuery, Tailwind, dan sebagainya) tidak ada: gambar grafik sendiri dengan SVG atau <canvas>.
+Aturan halaman interaktif (dasbor, viewer, simulasi, replay):
+- Buat benar-benar bisa dipakai: kontrol nyata (slider, tombol putar dan jeda, pilihan kecepatan, tab, saklar, klik untuk detail) yang mengubah tampilan, bukan hiasan. Beri keadaan awal yang langsung menarik tanpa perlu klik.
+- Pisahkan data dari tampilan: satu objek atau array data di bagian atas skrip, lalu fungsi render yang membaca data itu. Angka yang tampil harus berasal dari data, bukan ditulis ulang di banyak tempat.
+- Grafik dibuat dengan SVG atau canvas: sumbu berlabel dengan satuan, judul, dan nilai muncul saat disorot atau diketuk. Kartu angka: angka besar, keterangan kecil di bawahnya.
+- Animasi atau replay memakai requestAnimationFrame dengan waktu dari performance.now(), bukan setInterval; sediakan tombol jeda, penggeser waktu, dan pilihan kecepatan.
+- HP dan layar sentuh: semua kontrol minimal 44px, tata letak jadi satu kolom di bawah 720px, canvas mengikuti lebar wadah dan menyesuaikan diri saat ukuran berubah.
+- Angka teknis (massa, panjang, kecepatan, gaya) harus konsisten dan masuk akal. Kalau datanya perkiraan atau simulasi, tulis jelas di halaman sebagai catatan kecil dan jangan mengaku sebagai data uji nyata.
+Aturan 3D (kalau diminta model atau viewer 3D):
+- Susun model dari bentuk dasar THREE (CylinderGeometry, ConeGeometry, LatheGeometry, SphereGeometry, BoxGeometry, ExtrudeGeometry dengan Shape untuk sirip). Kelompokkan per bagian dalam THREE.Group bernama supaya bisa dipilih, disembunyikan, atau dipisah (animasi bongkar).
+- Kerangka wajib: THREE.Scene, PerspectiveCamera, WebGLRenderer({antialias:true}) yang ditempel ke elemen wadah; renderer.setPixelRatio(Math.min(devicePixelRatio,2)); ukuran diambil dari wadah dan diperbarui lewat ResizeObserver; AmbientLight dan DirectionalLight; THREE.OrbitControls(camera, renderer.domElement) dengan enableDamping dan controls.update() di tiap frame; tombol Reset kamera.
+- Klik atau ketuk sebuah bagian memakai THREE.Raycaster, lalu tampilkan nama dan datanya di panel samping.
+- Buat renderer di dalam try/catch. Kalau WebGL tidak tersedia, tampilkan pesan singkat di wadah, jangan biarkan kosong.
+- Jangan memakai STLLoader, OBJLoader, GLTFLoader, atau TextureLoader karena tidak ada. Kalau pengguna menyebut berkas STL atau OBJ, tulis di catatan halaman bahwa bentuknya perkiraan dari bentuk dasar.
+- Utamakan yang jalan dan rapi daripada panjang: halaman interaktif lengkap sekitar 600 sampai 900 baris sudah cukup. Selesaikan sampai tag </html> penutup.
 - Desain harus rapi dan modern: satu palet 3-4 warna (utama, netral gelap, netral terang, satu aksen) dengan kontras teks minimal 4,5:1; font system-ui dengan skala jelas (judul 32-48px, isi 16-18px, line-height 1.5-1.7);
   jarak lega berkelipatan 8px; lebar isi maksimal sekitar 1080px dan rata tengah; bagian dipisah padding 56-96px; sudut membulat konsisten dan bayangan halus tanpa dekorasi berlebihan.
 - Responsif (flex atau grid, clamp(), media query untuk layar 720px ke bawah). Tombol dan area ketuk minimal 44px, fokus keyboard terlihat.
@@ -23639,7 +23654,7 @@ def api_cakra_kanvas_buat():
     k = _kv_wajib()
     _kv_potong(k, "baru")
     try:
-        h = _kv_parse(_kv_panggil(KANVAS_SISTEM, "Permintaan pengguna:\n" + pesan, 12000))
+        h = _kv_parse(_kv_panggil(KANVAS_SISTEM, "Permintaan pengguna:\n" + pesan, 16000))
         if not h:
             raise ValueError("Hasilnya terpotong karena terlalu panjang. Coba minta yang lebih ringkas, atau pecah jadi beberapa kanvas.")
         salah = _kv_valid(h["jenis"], h["isi"])
