@@ -4233,7 +4233,12 @@ def sp_payload(r):
         e = st.setdefault(x["anggota"], {"anggota": x["anggota"], "nama": x["nama"], "level": 0, "jumlah": 0, "terakhir": ""})
         e["level"] = max(e["level"], x["level"]); e["jumlah"] += 1; e["terakhir"] = max(e["terakhir"], x["tanggal"])
     surat = semua if adm else [x for x in semua if x["anggota"] == mid]   # isi surat: hanya CEO & penerimanya
-    return {"surat": surat, "status": sorted(st.values(), key=lambda e: (-e["level"], e["nama"].lower())), "edit": adm}
+    out = {"surat": surat, "status": sorted(st.values(), key=lambda e: (-e["level"], e["nama"].lower())), "edit": adm}
+    if adm:   # pilihan penerima SP: hanya id + nama + level SP aktif, TANPA token (tidak perlu PIN Panel CEO)
+        out["anggota"] = sorted(({"id": int(m["id"]), "nama": m.get("nama_lengkap") or m["nama"],
+                                  "sp": (st.get(int(m["id"])) or {}).get("level", 0)}
+                                 for m in MEMBERS.values() if m.get("aktif")), key=lambda e: e["nama"].lower())
+    return out
 
 
 @app.route("/api/sp", methods=["GET", "POST"])

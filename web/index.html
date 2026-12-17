@@ -3480,9 +3480,10 @@ async function loadSP(d) {
     d = d || await api("/api/sp");
     $("#spForm").hidden = !d.edit;
     if (d.edit) {
-      if (!AGD) { try { AGD = await api("/api/anggota"); } catch (e) {} }
-      const sel = $("#spAng"), cur = sel.value;
-      sel.innerHTML = (AGD ? AGD.items : []).filter(m => m.aktif).map(m => `<option value="${m.id}">${esc(m.nama)}${m.sp ? " (SP " + m.sp + ")" : ""}</option>`).join("");
+      // Daftar penerima dikirim /api/sp sendiri (tanpa token), jadi tidak bergantung pada PIN Panel CEO.
+      const sel = $("#spAng"), cur = sel.value, ags = d.anggota || [];
+      sel.innerHTML = ags.length ? '<option value="">Pilih anggota…</option>' + ags.map(m => `<option value="${m.id}">${esc(m.nama)}${m.sp ? " (SP " + m.sp + ")" : ""}</option>`).join("")
+                                 : '<option value="">Belum ada anggota aktif</option>';
       if (cur) sel.value = cur;
     }
     const sayaLv = ME.anggota ? (d.status.find(x => x.anggota === ME.anggota.id) || {}).level : 0;
