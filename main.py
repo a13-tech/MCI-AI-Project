@@ -4409,9 +4409,10 @@ IZIN_PILIHAN["absen_kelola"] = "Kelola absen harian & setujui izin"
 IZIN_PILIHAN["mitra_kelola"] = "Kelola Database Mitra"
 IZIN_PILIHAN["alat_kelola"] = "Kelola Peminjaman Alat"
 IZIN_PILIHAN["stok_kelola"] = "Kelola Stok (tambah, ubah jumlah, hapus barang)"
+IZIN_PILIHAN["kpi_kelola"] = "Isi & kelola Nilai KPI anggota"
 IZIN_BARU_DEFAULT = {   # berlaku walau struktur sudah pernah disimpan CEO (izin ini baru ada)
-    "manager": {"rapat_kelola", "tugas_kelola", "umum_kelola", "proyek_kelola", "konten_kelola", "absen_kelola", "mitra_kelola", "alat_kelola"},
-    "pj": {"rapat_kelola", "tugas_kelola", "proyek_kelola", "alat_kelola"},
+    "manager": {"rapat_kelola", "tugas_kelola", "umum_kelola", "proyek_kelola", "konten_kelola", "absen_kelola", "mitra_kelola", "alat_kelola", "kpi_kelola"},
+    "pj": {"rapat_kelola", "tugas_kelola", "proyek_kelola", "alat_kelola", "kpi_kelola"},
     "sekretaris": {"rapat_kelola", "umum_kelola", "absen_kelola", "alat_kelola"},
     "bendahara": {"umum_kelola", "mitra_kelola"},
     "designer": {"konten_kelola"},
@@ -4633,6 +4634,8 @@ def rk_payload(jenis, r):
         items = [x for x in items if x.get("terlapor") == me]
     if jenis == "putusan" and not dewan:
         items = [x for x in items if not x.get("rahasia")]
+    if jenis == "kpi" and not boleh(r, "kpi_kelola"):   # anggota hanya melihat nilainya sendiri
+        items = [x for x in items if me is not None and x.get("anggota") == me]
     for x in items:
         e = rk_edit_fields(jenis, x, r)
         x["_edit"] = e
@@ -4641,6 +4644,10 @@ def rk_payload(jenis, r):
            "buat": boleh(r, JENIS[jenis]["tulis"]) or (JENIS[jenis].get("buat") == "anggota" and me is not None), "dana_maks": DANA_PROYEK_MAKS if jenis == "proyek" else None, "bendahara": is_admin(r) or can("kas_edit", r),
            "saya": me, "anggota": [{"id": m["id"], "nama": m["nama"]} for m in sorted(MEMBERS.values(), key=lambda m: m["nama"].lower()) if m["aktif"]],
            "divisi": [[k, v] for k, v in DIVISI.items()], "hari_ini": today()}
+    if jenis == "kpi":
+        out["ringkas"] = kpi_ringkas(items)
+        out["komponen"] = KPI_KOMPONEN
+        out["batas"] = {"lulus": KPI_LULUS, "plus_nilai": KPI_PLUS_NILAI, "plus_proyek": KPI_PLUS_PROYEK}
     if jenis == "proyek":
         out["tunggak"] = {str(k): v for k, v in rk_tunggak().items()}
     if jenis == "mitra":
@@ -4690,6 +4697,10 @@ def rk_setelah(jenis, x, lama, r):
     if jenis == "agenda" and lama is None:
         siapa = sorted(m["id"] for m in MEMBERS.values() if m["aktif"] and (not x.get("divisi") or x["divisi"] in m["divisi"]))
         inbox_kirim(siapa, "agenda", f"🗓️ Rapat: {x['judul']}", f"{x['tanggal']}" + (f" {x['jam']}" if x.get("jam") else "") + (f" · {x['tempat']}" if x.get("tempat") else "") + (f"\n\n{x['agenda']}" if x.get("agenda") else ""), sid)
+    if jenis == "kpi" and x.get("anggota") is not None and (lama is None or lama.get("nilai") != x.get("nilai")):
+        n = x.get("nilai") or 0
+        ket = " Nilaimu di bawah 7, jadi masuk tahap peninjauan ulang oleh CEO." if n < KPI_LULUS else ""
+        inbox_kirim([x["anggota"]], "kpi", f"\U0001f4ca Nilai KPI {x.get('bulan')}: {n:g}", "Rincian nilaimu ada di halaman Nilai KPI." + ket, sid)
     if jenis == "sidang" and lama is None and x.get("terlapor"):
         inbox_kirim([x["terlapor"]], "sidang", "⚖️ Kamu dilaporkan melanggar UU MCI", "Buka halaman Pelanggaran & Sidang untuk membaca kronologi dan menulis pembelaan (Pasal 18 ayat 2: hak membela diri).", sid)
     if jenis == "sidang" and x.get("status") == "diputus" and (lama is None or lama.get("status") != "diputus"):
@@ -4700,6 +4711,66 @@ def rk_setelah(jenis, x, lama, r):
                                   "pasal": x.get("pasal"), "isi": (x.get("putusan") or "") + (f"\n\nSanksi: {sk}" if sk else ""), "rahasia": False, "ref_sidang": sid}, r)
 
 
+# ---- Nilai KPI anggota (rapat evaluasi 18 Des 2026) -------------------------------------------------------------------
+# Diisi CEO, Manager, dan PJ per bulan. Sistem hanya MENANDAI (skor 0, nilai di bawah 7); CEO yang memutuskan, tidak ada yang dikeluarkan otomatis.
+# Plus gratis di Cakra: layak kalau nilai bulan itu di atas 8 DAN sudah ikut minimal 3 proyek (pemilik atau anggota tim).
+KPI_KOMPONEN = [("kehadiran", "Kehadiran & disiplin jadwal"), ("ketepatan", "Ketepatan waktu proyek"), ("kontribusi", "Kontribusi nyata"), ("kepatuhan", "Kepatuhan aturan & komunikasi")]
+KPI_LULUS, KPI_PLUS_NILAI, KPI_PLUS_PROYEK = 7, 8, 3
+JENIS["kpi"] = {"judul": "Nilai KPI Anggota", "tulis": "kpi_kelola", "lihat": "anggota", "fields": [
+    F("anggota", "Anggota yang dinilai", "anggota", wajib=True), F("bulan", "Bulan penilaian (contoh 2026-12)", wajib=True, maks=7),
+    *[F(k, f"{n} (0\u201310)", "angka", wajib=True, maks=99) for k, n in KPI_KOMPONEN],   # batas 0-10 dijaga kpi_cek (ditolak, bukan dipotong diam-diam)
+    F("catatan", "Catatan penilai", "area", maks=2000),
+    {**F("nilai", "Nilai akhir", "angka", maks=10), "sistem": True}, {**F("penanda", "Penanda", maks=20), "sistem": True}]}
+
+
+def kpi_proyek_ikut(mid):
+    """Jumlah proyek yang diikuti anggota (pemilik atau anggota tim), proyek apa pun statusnya."""
+    return sum(1 for x in rk_rows("proyek") if x.get("pj") == mid or mid in (x.get("tim") or []))
+
+
+def kpi_cek(data, lama, r):
+    import re as _re
+    b = str(data.get("bulan") or "").strip()
+    if not _re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", b):
+        return "Bulan harus berformat tahun-bulan, contoh 2026-12."
+    data["bulan"] = b
+    nil = []
+    for k, n in KPI_KOMPONEN:
+        try:
+            v = float(data.get(k))
+        except (TypeError, ValueError):
+            return f"Nilai {n} harus angka 0 sampai 10."
+        if not 0 <= v <= 10:
+            return f"Nilai {n} harus antara 0 dan 10."
+        data[k] = int(v) if v == int(v) else round(v, 1)
+        nil.append(v)
+    data["nilai"] = round(sum(nil) / len(nil), 2)
+    data["penanda"] = "nol" if data["nilai"] == 0 else "tinjau" if data["nilai"] < KPI_LULUS else ""
+    for x in rk_rows("kpi"):
+        if lama and x.get("anggota") == lama.get("anggota") and x.get("bulan") == lama.get("bulan"):
+            continue   # entri yang sedang diubah itu sendiri
+        if x.get("anggota") == data.get("anggota") and x.get("bulan") == b:
+            return "Anggota ini sudah punya nilai untuk bulan tersebut. Ubah entri yang ada."
+    return None
+
+
+def kpi_ringkas(items):
+    """Rekap per anggota dari nilai terbaru: penanda tinjauan dan kelayakan Plus gratis."""
+    per = {}
+    for x in items:
+        a = x.get("anggota")
+        if a is None:
+            continue
+        if a not in per or x.get("bulan", "") > per[a].get("bulan", ""):
+            per[a] = x
+    out = []
+    for a, x in per.items():
+        n, pr = x.get("nilai") or 0, kpi_proyek_ikut(a)
+        out.append({"anggota": a, "nama": _nm(a), "bulan": x.get("bulan"), "nilai": n, "penanda": x.get("penanda") or "", "proyek": pr,
+                    "plus": bool(n > KPI_PLUS_NILAI and pr >= KPI_PLUS_PROYEK)})
+    return sorted(out, key=lambda z: (-z["nilai"], z["nama"].lower()))
+
+
 DANA_PROYEK_MAKS = 75000   # Peraturan Kas Pasal 7
 
 
@@ -4707,6 +4778,8 @@ def rk_cek(jenis, data, lama, r):
     """Aturan khusus sebelum disimpan. Kembalikan pesan error atau None (data boleh diubah di sini)."""
     if jenis == "titipan":
         return titip_cek(data, lama, r)
+    if jenis == "kpi":
+        return kpi_cek(data, lama, r)
     if jenis == "alat":
         if not data.get("peminjam"):
             data["tgl_pinjam"], data["tenggat"] = "", ""
