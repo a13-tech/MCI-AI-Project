@@ -4628,6 +4628,7 @@ IZIN_PILIHAN["mitra_kelola"] = "Kelola Database Mitra"
 IZIN_PILIHAN["alat_kelola"] = "Kelola Peminjaman Alat"
 IZIN_PILIHAN["stok_kelola"] = "Kelola Stok (tambah, ubah jumlah, hapus barang)"
 IZIN_PILIHAN["kpi_kelola"] = "Isi & kelola Nilai KPI anggota"
+IZIN_PILIHAN["lamaran_kelola"] = "Lihat & urus lamaran Gabung MCI"
 IZIN_BARU_DEFAULT = {   # berlaku walau struktur sudah pernah disimpan CEO (izin ini baru ada)
     "manager": {"rapat_kelola", "tugas_kelola", "umum_kelola", "proyek_kelola", "konten_kelola", "absen_kelola", "mitra_kelola", "alat_kelola", "kpi_kelola"},
     "pj": {"rapat_kelola", "tugas_kelola", "proyek_kelola", "alat_kelola", "kpi_kelola"},
@@ -4808,6 +4809,8 @@ def rk_bisa_lihat(jenis, r):
     lv = JENIS[jenis]["lihat"]
     if lv == "anggota":
         return is_admin(r) or mid_of(r) is not None
+    if lv == "admin":   # data pelamar (kontak pribadi): khusus CEO atau yang diberi izin lamaran_kelola
+        return boleh(r, "lamaran_kelola")
     if lv == "sidang":   # Dewan melihat semua; terlapor hanya kasusnya sendiri (disaring di rk_payload)
         return is_admin(r) or mid_of(r) is not None
     return bool(r)
@@ -11807,9 +11810,9 @@ def _pf_halaman(judul, desk, path, isi, ld):
              ".pf li{background:#fff;border:1px solid #E6E0D2;border-radius:14px;overflow:hidden}.pf a{color:inherit;text-decoration:none;display:block}.pf img{width:100%;aspect-ratio:16/10;object-fit:cover;background:#E9E3D3;display:block}"
              ".pf div{padding:12px 14px}.pf b{display:block;color:var(--n);font-size:17px}.pf span{color:var(--m);font-size:13.5px}.hero{width:100%;border-radius:14px;margin:6px 0 14px;max-height:420px;object-fit:cover}"
              ".bc{font-size:13.5px;color:var(--m)}.bc a{color:var(--n)}</style></head><body>"
-           f'<header><img src="/aset/logo-mci-192.webp" width="56" height="56" alt="Logo MCI"><div><p class="ey">Portofolio</p><h1>{e(judul.split(" | ")[0])}</h1>'
+           f'<header><img src="/aset/logo-mci-192.webp" width="56" height="56" alt="Logo MCI"><div><p class="ey">{"Rekrutmen" if path == "/gabung" else "Pesan jasa" if path == "/pesan" else "Portofolio"}</p><h1>{e(judul.split(" | ")[0])}</h1>'
            f'<p class="sub">Mahardika Cakrawala Indonesia · {e(SEO["kota"])}, {e(SEO["provinsi"])}</p></div></header><main>{isi}'
-           f'<section><p class="ln"><a href="/profil">Profil MCI</a><a href="/portofolio">Semua proyek</a><a href="/produk">Katalog produk</a><a href="/pesan">Pesan jasa</a></p></section></main>'
+           f'<section><p class="ln"><a href="/profil">Profil MCI</a><a href="/portofolio">Semua proyek</a><a href="/produk">Katalog produk</a><a href="/pesan">Pesan jasa</a><a href="/gabung">Gabung MCI</a></p></section></main>'
            f'<footer>© {datetime.now(WIB).year} Mahardika Cakrawala Indonesia (MCI)</footer></body></html>')
     return Response(doc, mimetype="text/html", headers={"Cache-Control": "public, max-age=600", "X-Content-Type-Options": "nosniff"})
 
@@ -11937,6 +11940,98 @@ def api_publik_pesan():
     return jsonify({"ok": True, "pesan": "Pesanan terkirim. Tim MCI akan menghubungi kamu lewat kontak yang kamu tulis."})
 
 
+# ---- Gabung MCI: lowongan relawan peneliti AI tanpa bayaran (18 Des 2026) -----------------------------------------------
+GABUNG_BIDANG = ["Riset & evaluasi model AI", "Data, prompt, dan uji kualitas jawaban", "Keamanan, etika, dan keandalan AI", "Aerospace, elektronika, atau bidang STEAM lain"]
+GABUNG_PER_IP = int(os.getenv("GABUNG_PER_IP", "2"))
+JENIS["lamaran"] = {"judul": "Lamaran Gabung MCI", "tulis": "lamaran_kelola", "lihat": "admin", "fields": [
+    F("nama", "Nama", wajib=True, maks=60), F("kontak", "Kontak (WhatsApp atau email)", wajib=True, maks=80),
+    F("bidang", "Bidang minat", "pilih", opsi=[[b, b] for b in GABUNG_BIDANG], bawaan=GABUNG_BIDANG[0]),
+    F("pengalaman", "Pengalaman", "area", maks=1500), F("waktu", "Waktu per minggu", maks=40), F("tautan", "Tautan portofolio (opsional)", maks=200),
+    F("motivasi", "Alasan ingin bergabung", "area", maks=1500),
+    F("status", "Status", "pilih", opsi=[["baru", "Baru masuk"], ["dihubungi", "Sudah dihubungi"], ["diterima", "Diterima"], ["ditolak", "Tidak lanjut"]], bawaan="baru"),
+    F("catatan", "Catatan CEO", "area", maks=1500), {**F("iph", "Penanda perangkat", maks=80), "sistem": True}]}
+
+
+def gabung_halaman_isi(e, ig):
+    opsi = "".join(f"<option>{e(x)}</option>" for x in GABUNG_BIDANG)
+    return (
+        '<section><p class="lead">MCI (Mahardika Cakrawala Indonesia) membuka tempat untuk <b>relawan peneliti AI</b>. Posisi ini <b>tidak berbayar</b>. '
+        'Kami jujur sejak awal supaya yang melamar memang yang tertarik pada pengalaman, bukan bayaran.</p></section>'
+        '<section><h2>Apa yang kamu kerjakan</h2><p>Membantu menguji dan menilai jawaban asisten riset MCI Cakra, menyusun skenario uji dan prompt, mencatat temuan kualitas dan keamanan, '
+        'lalu mengusulkan perbaikan. Komitmen sekitar 3 sampai 5 jam per minggu selama 2 sampai 3 bulan, bisa dikerjakan dari mana saja.</p></section>'
+        '<section><h2>Yang kamu dapat</h2><ul>'
+        '<li>Sertifikat kontribusi resmi berkop MCI</li><li>Pengalaman mengerjakan proyek AI nyata yang bisa masuk portofoliomu</li>'
+        '<li>Namamu bisa dicantumkan sebagai kontributor kalau kamu setuju</li><li>Surat rekomendasi untuk kontributor yang kinerjanya baik</li>'
+        '<li>Akses Cakra Plus gratis kalau nilai kinerja bulananmu di atas 8 dan kamu sudah ikut minimal 3 proyek</li></ul></section>'
+        '<section><h2>Cara menilai</h2><p>Kinerja dinilai tiap bulan dengan rapor KPI (skor 0 sampai 10). Nilai di bawah 7 ditinjau ulang oleh pimpinan MCI, dan kontribusi yang kosong sama sekali selama satu bulan penuh juga ditinjau. Keputusan akhir selalu diambil pimpinan MCI.</p></section>'
+        '<section><h2>Daftar</h2><form id="f" class="fp" autocomplete="on">'
+        '<label>Nama<input name="nama" maxlength="60" required placeholder="Nama lengkap atau panggilan"></label>'
+        '<label>Kontak (WhatsApp atau email)<input name="kontak" maxlength="80" required placeholder="0812xxxxxxx atau nama@email.com"></label>'
+        f'<label>Bidang minat<select name="bidang" required>{opsi}</select></label>'
+        '<label>Waktu per minggu<input name="waktu" maxlength="40" required placeholder="contoh: 4 jam"></label>'
+        '<label class="w">Pengalaman atau yang pernah kamu pelajari<textarea name="pengalaman" rows="4" maxlength="1500" required placeholder="Proyek, kursus, riset, atau bahasa pemrograman yang kamu kuasai."></textarea></label>'
+        '<label class="w">Kenapa kamu ingin bergabung?<textarea name="motivasi" rows="4" maxlength="1500" required placeholder="Ceritakan singkat."></textarea></label>'
+        '<label class="w">Tautan portofolio atau GitHub (boleh kosong)<input name="tautan" maxlength="200" placeholder="https://"></label>'
+        '<label class="w ck"><input type="checkbox" name="paham" value="ya" required> Saya paham posisi ini tidak berbayar.</label>'
+        '<label class="hp" aria-hidden="true">Situs web<input name="situs" tabindex="-1" autocomplete="off"></label>'
+        '<button type="submit">Kirim lamaran</button><p id="st" role="status"></p></form></section>'
+        f'<section><p class="bc">Pertanyaan? Hubungi MCI lewat Instagram {e(ig)}. Data di formulir ini hanya dipakai pimpinan MCI untuk menghubungi kamu soal lamaran.</p></section>'
+        "<style>.fp{display:grid;gap:12px;grid-template-columns:1fr 1fr;background:#fff;border:1px solid #E6E0D2;border-radius:14px;padding:18px}.fp label{display:grid;gap:5px;font-size:14px;font-weight:600;color:var(--n)}"
+        ".fp .w,.fp button,.fp #st{grid-column:1/-1}.fp input,.fp select,.fp textarea{font:inherit;padding:10px 12px;border:1px solid #CFC8B8;border-radius:10px;background:#fff;color:var(--t);width:100%}"
+        ".fp .ck{display:flex;align-items:center;gap:8px;font-weight:500}.fp .ck input{width:auto}"
+        ".fp button{background:var(--n);color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-weight:700;cursor:pointer;min-height:44px}.fp button:disabled{opacity:.6}.fp #st{margin:0;font-size:14.5px}"
+        ".hp{position:absolute;left:-9999px;height:0;overflow:hidden}@media(max-width:640px){.fp{grid-template-columns:1fr}}</style>"
+        "<script>const f=document.getElementById('f'),st=document.getElementById('st');f.addEventListener('submit',async ev=>{ev.preventDefault();const b=f.querySelector('button');b.disabled=true;st.style.color='';st.textContent='Mengirim...';"
+        "try{const r=await fetch('/api/publik/gabung',{method:'POST',headers:{'Content-Type':'application/json','X-MCI':'1'},body:JSON.stringify(Object.fromEntries(new FormData(f)))});const d=await r.json();"
+        "if(!r.ok)throw new Error(d.error||'Gagal mengirim');f.reset();st.style.color='#1E7B4A';st.textContent=d.pesan;}catch(e){st.style.color='#B42318';st.textContent=e.message;}b.disabled=false;});</script>")
+
+
+@app.route("/gabung")
+def halaman_gabung():
+    e = lambda v: _esc_html(str(v or ""))
+    k = kontak_mci()
+    if not fitur_on("gabung_mci"):
+        return _pf_halaman("Gabung MCI | Mahardika Cakrawala Indonesia", "Pendaftaran relawan MCI sedang ditutup.", "/gabung",
+                           f'<section><p class="lead">Pendaftaran relawan peneliti AI sedang ditutup. Pantau Instagram {e(k["ig"])} untuk pembukaan berikutnya.</p></section>', None)
+    ld = {"@context": "https://schema.org", "@type": "WebPage", "name": "Gabung MCI", "url": SITE_URL + "/gabung", "isPartOf": {"@id": SITE_URL + "/#organisasi"}}
+    return _pf_halaman("Gabung MCI: Relawan Peneliti AI | Mahardika Cakrawala Indonesia", "Lowongan relawan peneliti AI di Mahardika Cakrawala Indonesia (MCI). Tidak berbayar, dengan sertifikat dan pengalaman proyek nyata.",
+                       "/gabung", gabung_halaman_isi(e, k["ig"]), ld)
+
+
+@app.route("/api/publik/gabung", methods=["POST"])
+def api_publik_gabung():
+    if not fitur_on("gabung_mci"):
+        return jsonify({"error": "Pendaftaran sedang ditutup."}), 403
+    d = request.get_json(silent=True) or {}
+    if str(d.get("situs") or "").strip():   # kolom jebakan untuk bot
+        return jsonify({"ok": True, "pesan": "Lamaran terkirim. Pimpinan MCI akan menghubungi kamu."})
+    bersih = lambda v, n: re.sub(r"[ \t]+", " ", str(v or "")).strip()[:n]
+    area = lambda v, n: str(v or "").replace("\r", "").strip()[:n]
+    nama, kontak, bidang, waktu, tautan = bersih(d.get("nama"), 60), bersih(d.get("kontak"), 80), bersih(d.get("bidang"), 100), bersih(d.get("waktu"), 40), bersih(d.get("tautan"), 200)
+    pengalaman, motivasi = area(d.get("pengalaman"), 1500), area(d.get("motivasi"), 1500)
+    if len(nama) < 2:
+        return jsonify({"error": "Tulis namamu dulu"}), 400
+    if not (re.search(r"\d{8,}", re.sub(r"[\s+().-]", "", kontak)) or re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", kontak)):
+        return jsonify({"error": "Kontak harus nomor WhatsApp atau email yang benar"}), 400
+    if bidang not in GABUNG_BIDANG:
+        return jsonify({"error": "Pilih bidang dari daftar"}), 400
+    if tautan and not re.match(r"^https?://", tautan):
+        return jsonify({"error": "Tautan harus diawali http:// atau https://"}), 400
+    if len(waktu) < 1 or len(pengalaman) < 15 or len(motivasi) < 15:
+        return jsonify({"error": "Lengkapi waktu, pengalaman, dan alasanmu (minimal 15 huruf untuk dua isian panjang)"}), 400
+    if str(d.get("paham") or "") != "ya":
+        return jsonify({"error": "Centang dulu bahwa kamu paham posisi ini tidak berbayar"}), 400
+    ih = _ip_hash(client_ip())
+    with _KLOCK:
+        sejak = (datetime.now(WIB) - timedelta(hours=24)).isoformat(timespec="seconds")
+        if sum(1 for x in rk_rows("lamaran") if x.get("iph") == ih and str(x.get("dibuat") or "") >= sejak) >= GABUNG_PER_IP:
+            return jsonify({"error": "Lamaranmu sudah kami terima. Pimpinan MCI akan menghubungi kamu, atau coba lagi besok."}), 429
+        sid = rk_simpan_raw("lamaran", {"nama": nama, "kontak": kontak, "bidang": bidang, "pengalaman": pengalaman, "waktu": waktu, "tautan": tautan, "motivasi": motivasi,
+                                        "status": "baru", "catatan": "", "iph": ih}, "viewer")
+    inbox_kirim([0], "lamaran", f"\U0001f4e5 Lamaran Gabung MCI: {nama}", f"{bidang} \u00b7 {kontak}\n{waktu}\n\nBuka web \u2192 Lamaran Gabung MCI.", sid)
+    return jsonify({"ok": True, "pesan": "Lamaran terkirim. Pimpinan MCI akan menghubungi kamu lewat kontak yang kamu tulis."})
+
+
 @app.route("/api/pesanan-luar", methods=["GET", "POST"])
 def api_pesanan_luar():
     r = role()
@@ -11965,7 +12060,7 @@ def api_pesanan_luar():
 
 @app.route("/robots.txt")
 def robots_txt():
-    isi = ("User-agent: *\nAllow: /$\nAllow: /profil\nAllow: /portofolio\nAllow: /pesan\nAllow: /produk\nAllow: /llms.txt\nAllow: /aset/\n"
+    isi = ("User-agent: *\nAllow: /$\nAllow: /profil\nAllow: /portofolio\nAllow: /pesan\nAllow: /gabung\nAllow: /produk\nAllow: /llms.txt\nAllow: /aset/\n"
            "Disallow: /api/\nDisallow: /surat/\nDisallow: /login\nDisallow: /*?k=\nDisallow: /invoice/\n\n"
            "# Bot AI (ChatGPT, Gemini, Claude, Perplexity) boleh membaca halaman publik yang sama\n"
            "User-agent: GPTBot\nUser-agent: OAI-SearchBot\nUser-agent: ChatGPT-User\nUser-agent: Google-Extended\nUser-agent: ClaudeBot\nUser-agent: Claude-SearchBot\nUser-agent: PerplexityBot\n"
@@ -11977,7 +12072,7 @@ def robots_txt():
 @app.route("/sitemap.xml")
 def sitemap_xml():
     hi = today()
-    url = [("/profil", "1.0", "weekly"), ("/portofolio", "0.8", "weekly"), ("/pesan", "0.7", "monthly"), ("/", "0.6", "weekly"), ("/produk", "0.7", "daily")]
+    url = [("/profil", "1.0", "weekly"), ("/portofolio", "0.8", "weekly"), ("/pesan", "0.7", "monthly"), ("/gabung", "0.6", "monthly"), ("/", "0.6", "weekly"), ("/produk", "0.7", "daily")]
     url += [(f"/portofolio/{x['id']}", "0.7", "monthly") for x in portofolio()]
     url += [("/cakra", "0.8", "weekly")] + [(f"/cakra/{k}", "0.6", "weekly") for k, _ in CK_HAL_NAV] + [("/cakra/syarat", "0.3", "yearly")]   # halaman publik MCI Cakra
     isi = ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
@@ -16067,6 +16162,7 @@ FITUR_DAFTAR = [
     ("absen", "Absen", "Menu Absen, pengingat, hitungan bolos, dikeluarkan otomatis karena bolos, nilai absen di Skor, kuis absen"),
     ("pusat_info", "Pusat Info publik", "Tanya-jawab AI untuk tamu"),
     ("pesan_jasa", "Pesan Jasa", "Form /pesan untuk orang luar"),
+    ("gabung_mci", "Lowongan Gabung MCI", "Halaman /gabung dan formulir lamaran relawan peneliti AI"),
     ("studio3d", "Studio 3D", "Membuat model 3D baru (web dan Telegram)"),
     ("studio_gambar", "Studio Gambar", "Membuat gambar AI baru"),
     ("laporan_pagi", "Laporan Pagi", "Laporan otomatis tiap pagi"),

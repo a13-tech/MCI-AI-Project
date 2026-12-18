@@ -1230,6 +1230,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv" data-p="sidang">Pelanggaran &amp; Sidang</button>
  <button class="nv" data-p="putusan">Arsip Putusan</button>
  <button class="nv" data-p="kpi">Nilai KPI</button>
+ <button class="nv" data-p="lamaran">Lamaran Gabung MCI</button>
  <button class="nv" data-p="sp">Surat Peringatan</button>
  <button class="nv" data-p="kpi">KPI Anggota</button>
  <button class="nv" data-p="blacklist">Blacklist</button>
@@ -1927,6 +1928,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <section id="p-sidang" class="pg" hidden><div id="rk-sidang"></div></section>
  <section id="p-putusan" class="pg" hidden><div id="rk-putusan"></div></section>
  <section id="p-kpi" class="pg" hidden><div id="rk-kpi"></div></section>
+ <section id="p-lamaran" class="pg" hidden><div id="rk-lamaran"></div></section>
  <section id="p-surat" class="pg" hidden>
   <div class="ey">Khusus CEO</div><h1>Buat Surat</h1>
   <p class="mu" style="max-width:760px">Semua surat resmi keluar dengan kop MCI (A4, siap cetak). Pilih jenis surat, isian otomatis terisi dan tetap bisa diubah. Salin linknya atau kirim lewat WhatsApp; penerima membuka tanpa login dan bisa menyimpannya sebagai PDF. Surat yang dicabut tetap bisa dibuka, tetapi bertanda tidak berlaku.</p>
@@ -2677,7 +2679,7 @@ function show(p) {
   if (p === "sp") loadSP();
   if (p === "kpi") kpiMuat();
   if (p === "uu") loadUU();
-  if (["pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "titipan", "konten", "sidang", "putusan", "kpi"].includes(p)) loadRK(p);
+  if (["pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "titipan", "konten", "sidang", "putusan", "kpi", "lamaran"].includes(p)) loadRK(p);
   if (p === "skor") skMuat();
   if (p === "beranda") brMuat();
   if (p === "arsip") arMuat();
@@ -3648,6 +3650,7 @@ const RK_INFO = {
   konten: ["Konten & karya", "Jadwal Konten", "Kalender posting Instagram dan TikTok: dari ide, draf, siap tayang, sampai hasil tayangnya.", "Tambah konten"],
   sidang: ["Hukum & disiplin", "Pelanggaran & Sidang", "Laporan pelanggaran UU MCI. Terlapor berhak membela diri sebelum sanksi ditetapkan (Pasal 18). Hanya Dewan, CEO, dan terlapor yang bisa melihat kasusnya.", "Laporkan pelanggaran"],
   kpi: ["Evaluasi kinerja", "Nilai KPI", "Rapor kinerja bulanan anggota, diisi CEO, Manager, dan PJ dengan empat komponen skor 0\u201310. Nilai akhir adalah rata-ratanya. Skor 0 atau nilai di bawah 7 hanya ditandai untuk ditinjau CEO, tidak ada anggota yang dikeluarkan otomatis. Anggota dengan nilai di atas 8 dan sudah ikut minimal 3 proyek layak mendapat Plus gratis di Cakra. Anggota hanya melihat nilainya sendiri.", "Isi nilai KPI"],
+  lamaran: ["Rekrutmen", "Lamaran Gabung MCI", "Lamaran dari halaman publik /gabung (relawan peneliti AI tanpa bayaran). Kontak pelamar bersifat pribadi, jadi halaman ini hanya untuk CEO. Ubah statusnya setelah dihubungi. Pendaftaran bisa ditutup lewat Panel CEO, kartu Fitur, Lowongan Gabung MCI.", "Catat lamaran"],
   putusan: ["Hukum & disiplin", "Arsip Putusan", "Semua putusan resmi Dewan, hasil sidang, keputusan rapat, dan perubahan UU, tersusun dan bisa dicari.", "Catat putusan"],
 };
 const rkNama = (d, id) => { const a = (d.anggota || []).find(x => x.id === id); return a ? a.nama : "-"; };
@@ -3881,6 +3884,15 @@ const RK_RENDER = {
     return ring + `<div class="lst">${urut.map(x => `<article class="it2"><div class="ey">${esc(x.bulan || "")}</div><h3>${esc(((d.anggota || []).find(m => m.id === x.anggota) || {}).nama || "-")} \u00b7 nilai ${x.nilai ?? "-"}</h3>
       <div class="meta">${tanda(x)}${kom.map(k => `<span>${esc(k[1])}: <b>${x[k[0]] ?? "-"}</b></span>`).join("")}<span>dinilai ${esc(x.oleh || "-")}</span></div>
       ${x.catatan ? `<div class="bd" style="font-size:13.5px">${esc(x.catatan)}</div>` : ""}<div class="ac">${rkAksi(x)}</div></article>`).join("") || rkKosong(d.tulis ? "Belum ada penilaian." : "Belum ada nilai KPI untukmu.")}</div>`;
+  },
+  lamaran(d, items) {
+    const warna = {baru: "y", dihubungi: "g", diterima: "g", ditolak: "r"};
+    const urut = [...items].sort((a, b) => (a.status === "baru" ? 0 : 1) - (b.status === "baru" ? 0 : 1) || b.id - a.id);
+    return `<div class="lst">${urut.map(x => `<article class="it2"><div class="ey">${esc(x.bidang || "")}</div><h3>${esc(x.nama)}</h3>
+      <div class="meta"><span class="ch ${warna[x.status] || "y"}">${esc(rkOp(d, "status", x.status))}</span><span>${esc(x.kontak || "")}</span><span>${esc(x.waktu || "")} per minggu</span><span>${esc(tglID(x.dibuat))}</span></div>
+      <dl class="kv"><dt>Pengalaman</dt><dd style="white-space:pre-wrap">${esc(x.pengalaman || "-")}</dd><dt>Alasan</dt><dd style="white-space:pre-wrap">${esc(x.motivasi || "-")}</dd>${x.tautan ? `<dt>Tautan</dt><dd><a href="${esc(x.tautan)}" target="_blank" rel="noopener noreferrer">${esc(x.tautan)}</a></dd>` : ""}${x.catatan ? `<dt>Catatan</dt><dd style="white-space:pre-wrap">${esc(x.catatan)}</dd>` : ""}</dl>
+      <div class="bar" style="margin:8px 0 0"><label style="display:flex;gap:6px;align-items:center;font-size:13px">Status<select data-rkst="${x.id}">${(rkF(d, "status").opsi || []).map(o => `<option value="${o[0]}"${o[0] === x.status ? " selected" : ""}>${esc(o[1])}</option>`).join("")}</select></label></div>
+      <div class="ac">${rkAksi(x)}</div></article>`).join("") || rkKosong("Belum ada lamaran.")}</div>`;
   },
   putusan(d, items) {
     const urut = [...items].sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || "") || b.id - a.id);
@@ -4166,7 +4178,7 @@ const EKSPOR = {
   skor: () => SK ? [{nama: "Skor keaktifan " + SK.periode, kolom: ["Peringkat", "Anggota", "Skor", "Absen %", "Tugas %", "Iuran %", "Rapat %", "Proyek %"], baris: SK.items.map((x, i) => [i + 1, x.nama, x.skor, ...["absen", "tugas", "iuran", "rapat", "proyek"].map(k => x.komponen[k] ?? "-")])}] : [],
   riwayat: () => RW ? [{nama: "Riwayat keuangan MCI", kolom: ["Waktu", "Oleh", "Bagian", "Aksi", "Keterangan", "Jumlah"], baris: rwSaring().map(x => [x.waktu.replace("T", " ").slice(0, 16), x.oleh, x.area, x.aksi, x.detail, x.jumlah])}] : [],
   portofolio: () => PF ? [{nama: "Portofolio MCI", kolom: ["Proyek", "Tahun", "Ringkasan", "Foto"], baris: PF.map(x => [x.nama, x.tahun, x.ringkasan, x.foto])}] : [],
-  pengumuman: () => exRK("pengumuman"), agenda: () => exRK("agenda"), tugas: () => exRK("tugas"), proyek: () => exRK("proyek"), konten: () => exRK("konten"), sidang: () => exRK("sidang"), putusan: () => exRK("putusan"), kpi: () => exRK("kpi"),
+  pengumuman: () => exRK("pengumuman"), agenda: () => exRK("agenda"), tugas: () => exRK("tugas"), proyek: () => exRK("proyek"), konten: () => exRK("konten"), sidang: () => exRK("sidang"), putusan: () => exRK("putusan"), kpi: () => exRK("kpi"), lamaran: () => exRK("lamaran"),
   struktur: () => { const d = SOD; if (!d) return [];
     return [{nama: "Mahapatih (High Command)", kolom: ["Nama", "Jabatan"], baris: d.mahapatih.anggota.map(a => [a.nama, a.jabatan.join(", ")])},
       {nama: "Divisi", kolom: ["Divisi", "Nama", "Jabatan"], baris: d.divisi.flatMap(x => x.anggota.length ? x.anggota.map(a => [x.nama, a.nama, a.jabatan.join(", ")]) : [[x.nama, "", ""]])},
@@ -9329,9 +9341,10 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   const NP = ME.anggota ? ME.anggota.nama + " · " + ME.anggota.jabatan.join(", ") + (ME.anggota.sp ? " · SP" + ME.anggota.sp : "") : (ME.nama_peran || "Viewer");
   $("#whoRole").innerHTML = ADM() ? `<span class="wl">Masuk sebagai</span><span class="wh">Masuk sebagai</span> <b>Admin</b>`
     : `<span class="wl">Masuk sebagai</span><span class="wh">⚡ Hemat token</span> <b>${esc(NP)}</b>`;
-  if (ME.role === "viewer") ["beranda", "arsip", "teknik", "studio", "absen", "pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "skor", "riwayat", "struktur", "uu", "sidang", "putusan", "kpi", "rekapkas", "konten"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // halaman organisasi & UU khusus anggota
+  if (ME.role === "viewer") ["beranda", "arsip", "teknik", "studio", "absen", "pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "skor", "riwayat", "struktur", "uu", "sidang", "putusan", "kpi", "lamaran", "rekapkas", "konten"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // halaman organisasi & UU khusus anggota
   if (ME.role === "viewer") ["jasa", "panduan"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // jasa internal khusus anggota
   if (!ADM()) $('.nv[data-p="surat"]').style.display = "none";   // surat penerimaan khusus CEO
+  if (!ADM()) $('.nv[data-p="lamaran"]').style.display = "none";   // data pelamar khusus CEO
   if (ME.role === "viewer") ["blacklist", "sp", "kpi"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak boleh melihat blacklist
   if (ME.role !== "admin") $('.nv[data-p="backup"]').style.display = "none";   // backup seluruh data khusus Pemilik/CEO
   if (ME.role === "viewer") $("#logout").style.display = "none";   // viewer tidak perlu tombol keluar
