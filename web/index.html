@@ -590,6 +590,13 @@ a.ch{text-decoration:none;color:inherit;padding:7px 13px;font-size:13px;font-wei
 .lst>*,.pkd,.pkb{min-width:0;max-width:100%}.pkb .fl{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
 p.mu a[data-gopasal]{color:var(--judul);font-weight:600}
 .pfg{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.pfK{display:flex;flex-direction:column;padding:0;overflow:hidden;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}
+.pfK img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;display:block;border-bottom:1px solid var(--line)}
+.pfKi{display:flex;flex-direction:column;gap:4px;padding:14px 16px}.pfKi b{font-size:19px}.pfKl{margin-top:4px;font-size:13px;font-weight:600;color:var(--accent,#1F4FE0)}
+.pfK:hover .pfKl,.pfK:focus-visible .pfKl{text-decoration:underline}
+#pfDlg{width:min(640px,calc(100vw - 32px))}#pfDlg form{position:relative}.pfX{position:sticky;top:0;align-self:flex-end;margin-bottom:-44px;z-index:2;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:16px;cursor:pointer}#pfDlgIsi{display:flex;flex-direction:column;gap:12px}
+.pfDl{display:grid;gap:10px;margin:4px 0}.pfDl div{display:grid;grid-template-columns:120px 1fr;gap:10px}.pfDl dt{font-size:13px;font-weight:600;color:var(--muted,#6B7280)}.pfDl dd{margin:0;line-height:1.5}
+@media (max-width:520px){.pfDl div{grid-template-columns:1fr;gap:2px}}
 /* ===== menu ringkas: kelompok bisa dilipat; di HP hanya menu utama + tombol Menu ===== */
 button.ng{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;cursor:pointer;margin:14px 12px 2px;padding:6px 0;font-size:10px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:#8490A8}
 button.ng::after{content:"+";font-size:14px;letter-spacing:0;color:#6F7C96}button.ng.bk::after{content:"–"}button.ng:hover,button.ng:focus-visible{color:#F2EBDD}
@@ -1806,6 +1813,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
   <p class="mu" style="margin:6px 0 20px;max-width:760px">Proyek yang sedang dikerjakan dan yang sudah diselesaikan anggota MCI. Proyek Selesai yang dicentang "Tampilkan di Portofolio publik" otomatis punya halaman sendiri yang bisa ditemukan di Google: <a href="/portofolio" target="_blank" rel="noopener">buka halaman publik ↗</a></p>
   <div id="pfSorot"></div>
   <div id="pfBox"><p class="mu">Memuat…</p></div>
+  <dialog class="axDlg" id="pfDlg" aria-label="Detail proyek"><form method="dialog"><button class="pfX" value="tutup" aria-label="Tutup">✕</button><div id="pfDlgIsi"></div><button class="btn" value="tutup" style="align-self:flex-end">Tutup</button></form></dialog>
  </section>
 
 
@@ -5045,10 +5053,25 @@ async function rwMuat() {
 $("#rwArea").onchange = rwMuat; $("#rwQ").oninput = rwRender;
 
 /* ===== Portofolio ===== */
-let PF = null;
+let PF = null, PF_SOROT = [];
+function pfPopup(x) {   // pop-up detail proyek: fungsi, tanggal mulai, status, tim, poster
+  if (!x) return;
+  const dl = $("#pfDlg");
+  $("#pfDlgIsi").innerHTML = `<div class="ey">${esc(x.status || "Proyek")}</div><h3>${esc(x.nama)}</h3>${x.sub ? `<p class="mu" style="margin:-4px 0 0">${esc(x.sub)}</p>` : ""}
+    <dl class="pfDl"><div><dt>Fungsi proyek</dt><dd>${esc(x.fungsi || "Belum diisi.")}</dd></div>
+      <div><dt>Mulai</dt><dd>${esc(x.mulai || "Belum diisi.")}</dd></div><div><dt>Status</dt><dd>${esc(x.status || "-")}</dd></div>
+      ${(x.tim || []).length ? `<div><dt>Tim</dt><dd style="display:flex;flex-wrap:wrap;gap:6px">${x.tim.map(k => `<span class="ch n">${esc(k)}</span>`).join("")}</dd></div>` : ""}</dl>
+    <a href="${esc(x.gambar)}" target="_blank" rel="noopener"><img src="${esc(x.gambar)}" alt="Poster proyek ${esc(x.nama)}" loading="lazy" style="width:100%;border-radius:12px;border:1px solid var(--line);display:block"></a>
+    ${x.tautan ? `<a class="btn" href="${esc(x.tautan)}" target="_blank" rel="noopener">Buka halaman proyek ↗</a>` : ""}`;
+  dl.showModal();
+}
 async function pfMuat() {
   let d; try { d = await api("/api/portofolio"); PF = d.items; } catch (e) { $("#pfBox").innerHTML = '<p class="er">' + esc(e.message) + "</p>"; return; }
-  $("#pfSorot").innerHTML = (d.sorot || []).length ? `<h2 style="margin:0 0 10px">Sedang berjalan</h2><div style="max-width:760px">${sorotHtml(d.sorot, true)}</div><h2 style="margin:22px 0 10px">Sudah selesai</h2>` : "";
+  PF_SOROT = d.sorot || [];
+  $("#pfSorot").innerHTML = PF_SOROT.length ? `<h2 style="margin:0 0 10px">Sedang berjalan</h2><div class="pfg">${PF_SOROT.map((x, i) => `<button type="button" class="cd pfK" data-pf="${i}" aria-haspopup="dialog">
+      <img src="${esc(x.gambar)}" alt="" loading="lazy"><span class="pfKi"><span class="ey">${esc(x.status || "Proyek")}${x.mulai ? " · mulai " + esc(x.mulai) : ""}</span>
+      <b>${esc(x.nama)}</b>${x.sub ? `<span class="mu">${esc(x.sub)}</span>` : ""}<span class="pfKl">Lihat fungsi proyek →</span></span></button>`).join("")}</div><h2 style="margin:22px 0 10px">Sudah selesai</h2>` : "";
+  $$("#pfSorot .pfK").forEach(b => b.onclick = () => pfPopup(PF_SOROT[+b.dataset.pf]));
   $("#pfBox").innerHTML = PF.length ? `<div class="pfg">${PF.map(x => `<article class="cd" style="padding:0;overflow:hidden">${x.foto ? `<img src="${esc(x.foto)}" alt="Foto proyek ${esc(x.nama)}" loading="lazy" style="width:100%;aspect-ratio:16/10;object-fit:cover;display:block" onerror="this.remove()">` : ""}<div style="padding:16px 18px"><div class="ey">${esc(x.tahun)}${x.tim ? ` · ${x.tim} anggota` : ""}</div><h3 style="margin:4px 0 8px">${esc(x.nama)}</h3><p class="mu" style="margin:0;white-space:pre-wrap">${esc(x.ringkasan || "")}</p></div></article>`).join("")}</div>`
     : `<p class="mu">Belum ada proyek di portofolio.${ME.role !== "viewer" ? " Pemilik proyek bisa mencentang “Tampilkan di Portofolio publik” setelah proyek Selesai." : ""}</p>`;
 }

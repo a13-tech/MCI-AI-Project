@@ -130,8 +130,16 @@ except ValueError:
     MCP_SERVERS = []
 
 # Proyek unggulan yang sedang berjalan (poster tampil di Portofolio dan Beranda; sengaja dipisah dari seri AI di Tentang Kami).
-PROYEK_SOROT = [{"nama": "JalaDhipa-1", "sub": "The Undercover Military Cargo Ship", "gambar": "/aset/jaladhipa-1.webp", "status": "Sedang berjalan",
-                 "tim": ["A13", "A30", "A11", "N01", "R22", "S17", "S19"]}]
+# "fungsi" & "mulai" tampil di pop-up kartu Portofolio (18 Des 2026). "mulai" ditulis apa adanya dari Alvaro (boleh tanpa tanggal).
+PROYEK_SOROT = [{"nama": "JalaDhipa-1", "sub": "The Undercover Military Cargo Ship", "gambar": "/aset/jaladhipa-1.webp", "status": "Tahap riset",
+                 "mulai": "Februari 2025",
+                 "fungsi": "Unmanned Surface Vehicle (kapal tanpa awak) untuk menjelajah dan memantau perairan. Unit kapal membawa sensor dan mengirim "
+                           "data ke Stasiun Darat, sehingga kondisi perairan bisa dipantau dari jauh.",
+                 "tim": ["A13", "A30", "A11", "N01", "R22", "S17", "S19"]},
+                {"nama": "Niyata V2", "sub": "Alat Absensi Digital & Pengecekan Kedisiplinan Siswa", "gambar": "/aset/niyata-v2-spek.webp?v=2",
+                 "status": "Tinggal casing & baterai", "mulai": "13 November 2026", "tautan": "/niyataalazhar27",
+                 "fungsi": "Alat absensi digital dan pengecekan kedisiplinan siswa. Siswa tap kartu RFID, OSIS mencatat atribut lewat aplikasi HP "
+                           "(Bluetooth), data tersimpan di MicroSD dan otomatis tersinkron ke Google Sheets lewat WiFi."}]
 # Seri sistem AI MCI, urut dari yang pertama. Yang terakhir = versi yang sedang dipakai.
 AI_SERI = [{"seri": "1 Genesis", "ket": "Seri pertama sistem AI MCI. Desain web pertamanya: MCI Virtual Office, kantor isometrik berisi agen-agen AI yang bekerja dan beristirahat di meja masing-masing.",
             "gambar": "/aset/genesis-virtual-office.webp", "video": "/aset/genesis-virtual-office.mp4"},
@@ -11524,7 +11532,9 @@ def _pf_foto(u):
 def halaman_portofolio():
     e = lambda v: _esc_html(str(v or ""))
     pf = portofolio()
-    sorot = "".join(f'<li><img src="{e(x["gambar"])}" alt="{e(x["nama"])}" loading="lazy"><div><b>{e(x["nama"])}</b><span>{e(x.get("sub", ""))} · {e(x.get("status", ""))}</span></div></li>' for x in PROYEK_SOROT)
+    sorot = "".join(f'<li><img src="{e(x["gambar"])}" alt="{e(x["nama"])}" loading="lazy"><div><b>{e(x["nama"])}</b><span>{e(x.get("sub", ""))} · {e(x.get("status", ""))}'
+                    + (f' · mulai {e(x["mulai"])}' if x.get("mulai") else "") + '</span>'
+                    + (f'<span style="display:block;margin-top:6px">{e(x["fungsi"])}</span>' if x.get("fungsi") else "") + '</div></li>' for x in PROYEK_SOROT)
     isi = "".join(f'<li><a href="/portofolio/{x["id"]}">' + (f'<img src="{e(_pf_foto(x["foto"]))}" alt="{e(x["nama"])}" loading="lazy">' if _pf_foto(x["foto"]) else "")
                   + f'<div><b>{e(x["nama"])}</b><span>{e(x["tahun"])}{" · " + e((x["ringkasan"] or "")[:110]) + "…" if x["ringkasan"] else ""}</span></div></a></li>' for x in pf)
     for x in pf:
@@ -16986,7 +16996,8 @@ def pi_simpul():
         s(f"ai:{j}", "ai", f"Sistem AI seri {x['seri']}", f"- Seri {j + 1}: {x['seri']}{' (dipakai sekarang)' if j == len(AI_SERI) - 1 else ''}. {x.get('ket', '')}"
           + (f" Nama lengkap sistem yang dipakai sekarang: {x['seri']} AI. Pusat Info ini juga bagian dari sistem itu." if j == len(AI_SERI) - 1 else ""))
     for j, x in enumerate(PROYEK_SOROT):
-        s(f"proyek:{j}", "proyek", f"Proyek {x['nama']}", f"- Proyek yang sedang dikerjakan: {x['nama']}: {x.get('sub', '')} ({x.get('status', '')})")
+        s(f"proyek:{j}", "proyek", f"Proyek {x['nama']}", f"- Proyek yang sedang dikerjakan: {x['nama']}: {x.get('sub', '')} ({x.get('status', '')})"
+          + (f", dimulai {x['mulai']}" if x.get("mulai") else "") + (f". Fungsi: {x['fungsi']}" if x.get("fungsi") else ""))
     for x in produk_list()[:60]:
         s(f"produk:{x['id']}", "produk", f"Produk {x['nama']}", f"- {x['nama']} [{x['kategori']}] Rp{format(x['harga'], ',').replace(',', '.')}/{x['satuan']}, {x['sedia_label']}"
           + (f". {x['deskripsi'][:160]}" if x["deskripsi"] else ""))
