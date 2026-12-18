@@ -58,6 +58,18 @@ h2{margin:22px 0 10px;font-size:17px}
 .uu-ar{margin-top:10px;padding:9px 13px;border-radius:10px;background:#E9F7EF;color:#0E5A33;font-size:14px;line-height:1.5}.uu-ar b{font-weight:800}
 .uu-ps mark,.uu-mk mark{background:#FFE58F;border-radius:3px;padding:0 2px}.uu-jump{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.uu-jump button{border:0;cursor:pointer;font:inherit}
 .uu-mk{font-style:italic;line-height:1.65}
+.kpiK{border:1px solid var(--line);border-radius:16px;background:var(--paper,#fff);overflow:hidden}
+.kpiH{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.kpiN{flex:none;width:58px;height:58px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:20px;background:#EEF1F7;color:var(--mute)}
+.kpiN.g{background:#DDF5E7;color:#0E6B3A}.kpiN.y{background:#F6E9C3;color:#6B4E0A}.kpiN.r{background:#FDE3E1;color:#B42318}.kpiN.p{background:#1F4FE0;color:#fff}
+.kpiB{padding:4px 16px 16px;display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line)}
+.kpiA{display:flex;flex-direction:column;gap:6px}.kpiA>div:first-child{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.kpiA small{color:var(--mute)}.kpiC{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:4px}
+.kpiC button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer;padding:0}
+.kpiC button.on{background:var(--gold);border-color:var(--gold);color:#0B1F4D}
+.kpiP{border:1px dashed var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.kpiSar{border:0;background:#E3ECFF;color:#1F4FE0;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;cursor:pointer}
+@media (max-width:480px){.kpiC{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .ch.y{background:#F6E9C3;color:#6B4E0A}.ch.n{background:#EEF1F7;color:var(--mute)}.ch.r{background:#FDE3E1;color:#B42318}.ch.g{background:#DDF5E7;color:#0E6B3A}
 .bt{border:0;border-radius:12px;padding:11px 20px;font-weight:800;font-size:14px;min-height:44px;cursor:pointer}
 .bt:disabled{opacity:.5;cursor:default}
@@ -1219,6 +1231,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv" data-p="putusan">Arsip Putusan</button>
  <button class="nv" data-p="kpi">Nilai KPI</button>
  <button class="nv" data-p="sp">Surat Peringatan</button>
+ <button class="nv" data-p="kpi">KPI Anggota</button>
  <button class="nv" data-p="blacklist">Blacklist</button>
  <button class="ng" type="button">Karya</button>
  <button class="nv" data-p="studio">Studio 3D &amp; Kode</button>
@@ -1769,6 +1782,17 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
   <h2 style="margin-top:22px">Anggota yang sedang SP</h2>
   <div class="cd" style="padding:0"><div class="tb"><table><thead><tr><th>Nama</th><th>Tingkat</th><th>Jumlah SP aktif</th><th>Terakhir</th></tr></thead><tbody id="spStatus"></tbody></table></div></div>
   <div id="spRiwayatWrap" style="margin-top:22px"><h2 id="spRiwayatJudul">Surat</h2><div id="spRiwayat"></div></div>
+ </section>
+
+ <section id="p-kpi" class="pg" hidden>
+  <div class="ey">Evaluasi bulanan</div><h1>KPI Anggota</h1>
+  <p class="mu" style="max-width:780px" id="kpiInfo">Nilai 0–10 per aspek. <b>Nilai KPI = rata-rata semua aspek</b>. Batas lulus 7. Nilai 9 ke atas dapat Cakra Plus gratis 30 hari. Nilai 0 = tidak ada kontribusi, akun dinonaktifkan saat bulan difinalkan.</p>
+  <div id="kpiAdm" hidden>
+   <div class="bar" style="align-items:center;gap:10px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:8px;font-weight:700">Bulan <input type="month" id="kpiBulan" style="min-height:40px"></label>
+    <span id="kpiRingkas" class="mu"></span><span style="flex:1"></span><button class="bt g" id="kpiFinal">Finalkan bulan</button></div>
+   <div id="kpiList" style="display:flex;flex-direction:column;gap:12px;margin-top:14px"></div>
+  </div>
+  <div id="kpiSaya" hidden></div>
  </section>
 
  <section id="p-uu" class="pg" hidden>
@@ -2651,6 +2675,7 @@ function show(p) {
   if (p === "catatan") { loadCatatan(); ctTab(CT_TAB); }
   if (p === "blacklist") loadBlacklist();
   if (p === "sp") loadSP();
+  if (p === "kpi") kpiMuat();
   if (p === "uu") loadUU();
   if (["pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "titipan", "konten", "sidang", "putusan", "kpi"].includes(p)) loadRK(p);
   if (p === "skor") skMuat();
@@ -4449,7 +4474,7 @@ async function inboxBadge(n) {
   const b = $("#nbInbox"); b.textContent = n > 99 ? "99+" : n; b.hidden = !n;
 }
 let IBD = {items: []};
-const IB_IKON = {absen: "📋", proyek: "🧩", tugas: "📌", pengumuman: "📣", agenda: "🗓️", kalender: "🗓️", bug: "🐞", sidang: "⚖️", sp: "⚠️", bayar_kas: "💸", bayar_ok: "✅", bayar_tolak: "⛔", info: "📢", tanya_produk: "🛒", jasa: "🛠️", invoice_bayar: "🧾"};
+const IB_IKON = {kpi: "📊", absen: "📋", proyek: "🧩", tugas: "📌", pengumuman: "📣", agenda: "🗓️", kalender: "🗓️", bug: "🐞", sidang: "⚖️", sp: "⚠️", bayar_kas: "💸", bayar_ok: "✅", bayar_tolak: "⛔", info: "📢", tanya_produk: "🛒", jasa: "🛠️", invoice_bayar: "🧾"};
 async function bayarAksi(id, aksi) {
   let alasan = "";
   if (aksi === "tolak") { alasan = prompt("Alasan ditolak (opsional, dikirim ke anggota):", "Foto bukti tidak jelas"); if (alasan === null) return false; }
@@ -4465,7 +4490,7 @@ function renderInbox() {
     return `<div class="cd ib${x.dibaca ? "" : " baru"}" data-ibr="${x.id}"><div class="ibh"><span class="ibi" aria-hidden="true">${IB_IKON[x.jenis] || "🔔"}</span><div style="flex:1;min-width:0"><b>${esc(x.judul)}</b><div class="mu" style="font-size:12.5px">${relW(x.dibuat)} ${st}</div></div><button class="bt o ibx" data-ibd="${x.id}" aria-label="Hapus notifikasi">×</button></div>
       ${x.isi ? `<div style="margin-top:8px;white-space:pre-wrap">${esc(x.isi)}</div>` : ""}
       ${x.jenis === "bayar_kas" && x.ref && x.bayar_status !== "dihapus" && kf ? `<div class="bar" style="margin:10px 0 0"><a href="/api/iuran/${x.ref}/foto" target="_blank" rel="noopener"><img class="ibf" src="/api/iuran/${x.ref}/foto" alt="Foto bukti bayar" loading="lazy"></a>${tunggu ? `<button class="bt g" data-ibt="${x.ref}">Terima</button><button class="bt o" data-ibn="${x.ref}">Tolak</button>` : ""}</div>` : ""}
-      ${x.jenis.startsWith("bayar") ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="bayarkas">Buka Bayar Kas</button></div>' : x.jenis === "tanya_produk" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="produk">Balas di halaman Produk</button></div>' : x.jenis === "invoice_bayar" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="invoice">Buka halaman Invoice</button></div>' : x.jenis === "sp" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="sp">Buka halaman SP</button></div>' : ["tugas", "pengumuman", "agenda", "sidang", "kalender", "bug"].includes(x.jenis) ? `<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="${x.jenis}">Buka ${{tugas: "Tugas", pengumuman: "Pengumuman", agenda: "Agenda", sidang: "Pelanggaran & Sidang", kalender: "Kalender Saya", bug: "Laporan Bug"}[x.jenis]}</button></div>` : ""}</div>`;
+      ${x.jenis.startsWith("bayar") ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="bayarkas">Buka Bayar Kas</button></div>' : x.jenis === "tanya_produk" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="produk">Balas di halaman Produk</button></div>' : x.jenis === "invoice_bayar" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="invoice">Buka halaman Invoice</button></div>' : x.jenis === "sp" ? '<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="sp">Buka halaman SP</button></div>' : ["tugas", "pengumuman", "agenda", "sidang", "kalender", "bug", "kpi"].includes(x.jenis) ? `<div class="bar" style="margin:8px 0 0"><button class="bt o" data-ibgo="${x.jenis}">Buka ${{tugas: "Tugas", pengumuman: "Pengumuman", agenda: "Agenda", sidang: "Pelanggaran & Sidang", kalender: "Kalender Saya", bug: "Laporan Bug", kpi: "KPI Anggota"}[x.jenis]}</button></div>` : ""}</div>`;
   }).join("") || '<p class="mu">Inbox kosong. Notifikasi baru akan muncul di sini.</p>';
   $$("[data-ibr]").forEach(e => e.onclick = async ev => { if (ev.target.closest("button,a")) return; const x = it.find(y => y.id == e.dataset.ibr); if (x && !x.dibaca) { IBD = await api("/api/inbox/baca", {json: {id: x.id}}); renderInbox(); inboxBadge(IBD.belum); } });
   $$("[data-ibd]").forEach(b => b.onclick = async () => { IBD = await api("/api/inbox/" + b.dataset.ibd, {method: "DELETE"}); renderInbox(); inboxBadge(IBD.belum); });
@@ -5065,6 +5090,112 @@ async function rwMuat() {
   rwRender();
 }
 $("#rwArea").onchange = rwMuat; $("#rwQ").oninput = rwRender;
+
+/* ===== KPI Anggota (18 Des 2026) ===== */
+let KPI = null, KPI_BUKA = null;
+const KPI_T = {};   // debounce simpan per anggota
+const kpiFmt = n => n == null ? "–" : (Math.round(n * 10) / 10).toString().replace(".", ",");
+const kpiKelas = (n, plus, lulus) => n == null ? "" : n <= 0 ? "r" : n >= plus ? "p" : n >= lulus ? "g" : n >= lulus - 2 ? "y" : "r";
+function kpiHitung(d, umum, ap) {
+  const xs = umum.map(([k]) => d[k]).filter(v => v != null);
+  (d.proyek || []).forEach(x => ap.forEach(([k]) => { if (x[k] != null) xs.push(x[k]); }));
+  return xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 100) / 100 : null;
+}
+function kpiChips(val, attr) {
+  return `<div class="kpiC" role="group">${Array.from({length: 11}, (_, i) => `<button type="button" ${attr}="${i}" class="${val != null && Math.round(val) === i ? "on" : ""}" aria-pressed="${val != null && Math.round(val) === i}">${i}</button>`).join("")}</div>`;
+}
+async function kpiMuat(periode) {
+  let d; try { d = await api("/api/kpi" + (periode ? "?periode=" + encodeURIComponent(periode) : "")); } catch (e) { $("#kpiInfo").insertAdjacentHTML("afterend", `<p class="er">${esc(e.message)}</p>`); return; }
+  KPI = d;
+  $("#kpiAdm").hidden = !d.edit; $("#kpiSaya").hidden = !!d.edit;
+  if (!d.edit) return kpiSaya(d);
+  $("#kpiBulan").value = d.periode;
+  kpiRender();
+}
+function kpiSaya(d) {
+  const el = $("#kpiSaya");
+  if (!(d.riwayat || []).length) { el.innerHTML = '<div class="cd"><p class="mu" style="margin:0">Belum ada KPI yang difinalkan untukmu. Nilai muncul di sini (dan di Inbox) setelah CEO memfinalkan bulan.</p></div>'; return; }
+  el.innerHTML = d.riwayat.map(x => {
+    const bl = x.periode.split("-"), lab = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][+bl[1] - 1] + " " + bl[0];
+    return `<div class="cd" style="display:flex;gap:14px;align-items:flex-start"><div class="kpiN ${kpiKelas(x.nilai, d.plus, d.lulus)}">${kpiFmt(x.nilai)}</div><div style="flex:1"><b>${esc(lab)}</b>
+      <div class="mu" style="margin-top:4px">${d.umum.map(([k, l]) => `${esc(l)} ${kpiFmt(x.data[k])}`).join(" · ")}</div>
+      ${(x.data.proyek || []).map(p => `<div class="mu">${esc(p.nama)}: ${d.aspek_proyek.map(([k, l]) => `${esc(l)} ${kpiFmt(p[k])}`).join(", ")}</div>`).join("")}
+      ${x.hasil && x.hasil.plus_sampai ? '<div style="margin-top:6px"><span class="ch g">🏆 Cakra Plus gratis</span></div>' : ""}${x.data.catatan ? `<p style="margin:8px 0 0">${esc(x.data.catatan)}</p>` : ""}</div></div>`;
+  }).join("");
+}
+function kpiRender() {
+  const d = KPI; if (!d) return;
+  const isi = d.daftar.filter(x => x.nilai != null), lulus = isi.filter(x => x.nilai >= d.lulus).length;
+  $("#kpiRingkas").textContent = `${d.label} · ${isi.length}/${d.daftar.length} sudah dinilai · ${lulus} lulus` + (isi.length ? ` · rata-rata tim ${kpiFmt(isi.reduce((a, x) => a + x.nilai, 0) / isi.length)}` : "");
+  $("#kpiFinal").disabled = !d.daftar.some(x => !x.final && x.nilai != null);
+  $("#kpiList").innerHTML = d.daftar.length ? d.daftar.map(x => {
+    const buka = KPI_BUKA === x.id, kl = kpiKelas(x.nilai, d.plus, d.lulus);
+    const status = x.final ? (x.hasil.nonaktif ? '<span class="ch r">Dinonaktifkan</span>' : x.hasil.plus_sampai ? '<span class="ch g">Final · dapat Plus</span>' : '<span class="ch n">Final</span>')
+      : x.nilai == null ? '<span class="ch n">Belum dinilai</span>' : !x.lengkap ? '<span class="ch y">Belum lengkap</span>'
+      : x.nilai <= 0 ? '<span class="ch r">Nilai 0 · akan nonaktif</span>' : x.nilai >= d.plus ? '<span class="ch g">Dapat Plus</span>' : x.nilai < d.lulus ? '<span class="ch r">Di bawah 7 · tinjau</span>' : '<span class="ch g">Lulus</span>';
+    const aspek = (k, l, val, sar, info, attr) => `<div class="kpiA"><div><b>${esc(l)}</b>${sar != null && !x.final ? `<button type="button" class="kpiSar" data-kpisar="${k}">Saran ${kpiFmt(sar)} · pakai</button>` : ""}</div>
+        ${info ? `<small>${esc(info)}</small>` : ""}${x.final ? `<div class="mu">${kpiFmt(val)}</div>` : kpiChips(val, attr)}</div>`;
+    const body = !buka ? "" : `<div class="kpiB" data-kpib="${x.id}">
+      ${d.umum.map(([k, l]) => aspek(k, l, x.data[k], x.saran[k], x.saran_info[k], `data-kpiv="${k}" data-kpin`)).join("")}
+      ${(x.data.proyek || []).map((p, pi) => `<div class="kpiP"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>🧩 ${esc(p.nama)}</b>${x.final ? "" : `<button type="button" class="bt o" style="min-height:32px;padding:4px 10px;font-size:12px" data-kpihapus="${pi}">Hapus proyek</button>`}</div>
+        ${(() => { const q = (x.proyek_info || []).find(y => y.nama === p.nama); return q ? `<small class="mu">${q.log} log bulan ini · ${q.kartu} kartu sebagai PJ</small>` : ""; })()}
+        ${d.aspek_proyek.map(([k, l]) => aspek(k, l, p[k], null, "", `data-kpip="${pi}" data-kpik="${k}" data-kpin`)).join("")}</div>`).join("")}
+      ${x.final ? "" : `<div class="bar" style="gap:8px;flex-wrap:wrap"><select data-kpipilih style="min-height:40px;max-width:260px"><option value="">+ Tambah proyek yang diikuti…</option>${d.nama_proyek.filter(n => !(x.data.proyek || []).some(p => p.nama === n)).map(n => `<option>${esc(n)}</option>`).join("")}</select></div>
+      <label style="display:flex;flex-direction:column;gap:6px;font-weight:700">Catatan untuk anggota (ikut terkirim ke Inbox)<textarea rows="2" maxlength="600" data-kpicat placeholder="contoh: ide bagus di Niyata, tingkatkan kehadiran">${esc(x.data.catatan || "")}</textarea></label>
+      <small class="mu" data-kpims>Tersimpan otomatis.</small>`}</div>`;
+    return `<div class="kpiK"><button type="button" class="kpiH" data-kpibuka="${x.id}" aria-expanded="${buka}"><span class="kpiN ${kl}">${kpiFmt(x.nilai)}</span><span style="flex:1;min-width:0"><b style="display:block">${esc(x.nama)}</b>
+      <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${status}${x.aktif ? "" : '<span class="ch n">Nonaktif</span>'}</span></span><span class="mu" aria-hidden="true">${buka ? "▲" : "▼"}</span></button>${body}</div>`;
+  }).join("") : '<p class="mu">Belum ada anggota aktif.</p>';
+}
+function kpiSimpan(x) {
+  const d = KPI;
+  x.nilai = kpiHitung(x.data, d.umum, d.aspek_proyek);
+  x.lengkap = d.umum.every(([k]) => x.data[k] != null) && (x.data.proyek || []).every(p => d.aspek_proyek.every(([k]) => p[k] != null));
+  clearTimeout(KPI_T[x.id]);
+  KPI_T[x.id] = setTimeout(async () => {
+    const ms = $(`[data-kpib="${x.id}"] [data-kpims]`); if (ms) ms.textContent = "Menyimpan…";
+    try { const r = await api("/api/kpi", {json: {periode: d.periode, anggota: x.id, data: x.data}});
+      const baru = r.daftar.find(y => y.id === x.id); if (baru) { x.nilai = baru.nilai; x.lengkap = baru.lengkap; }
+      const m2 = $(`[data-kpib="${x.id}"] [data-kpims]`); if (m2) m2.textContent = "Tersimpan ✓"; kpiRingkasSaja(); }
+    catch (e) { const m2 = $(`[data-kpib="${x.id}"] [data-kpims]`); if (m2) m2.textContent = "Gagal menyimpan: " + e.message; }
+  }, 500);
+}
+function kpiRingkasSaja() { const st = scrollY; kpiRender(); scrollTo(0, st); }
+$("#kpiList").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !KPI) return;
+  if (b.dataset.kpibuka) { KPI_BUKA = KPI_BUKA === +b.dataset.kpibuka ? null : +b.dataset.kpibuka; return kpiRender(); }
+  const box = b.closest("[data-kpib]"); if (!box) return;
+  const x = KPI.daftar.find(y => y.id === +box.dataset.kpib); if (!x || x.final) return;
+  if (b.dataset.kpisar) { x.data[b.dataset.kpisar] = x.saran[b.dataset.kpisar]; }
+  else if (b.dataset.kpihapus != null) { x.data.proyek.splice(+b.dataset.kpihapus, 1); }
+  else if (b.hasAttribute("data-kpin")) {
+    const v = +b.textContent;
+    if (b.dataset.kpiv) x.data[b.dataset.kpiv] = v; else x.data.proyek[+b.dataset.kpip][b.dataset.kpik] = v;
+  } else return;
+  kpiSimpan(x); kpiRingkasSaja();
+});
+$("#kpiList").addEventListener("change", e => {
+  const s = e.target.closest("[data-kpipilih]"); if (!s || !s.value) return;
+  const x = KPI.daftar.find(y => y.id === +s.closest("[data-kpib]").dataset.kpib);
+  (x.data.proyek = x.data.proyek || []).push({nama: s.value, ide: null, kontribusi: null, membantu: null}); kpiSimpan(x); kpiRingkasSaja();
+});
+$("#kpiList").addEventListener("input", e => {
+  const t = e.target.closest("[data-kpicat]"); if (!t) return;
+  const x = KPI.daftar.find(y => y.id === +t.closest("[data-kpib]").dataset.kpib); x.data.catatan = t.value; kpiSimpan(x);
+});
+$("#kpiBulan").onchange = () => { KPI_BUKA = null; kpiMuat($("#kpiBulan").value); };
+$("#kpiFinal").onclick = async () => {
+  const d = KPI, siap = d.daftar.filter(x => !x.final && x.nilai != null && x.lengkap), kurang = d.daftar.filter(x => !x.final && x.nilai != null && !x.lengkap);
+  if (!siap.length) return alert("Belum ada anggota dengan nilai lengkap.");
+  const nol = siap.filter(x => x.nilai <= 0).map(x => x.nama), plus = siap.filter(x => x.nilai >= d.plus).map(x => x.nama), tinjau = siap.filter(x => x.nilai > 0 && x.nilai < d.lulus).map(x => x.nama);
+  const teks = `Finalkan KPI ${d.label} untuk ${siap.length} anggota? Nilai tidak bisa diubah lagi.\n\n` +
+    (plus.length ? `🏆 Dapat Cakra Plus 30 hari: ${plus.join(", ")}\n` : "") + (tinjau.length ? `⚠️ Di bawah 7 (peninjauan): ${tinjau.join(", ")}\n` : "") +
+    (nol.length ? `🚪 NILAI 0, AKUN DINONAKTIFKAN: ${nol.join(", ")}\n` : "") + (kurang.length ? `\nDilewati (belum lengkap): ${kurang.map(x => x.nama).join(", ")}` : "");
+  if (!confirm(teks)) return;
+  try { const r = await api("/api/kpi/final", {json: {periode: d.periode}}); KPI = r; KPI_BUKA = null; kpiRender();
+    const h = r.hasil; alert(`KPI ${r.label} difinalkan.\nLulus: ${h.lulus.length + h.plus.length} · Dapat Plus: ${h.plus.length} · Peninjauan: ${h.tinjau.length} · Dinonaktifkan: ${h.nonaktif.length}`); }
+  catch (e) { alert(e.message); }
+};
 
 /* ===== Portofolio ===== */
 let PF = null, PF_SOROT = [];
@@ -9201,7 +9332,7 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   if (ME.role === "viewer") ["beranda", "arsip", "teknik", "studio", "absen", "pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "skor", "riwayat", "struktur", "uu", "sidang", "putusan", "kpi", "rekapkas", "konten"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // halaman organisasi & UU khusus anggota
   if (ME.role === "viewer") ["jasa", "panduan"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // jasa internal khusus anggota
   if (!ADM()) $('.nv[data-p="surat"]').style.display = "none";   // surat penerimaan khusus CEO
-  if (ME.role === "viewer") ["blacklist", "sp"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak boleh melihat blacklist
+  if (ME.role === "viewer") ["blacklist", "sp", "kpi"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak boleh melihat blacklist
   if (ME.role !== "admin") $('.nv[data-p="backup"]').style.display = "none";   // backup seluruh data khusus Pemilik/CEO
   if (ME.role === "viewer") $("#logout").style.display = "none";   // viewer tidak perlu tombol keluar
   if (!ADM()) { const lb = $("#lpBuat"); if (lb) lb.closest(".cd").hidden = true; }   // Manager/Sekretaris cuma lihat laporan
