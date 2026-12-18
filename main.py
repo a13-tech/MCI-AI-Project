@@ -4462,7 +4462,7 @@ def api_kpi_final():
                 judul, akhir = f"KPI {label}: {n:g}", "Kamu lulus batas KPI bulan ini. Pertahankan!"
             kabar.append((aid, judul, "Nilai KPI = rata-rata semua aspek.\n" + "\n".join(rinci) + (f"\n\nCatatan CEO: {data['catatan']}" if data["catatan"] else "") + f"\n\n{akhir}"))
     for aid, judul, isi in kabar:
-        inbox_kirim([aid], "kpi", judul, isi, tg=False)
+        inbox_kirim([aid], "kpia", judul, isi, tg=False)
     if hasil["nonaktif"]:
         members_load()
     if has_request_context():
