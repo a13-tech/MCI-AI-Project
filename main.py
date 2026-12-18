@@ -109,7 +109,7 @@ MAIL_TO = os.getenv("MAIL_TO", "mci.corp.indonesia@gmail.com").strip()
 CAKRA_HOST = os.getenv("CAKRA_HOST", "cakra.mci-ai.my.id").strip().lower()
 MCI_UTAMA_URL = os.getenv("MCI_UTAMA_URL", "https://mci-ai.my.id").strip().rstrip("/")
 CAKRA_COOKIE_DOMAIN = os.getenv("CAKRA_COOKIE_DOMAIN", "").strip() or None
-CAKRA_CS_EMAIL = os.getenv("CAKRA_CS_EMAIL", "cakra.cs@mci-ai.my.id").strip()   # CEO 12 Des 2026: aduan bug Cakra + pendaftar Startup Select masuk ke sini
+CAKRA_CS_EMAIL = os.getenv("CAKRA_CS_EMAIL", "customer.service@mci-ai.my.id").strip()   # CEO 12 Des 2026: aduan bug Cakra + pendaftar Startup Select masuk ke sini (18 Des: ganti ke customer.service@)
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 SITE_URL = os.getenv("SITE_URL", "https://mci-ai-hq.onrender.com").rstrip("/")   # alamat publik web (link di Telegram, SEO, sitemap)
 PG = bool(DATABASE_URL and psycopg2)
@@ -21375,7 +21375,7 @@ def _ck_otp_buat(jenis, email, akun_id, data):
     if not _ck_kirim_otp(email, kode):
         with db() as c:
             sql(c, "DELETE FROM cakra_otp WHERE garam=?", (garam,))   # kiriman gagal tidak dihitung ke batas
-        return jsonify({"error": "Email belum bisa dikirim sekarang. Coba lagi sebentar, atau hubungi cakra.cs@mci-ai.my.id."}), 503
+        return jsonify({"error": "Email belum bisa dikirim sekarang. Coba lagi sebentar, atau hubungi customer.service@mci-ai.my.id."}), 503
     return None
 
 
