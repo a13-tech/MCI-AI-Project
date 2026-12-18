@@ -21835,6 +21835,10 @@ def cakra_halaman():
             resp.headers["Cache-Control"] = "no-cache"
             resp.headers["X-Robots-Tag"] = "noindex"
             return resp
+    if request.args.get("keluar") is not None:   # baru keluar dari akun: tampilkan sambutan lengkap dengan animasinya. CEO selalu; publik hanya kalau sambutan sudah dibuka
+        ceo = bool(r and is_admin(r))
+        if ceo or SET.get("cakra_sambutan_publik") is True:
+            return _ck_sambutan_resp(ceo)
     if SET.get("cakra_sambutan_publik") is True and request.args.get("lanjut") is None and not request.args.get("masuk") and not (r and is_admin(r)):
         sudah_masuk = bool(r and r != "viewer" and mid_of(r) is not None) or bool(_ck_akun_sesi())
         if not sudah_masuk:   # tamu yang belum punya sesi: sambutan dulu; tombol Masuk/Daftar membawa ?lanjut= supaya langsung ke aplikasi

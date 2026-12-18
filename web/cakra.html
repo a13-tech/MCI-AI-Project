@@ -1127,10 +1127,10 @@ const SARAN = [["Bagaimana sensor HC-SR04 mengukur jarak, dan seberapa akurat?",
   ["Apa itu API dan kapan sebaiknya memakainya?", "Teknologi"], ["Jelaskan perbedaan AI, machine learning, dan deep learning", "Teknologi"]];
 const SARAN_KAT = ["Semua", "Elektronika", "Sains", "Belajar", "Riset", "Teknologi"];
 let SARAN_PILIH = "Semua";
-function saranHtml() {
-  const L = (SARAN_PILIH === "Semua" ? SARAN.filter((_, i) => i % 3 === 0 || i % 5 === 0).slice(0, 4) : SARAN.filter(s => s[1] === SARAN_PILIH)).slice(0, 4);
-  return `<div class="chips katsaran" role="group" aria-label="Kategori contoh pertanyaan" style="margin:0 0 10px">${SARAN_KAT.map(k => `<button type="button" data-kat="${esc(k)}" aria-pressed="${SARAN_PILIH === k}">${esc(k)}</button>`).join("")}</div>`
-    + L.map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("");
+function saranHtml() {   // tanpa deretan chip kategori (mirip chip gaya jawaban dan membingungkan): cukup 4 contoh dari kategori berbeda
+  const urut = [...SARAN].sort(() => Math.random() - .5), pakai = [];
+  for (const s of urut) if (!pakai.some(x => x[1] === s[1])) pakai.push(s);
+  return pakai.slice(0, 4).map(([q, k]) => `<a href="#" data-saran="${esc(q)}">${esc(q)}<span>${esc(k)}</span></a>`).join("");
 }
 function obAktif() { return OB.find(o => o.id === AKTIF) || null; }
 let SERVER = false, CARI = null, FOLDER = [];
@@ -1861,7 +1861,7 @@ $("#emailF").onsubmit = async e => { e.preventDefault(); const f = $("#emailF"),
     else if (!EM_LANGKAH) { await emailMintaKode(); }
     else { await api("/api/cakra/email/verifikasi", { method: "POST", body: { email: f.email.value, kode: f.kode.value } }); emailTutup(); SAYA.perlu_email = false; toast("Email terverifikasi. Terima kasih!"); }
   } catch (er) { $("#emailGalat").textContent = er.message; } btn.disabled = false; };
-$("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { method: "POST" }); } catch (e) {} location.reload(); };
+$("#btnKeluar").onclick = async () => { try { await api("/api/cakra/keluar", { method: "POST" }); } catch (e) {} location.href = "/cakra?keluar=1"; };   // keluar -> halaman sambutan beranimasi (tamu: kalau sambutan sudah dibuka)
 function kuotaTampil(k) { $("#kuotaku").textContent = k ? `Kuota hari ini: tanya ${k.tanya.pakai}/${k.tanya.batas} · adu ${k.adu.pakai}/${k.adu.batas}` + (k.gambar ? ` · gambar ${k.gambar.pakai}/${k.gambar.batas}` : "") : ""; }
 async function sayaMuat() { try { SAYA = await (await fetch("/api/cakra/saya", { credentials: "same-origin" })).json(); } catch (e) { SAYA = { masuk: false }; }
   $("#akunNama").textContent = SAYA.nama || ""; kuotaTampil(SAYA.kuota);
