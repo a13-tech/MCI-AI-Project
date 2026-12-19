@@ -3103,6 +3103,19 @@ kirimTanya0 = async function () {
   return _f11Kirim0Guard();
 };
 
+/* ----- Kuota bulanan fitur baru per paket (19 Des 2026) ----- */
+const F11_NAMA = { snapshot: "Project Snapshot", kuis_pdf: "Kuis dari PDF", debat: "Debat Terstruktur", guard: "Circuit Guard", rekayasa: "Reverse Engineering" };
+const _f11PaketAsli = paketRender;
+paketRender = function () {
+  _f11PaketAsli();
+  const pk = $("#pkPaket"), f = SAYA && SAYA.fitur11; if (!pk || !f || !f.daftar_kuota || !Object.keys(F11_NAMA).some(n => f[n]) || $("#f11Kuota")) return;
+  const dk = f.daftar_kuota, kol = ["gratis", "plus", "pro", "startup", "select"], judul = { gratis: "Gratis", plus: "Plus", pro: "Professional", startup: "Startup (tim)", select: "Select (tim)" };
+  const el = document.createElement("div"); el.id = "f11Kuota"; el.className = "kotak"; el.style.cssText = "display:flex;flex-direction:column;gap:10px";
+  el.innerHTML = `<b style="font-size:16px">Fitur riset berat (kuota per bulan)</b><p class="mute" style="margin:0;font-size:13.5px">Fitur ini memakai banyak daya mesin, jadi dihitung per bulan dan tidak ada di paket Gratis. Paket tim memakai satu kolam untuk seluruh tim. Ekspor .md, Smart Router, Peta Kepastian, Kalkulator BOM, gaya Adu Catur, dan Resep MCP tanpa batas.</p>
+    <div style="overflow-x:auto"><table class="t" style="font-size:14px"><thead><tr><th>Fitur</th>${kol.map(t => `<th>${judul[t]}</th>`).join("")}${f.kuota ? "<th>Pemakaianmu</th>" : ""}</tr></thead><tbody>${Object.keys(F11_NAMA).map(n => `<tr><td>${F11_NAMA[n]}</td>${kol.map(t => `<td>${dk[n][t] ? dk[n][t] : "-"}</td>`).join("")}${f.kuota ? `<td>${f.kuota[n].pakai} / ${f.kuota[n].batas}${f.kuota[n].patungan ? " (tim)" : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  pk.appendChild(el);
+};
+
 /* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */
 const _f11UmumAsli = umumRender;
 umumRender = function () {

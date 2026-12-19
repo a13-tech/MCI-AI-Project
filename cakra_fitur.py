@@ -19,22 +19,66 @@ WIB = timezone(timedelta(hours=7))
 # Nama fitur (dipakai UI dan saklar rilis). Semua tersembunyi untuk akun umum sampai CEO membukanya.
 FITUR = ("ekspor_md", "router", "snapshot", "kepastian", "bom", "catur_gaya", "resep_mcp", "kuis_pdf", "debat", "guard", "rekayasa")
 
-# Fitur yang memakai banyak token: tidak ada di Paket Gratis (CEO 19 Des 2026: "yang makan token banyak jangan sediain di free").
-# Per hari (WIB): (gratis, Plus/Startup/Select, Professional). 0 = tidak tersedia di paket itu.
-KUOTA = {
-    "snapshot": (0, 5, 20),    # membaca seluruh obrolan dalam satu folder
-    "kuis_pdf": (0, 5, 20),    # membaca seluruh isi PDF
-    "debat": (0, 3, 10),       # 4 panggilan mesin: kumpulkan sumber, pro, kontra, penengah
-    "guard": (0, 5, 20),       # membaca foto/skematik rangkaian
-    "rekayasa": (0, 3, 10),    # membaca foto papan sirkuit
+# Fitur yang memakai banyak token: tidak ada di Paket Gratis (CEO 19 Des 2026: "yang makan token banyak jangan sediain di free"),
+# dan dibatasi PER BULAN (WIB) supaya biaya terburuk tetap jauh di bawah harga paket (CEO 19 Des 2026: "kasi limit per paket, hitung yang optimal").
+# Paket tim (Startup, Startup Select): satu kolam patungan untuk seluruh tim, bukan per anggota.
+# Hitungan biaya dan untungnya ada di ekonomi() di bawah; ubah angka di sini lalu jalankan tes untuk melihat untungnya.
+TINGKAT = ("gratis", "plus", "pro", "startup", "select")
+KUOTA_BULAN = {   # pemakaian per bulan
+    "snapshot": {"gratis": 0, "plus": 3, "pro": 6, "startup": 15, "select": 12},   # membaca seluruh obrolan dalam satu folder
+    "kuis_pdf": {"gratis": 0, "plus": 3, "pro": 6, "startup": 15, "select": 12},   # membaca seluruh isi PDF
+    "debat":    {"gratis": 0, "plus": 2, "pro": 4, "startup": 10, "select": 8},    # 4 panggilan mesin + penelusuran web
+    "guard":    {"gratis": 0, "plus": 3, "pro": 6, "startup": 12, "select": 10},   # membaca foto/skematik rangkaian
+    "rekayasa": {"gratis": 0, "plus": 2, "pro": 4, "startup": 8, "select": 6},     # menulis satu halaman HTML/CSS utuh
 }
+KUOTA = KUOTA_BULAN   # nama lama
 NAMA_KUOTA = {"snapshot": "Project Snapshot", "kuis_pdf": "kuis dari PDF", "debat": "Debat Terstruktur", "guard": "Circuit Guard",
               "rekayasa": "Reverse Engineering"}
 
 
 def tingkat_batas(nama, tingkat):
-    """tingkat: 0 gratis, 1 Plus/tim, 2 Professional. Balik batas harian (0 = terkunci)."""
-    return KUOTA[nama][max(0, min(2, int(tingkat)))]
+    """tingkat: 'gratis'/'plus'/'pro'/'startup'/'select' (atau 0/1/2 = gratis/plus/pro). Balik batas per bulan (0 = terkunci)."""
+    if isinstance(tingkat, int):
+        tingkat = TINGKAT[max(0, min(2, tingkat))]
+    return KUOTA_BULAN[nama].get(str(tingkat), 0)
+
+
+# ---------- Hitungan biaya & untung per paket ----------
+# Semua harga dalam USD per 1 juta token. Sumber: halaman harga Gemini API (salinan 27 Okt 2026) dan daftar harga di main.py (17 Nov 2026).
+# TEBAKAN: harga resmi mesin utama Cakra (7.5 Cipher) belum tercatat, jadi dipakai harga kelas Flash yang berlaku mulai 1 Jan 2027
+# ($1,50 masuk / $7,50 keluar, termasuk token berpikir). Sekarang mesin itu masih memakai jatah gratis, jadi biaya nyata hari ini Rp0;
+# angka di bawah adalah biaya KALAU sudah membayar, supaya paket tetap untung saat jatah gratis tidak cukup lagi.
+HARGA_MESIN = {"utama": (1.50, 7.50), "cadangan": (0.15, 0.60)}
+HARGA_CARI_PER_KUERI = 0.014      # penelusuran web $14 per 1.000 kueri, setelah 5.000 gratis per bulan
+KUERI_PER_CARI = 2                # TEBAKAN: satu penelusuran biasanya memicu sekitar 2 kueri
+KURS = 16500                      # Rp per USD (sama dengan kurs_usd di main.py)
+TOKEN_PER_PAKAI = {   # [(mesin, token masuk, token keluar termasuk berpikir)], jumlah penelusuran web. TEBAKAN dari ukuran prompt & batas jawaban.
+    "snapshot": ([("utama", 11000, 3000)], 0),   # ~40 ribu huruf obrolan + ringkasan JSON
+    "kuis_pdf": ([("utama", 10000, 4000)], 0),   # PDF ~20 halaman + 8 soal
+    "debat": ([("utama", 1500, 2500), ("cadangan", 7000, 2000)], 1),   # lembar fakta bersumber + pro, kontra, penengah
+    "guard": ([("utama", 3000, 4000)], 0),       # satu foto + daftar sambungan JSON
+    "rekayasa": ([("utama", 2500, 7000)], 0),    # kerangka halaman + satu berkas HTML/CSS
+}
+HARGA_PAKET = {"plus": 25000, "pro": 50000, "startup": 110000, "select": 90000}   # Rp per bulan (tim: per tim)
+PEMAKAIAN_WAJAR = 0.25            # TEBAKAN: rata-rata pengguna memakai seperempat kuotanya
+
+
+def biaya_per_pakai(nama):
+    """Perkiraan biaya satu kali pakai, dalam rupiah."""
+    panggil, cari = TOKEN_PER_PAKAI[nama]
+    usd = sum(m_ * HARGA_MESIN[m][0] / 1e6 + k_ * HARGA_MESIN[m][1] / 1e6 for m, m_, k_ in panggil) + cari * KUERI_PER_CARI * HARGA_CARI_PER_KUERI
+    return round(usd * KURS)
+
+
+def ekonomi():
+    """Per paket: harga, biaya kalau semua kuota fitur baru dihabiskan, dan sisa untungnya. Hanya fitur baru; fitur lama tidak dihitung di sini."""
+    out = {}
+    for t, harga in HARGA_PAKET.items():
+        maks = sum(KUOTA_BULAN[n][t] * biaya_per_pakai(n) for n in KUOTA_BULAN)
+        wajar = round(maks * PEMAKAIAN_WAJAR)
+        out[t] = {"harga": harga, "biaya_maks": maks, "untung_maks_terburuk": harga - maks, "margin_terburuk": round(100 * (harga - maks) / harga),
+                  "biaya_wajar": wajar, "untung_wajar": harga - wajar, "margin_wajar": round(100 * (harga - wajar) / harga)}
+    return out
 
 
 def _bersih_baris(t, maks=200):
