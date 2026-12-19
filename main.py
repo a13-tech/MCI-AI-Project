@@ -23967,6 +23967,19 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 5. Resep MCP siap pakai (tanpa token AI) ---
+@app.route("/api/cakra/resep-mcp")
+def api_cakra_resep_mcp():
+    k = _ck11_wajib("resep_mcp")
+    server = []
+    try:
+        from urllib.parse import urlsplit
+        server = [{"nama": x.get("nama", ""), "host": urlsplit(str(x.get("url") or "")).hostname or ""} for x in _mcp_milik(k["kunci"])]
+    except Exception:
+        log.debug("daftar server MCP untuk resep gagal", exc_info=True)
+    return jsonify({"resep": cf.resep_mcp(server), "plus": bool(k["ceo"] or (ck_beta(k) and _ck_paket(k).get("plus")))})
+
+
 # --- 3. Adu Catur: analisis gaya berpikir & kartu replay (tanpa token AI) ---
 @app.route("/api/catur/gaya", methods=["POST"])
 def api_catur_gaya():
