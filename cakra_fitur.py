@@ -629,3 +629,60 @@ def catur_gaya(langkah, putih="Putih", hitam="Hitam", hasil=None, alasan=""):
     return {"putih": dict(sisi["putih"], nama=nama["putih"]), "hitam": dict(sisi["hitam"] or {}, nama=nama["hitam"]),
             "momen": momen[:5], "material": {"putih": mw, "hitam": mb}, "hasil": hasil, "hasil_teks": hasil_t, "alasan": _bersih_baris(alasan, 80),
             "jumlah_langkah": (len(L) + 1) // 2, "fen_akhir": str(L[-1].get("fen") or ""), "ringkasan": ringkas}
+
+
+# ---------- 5. PROMPT-TO-MCP RECIPE (resep otomatisasi siap pakai untuk pengguna MCP / Cakra Plus) ----------
+# Bagian [dalam kurung siku] diisi pengguna. Semua resep hanya MEMBACA dan MENYUSUN DRAF; tidak ada yang mengirim atau menghapus,
+# supaya aman dicoba. Analogi: resep masakan; bahannya (server MCP) kamu siapkan sendiri, langkahnya sudah ditulis.
+RESEP_MCP = [
+    {"id": "gh-issue", "judul": "Prioritas issue minggu ini", "kategori": "Kode", "butuh": "GitHub", "cocok": ["github"],
+     "kegunaan": "Tahu issue mana yang harus dikerjakan dulu tanpa membuka GitHub satu per satu.",
+     "prompt": "Pakai alat GitHub: ambil issue yang dibuka 7 hari terakhir di repo [pemilik/nama-repo]. Kelompokkan per label, tandai yang belum punya "
+               "penanggung jawab, lalu tulis 5 prioritas minggu ini beserta alasannya. Jangan mengubah apa pun di repo."},
+    {"id": "gh-pr", "judul": "Cek pull request sebelum merge", "kategori": "Kode", "butuh": "GitHub", "cocok": ["github"],
+     "kegunaan": "Ringkasan perubahan dan daftar risiko sebelum kamu menekan Merge.",
+     "prompt": "Pakai alat GitHub: buka pull request nomor [nomor PR] di repo [pemilik/nama-repo]. Ringkas perubahannya per berkas, lalu daftar risiko "
+               "yang perlu diuji sebelum merge. Jangan memberi komentar atau menyetujui PR."},
+    {"id": "rapat-tugas", "judul": "Catatan rapat jadi daftar tugas", "kategori": "Kerja", "butuh": "Notion atau aplikasi catatan", "cocok": ["notion", "note", "catat", "obsidian"],
+     "kegunaan": "Keputusan dan tugas dari rapat langsung tersusun dengan penanggung jawab dan tenggat.",
+     "prompt": "Baca halaman catatan rapat berjudul [judul halaman]. Ambil semua keputusan dan tugas, lalu susun tabel: tugas, penanggung jawab, tenggat, "
+               "dan status. Tandai tugas yang belum punya penanggung jawab. Jangan mengubah halamannya."},
+    {"id": "agenda", "judul": "Agenda besok dan waktu kosong", "kategori": "Kerja", "butuh": "Kalender", "cocok": ["calendar", "kalender", "cal"],
+     "kegunaan": "Lihat jadwal bentrok dan temukan waktu kosong untuk riset atau merakit.",
+     "prompt": "Lihat kalender saya untuk [tanggal, misalnya besok]. Susun agenda per jam, tandai jadwal yang bentrok, dan sarankan satu blok kosong "
+               "[durasi, misalnya 1 jam] untuk [kegiatan]. Jangan membuat atau mengubah acara."},
+    {"id": "sensor", "judul": "Laporan sensor 24 jam", "kategori": "Elektronika", "butuh": "Database atau server data sensor", "cocok": ["db", "database", "sql", "postgres", "supabase", "iot", "sensor", "neon"],
+     "kegunaan": "Rata-rata, puncak, dan nilai janggal dari data sensor proyekmu tanpa membuka database.",
+     "prompt": "Ambil data dari [nama tabel atau perangkat] selama 24 jam terakhir. Hitung rata-rata, minimum, dan maksimum tiap kolom angka, lalu tandai "
+               "data di luar batas [batas aman, misalnya suhu di atas 40]. Tutup dengan 3 kemungkinan penyebab kalau ada nilai janggal. Hanya baca data."},
+    {"id": "harga", "judul": "Pantau harga dan stok komponen", "kategori": "Elektronika", "butuh": "Server pembaca web (fetch/browser)", "cocok": ["fetch", "browser", "web", "scrape", "playwright"],
+     "kegunaan": "Bandingkan harga komponen di beberapa toko sebelum belanja.",
+     "prompt": "Buka halaman produk [link 1] dan [link 2]. Catat nama barang, harga, stok, dan ongkos kirim kalau tertera untuk [nama komponen]. "
+               "Buat tabel perbandingan dan sebut mana yang paling hemat. Jangan membeli atau memasukkan ke keranjang."},
+    {"id": "email", "judul": "Ringkas email penting dan siapkan draf", "kategori": "Kerja", "butuh": "Email", "cocok": ["mail", "gmail", "outlook", "email"],
+     "kegunaan": "Email yang menumpuk jadi ringkasan singkat dan draf balasan yang tinggal kamu periksa.",
+     "prompt": "Cari email belum dibaca dari [nama atau domain pengirim] selama [rentang waktu]. Ringkas tiap email dalam 2 kalimat, lalu tulis draf "
+               "balasan yang sopan untuk yang perlu dijawab. Hanya tampilkan drafnya di sini; jangan mengirim apa pun."},
+    {"id": "drive", "judul": "Rangkum satu folder dokumen", "kategori": "Riset", "butuh": "Google Drive atau penyimpanan berkas", "cocok": ["drive", "gdrive", "dropbox", "onedrive", "file", "storage"],
+     "kegunaan": "Isi banyak dokumen riset jadi satu ringkasan yang bisa langsung dibaca.",
+     "prompt": "Baca semua dokumen di folder [nama folder]. Buat ringkasan 3 kalimat per dokumen, lalu satu ringkasan gabungan berisi temuan utama, "
+               "perbedaan pendapat antar dokumen, dan pertanyaan yang belum terjawab. Jangan memindah atau mengubah berkas."},
+    {"id": "belajar", "judul": "Jurnal belajar mingguan", "kategori": "Belajar", "butuh": "Notion atau aplikasi catatan", "cocok": ["notion", "note", "catat", "obsidian"],
+     "kegunaan": "Tahu apa yang sudah dikuasai dan apa yang perlu diulang minggu depan.",
+     "prompt": "Baca catatan belajar saya di halaman [nama halaman] untuk minggu ini. Tulis 5 hal yang sudah dipahami, 3 hal yang perlu diulang, "
+               "dan 3 soal latihan singkat beserta kuncinya. Jangan mengubah halamannya."},
+]
+_RESEP_ISIAN = re.compile(r"\[([^\]]{1,60})\]")
+
+
+def resep_mcp(server=None):
+    """Daftar resep. server: [{"nama","host"}] milik pengguna; resep yang servernya kemungkinan sudah tersambung ditandai."""
+    teks_server = " ".join(f"{s.get('nama', '')} {s.get('host', '')}" for s in (server or []) if isinstance(s, dict)).lower()
+    out = []
+    for r in RESEP_MCP:
+        x = {k: r[k] for k in ("id", "judul", "kategori", "butuh", "kegunaan", "prompt")}
+        x["isian"] = list(dict.fromkeys(_RESEP_ISIAN.findall(r["prompt"])))
+        x["tersambung"] = bool(teks_server) and any(c in teks_server for c in r["cocok"])
+        out.append(x)
+    out.sort(key=lambda x: not x["tersambung"])
+    return out

@@ -2896,6 +2896,28 @@ ctkBukaSrv = async function (id) {
 const _f11CtkLok = ctkBukaLok;
 ctkBukaLok = function (i) { _f11CtkLok(i); const g = CTK.lok[i]; if (!g) return; CTK.gayaSiap = null; CTK.gayaSumber = { langkah: g.langkah, putih: g.putih, hitam: g.hitam, hasil: g.hasil || "", alasan: g.alasan || "" }; ctkGayaTombol((g.langkah || []).length >= 2); };
 
+/* ----- 5. Resep MCP siap pakai ----- */
+const _f11McpAsli = mcpMuat;
+mcpMuat = async function (d) {
+  await _f11McpAsli(d);
+  if (!F11("resep_mcp") || !$("#mcpIsi")) return;
+  let r; try { r = await api("/api/cakra/resep-mcp"); } catch (e) { return; }
+  const el = document.createElement("div"); el.className = "kotak"; el.style.cssText = "display:flex;flex-direction:column;gap:12px";
+  el.innerHTML = `<div class="baris" style="flex-wrap:wrap;gap:8px"><b style="font-size:16px">Resep siap pakai</b><span class="mute" style="font-size:13px">${r.plus ? "Tekan Pakai, isi bagian [dalam kurung], lalu kirim" : "MCP khusus Cakra Plus"}</span></div>
+    <p class="mute" style="margin:0;font-size:13.5px">Semua resep hanya membaca dan menyusun draf. Tidak ada yang mengirim, membeli, atau menghapus.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px">${r.resep.map(x => `<div class="kotak" style="padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--panel2)">
+      <span class="mute" style="font-size:12px">${esc(x.kategori)} · butuh ${esc(x.butuh)}${x.tersambung ? ` · <b style="color:var(--ok)">server cocok tersambung</b>` : ""}</span>
+      <b style="font-size:15px">${esc(x.judul)}</b><span style="font-size:13.5px;line-height:1.45">${esc(x.kegunaan)}</span>
+      <button type="button" class="btn kecil${x.tersambung ? " utama-b" : ""}" data-resep="${esc(x.id)}" style="align-self:flex-start;margin-top:auto">Pakai</button></div>`).join("")}</div>`;
+  $("#mcpIsi").appendChild(el);
+  el.querySelectorAll("[data-resep]").forEach(b => b.onclick = () => {
+    const x = r.resep.find(z => z.id === b.dataset.resep); if (!x) return;
+    if (!r.plus) { upsellBuka("MCP dan resepnya khusus Cakra Plus."); return; }
+    try { aturTutup(); } catch (e) {} location.hash = "#tanya";
+    setTimeout(() => { const t = $("#tq"); t.value = x.prompt; t.dispatchEvent(new Event("input")); t.focus(); const i = x.prompt.indexOf("["); if (i >= 0) t.setSelectionRange(i, x.prompt.indexOf("]", i) + 1); toast("Isi bagian [dalam kurung], lalu kirim"); }, 120);
+  });
+};
+
 /* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */
 const _f11UmumAsli = umumRender;
 umumRender = function () {

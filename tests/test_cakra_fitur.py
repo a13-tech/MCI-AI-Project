@@ -269,3 +269,18 @@ class TesCaturGaya(unittest.TestCase):
     def test_terlalu_pendek(self):
         self.assertIsNone(cf.catur_gaya([{"san": "e4"}]))
         self.assertIsNone(cf.catur_gaya(None))
+
+
+class TesResepMcp(unittest.TestCase):
+    def test_semua_resep_aman_dan_berisian(self):
+        for r in cf.resep_mcp():
+            self.assertTrue(r["isian"], r["id"])
+            self.assertRegex(r["prompt"], r"[Jj]angan|[Hh]anya baca|[Hh]anya tampilkan", r["id"])   # resep hanya membaca / menyusun draf
+        self.assertEqual(len({r["id"] for r in cf.resep_mcp()}), len(cf.RESEP_MCP))
+
+    def test_tandai_server_tersambung(self):
+        L = cf.resep_mcp([{"nama": "Repo kantor", "host": "api.githubcopilot.com"}])
+        self.assertEqual([r["id"] for r in L[:2]], ["gh-issue", "gh-pr"])
+        self.assertTrue(L[0]["tersambung"])
+        self.assertFalse(L[-1]["tersambung"])
+        self.assertFalse(any(r["tersambung"] for r in cf.resep_mcp([])))
