@@ -2688,7 +2688,37 @@ function f11Aksi(m, i) {
   return s;
 }
 /* tombol di baris Tindak lanjut (hanya jawaban terakhir) */
-function f11Lanjut(m, i) { return ""; }
+function f11Lanjut(m, i) {
+  let s = "";
+  if (F("kuis") && m.jenis !== "copilot" && m.jenis !== "kuis") s += `<button type="button" data-f11="kuis:${i}">Kuis kilat</button><button type="button" data-f11="kartu:${i}">Flashcard</button>`;
+  if (F11("kuis_pdf")) s += `<button type="button" data-f11="kuispdf">Kuis dari PDF${F11Terkunci("kuis_pdf") ? " (Plus)" : ""}</button>`;
+  return s;
+}
+/* ----- 7. Kuis kilat, flashcard, dan kuis dari PDF ----- */
+async function kuisPdf() {
+  if (F11Terkunci("kuis_pdf")) { f11Upsell("Kuis dari PDF"); return; }
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "application/pdf,.pdf";
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0], o = obAktif(); if (!f || !o || SIBUK) return;
+    if (f.size > 10 * 1024 * 1024 && !(SAYA && SAYA.ceo)) { toast("PDF maksimal 10 MB"); return; }
+    const data = await new Promise((ok, gagal) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = gagal; r.readAsDataURL(f); }).catch(() => "");
+    if (!data) { toast("PDF gagal dibaca"); return; }
+    SIBUK = true; SIBUK_T = "Cakra sedang membaca PDF dan menyusun kuis…"; renderObrol();
+    try {
+      const d = await api("/api/cakra/kuis-pdf", { method: "POST", body: { data, nama: f.name, jumlah: 8 } });
+      if (d.fitur11) SAYA.fitur11 = d.fitur11;
+      o.pesan.push({ role: "model", jenis: "kuis", text: "[Kuis dari PDF " + d.nama + ": " + d.kuis.judul + "]", kuis: d.kuis });
+    } catch (e) { toast("Kuis gagal dibuat: " + e.message); }
+    SIBUK = false; SIBUK_T = ""; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
+  };
+  inp.click();
+}
+async function kuisKartu(i) {
+  const o = obAktif(); if (!o) return; const n0 = o.pesan.length;
+  await kuisBuat(i);
+  const m = o.pesan[o.pesan.length - 1];
+  if (o.pesan.length > n0 && m && m.jenis === "kuis") { kzState(m).mode = "kartu"; renderObrol(); }
+}
 /* panel tambahan di bawah jawaban (mis. Peta Kepastian) */
 /* ----- 8. Kalkulator BOM & daya (tanpa token AI) ----- */
 const BOM_TABEL = /^\s*\|.*(komponen|nama\s*barang|item|part).*\|\s*$/im;
@@ -2756,6 +2786,9 @@ function f11Klik(a) {
   const k = v.indexOf(":"), aksi = k < 0 ? v : v.slice(0, k), arg = k < 0 ? "" : v.slice(k + 1), o = obAktif();
   if (!o) return true;
   if (aksi === "md") { const i = +arg, m = o.pesan[i]; if (!m) return true; toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", teks: m.text, sumber: f11PesanEkspor(m).sumber, pertanyaan: (o.pesan[i - 1] || {}).text || "", judul: String((o.pesan[i - 1] || {}).text || o.judul || "Cakra").slice(0, 80) }, "cakra.md"); return true; }
+  if (aksi === "kuis") { kuisBuat(+arg); return true; }
+  if (aksi === "kartu") { kuisKartu(+arg); return true; }
+  if (aksi === "kuispdf") { kuisPdf(); return true; }
   if (aksi === "bom") {
     const m = o.pesan[+arg]; if (!m) return true;
     if (m._bomBuka) { m._bomBuka = false; renderObrolTetap(); return true; }

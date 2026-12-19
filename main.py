@@ -23967,6 +23967,41 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 7. Kuis & flashcard dari PDF (boros token: khusus Plus ke atas) ---
+CK11_PDF_MAKS = 10 * 1024 * 1024
+
+
+@app.route("/api/cakra/kuis-pdf", methods=["POST"])
+def api_cakra_kuis_pdf():
+    _ck_f8_siap()
+    k = _ck11_wajib("kuis_pdf")
+    d = request.get_json(silent=True) or {}
+    try:
+        data = base64.b64decode(str(d.get("data") or ""), validate=True)
+    except Exception:
+        return jsonify({"error": "Berkas PDF rusak, coba pilih ulang"}), 400
+    if not data.startswith(b"%PDF"):
+        return jsonify({"error": "Berkasnya harus PDF"}), 400
+    if len(data) > CK11_PDF_MAKS and not k["ceo"]:
+        return jsonify({"error": "PDF maksimal 10 MB"}), 400
+    nama = re.sub(r"\s+", " ", str(d.get("nama") or "dokumen.pdf")).strip()[:120]
+    try:
+        n = max(3, min(15, int(d.get("jumlah") or 8)))
+    except (TypeError, ValueError):
+        n = 8
+    _ck11_potong(k, "kuis_pdf")
+    try:
+        teks, _ = _ck_f8_panggil(CK_KUIS_SISTEM, f"Topik: isi berkas {nama}\nJumlah soal: {n}\n\nBahan: berkas PDF terlampir. Sebar soal ke seluruh bagian berkas, bukan hanya halaman awal.",
+                                 maks=5000, json_mode=True, parts=[types.Part.from_bytes(data=data, mime_type="application/pdf")])
+        kz = _ck_kuis_bersih(_ck_json(teks))
+        if not kz:
+            raise ValueError("Cakra gagal menyusun kuis dari PDF ini, coba lagi.")
+    except Exception as ex:
+        _ck11_balik(k, "kuis_pdf")
+        return jsonify({"error": str(ex) if isinstance(ex, ValueError) else "Cakra gagal membaca PDF. " + _cakra_galat(str(ex))}), 502
+    return jsonify({"kuis": kz, "nama": nama, "fitur11": ck_f11(k)})
+
+
 # --- 5. Resep MCP siap pakai (tanpa token AI) ---
 @app.route("/api/cakra/resep-mcp")
 def api_cakra_resep_mcp():
