@@ -58,3 +58,41 @@ class TesEksporMd(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+MESIN = [("zahravi", "7.5 Cipher", True), ("kairo", "7 Cipher", True), ("aether", "4.9 Vertex", True),
+         ("vortex", "1 Genesis", True), ("helix", "1 Genesis Lite", True)]
+
+
+class TesRouter(unittest.TestCase):
+    def test_sapaan_ke_mesin_ringan(self):
+        r = cf.router_pilih("halo, apa kabar?", MESIN)
+        self.assertEqual(r["mesin"], "vortex")
+        self.assertEqual(r["tingkat"], "sangat ringan")
+        self.assertIn("1 Genesis", r["alasan"])
+
+    def test_lampiran_ke_mesin_terkuat(self):
+        r = cf.router_pilih("tolong baca ini", MESIN, lampiran=1)
+        self.assertEqual(r["mesin"], "zahravi")
+        self.assertIn("lampiran", r["alasan"])
+
+    def test_soal_teknis_panjang_ke_terkuat(self):
+        soal = "Bandingkan dan analisis rangkaian buck converter ini, lalu hitung efisiensinya. " * 12
+        self.assertEqual(cf.router_pilih(soal, MESIN, jenis="rakit")["mesin"], "zahravi")
+
+    def test_soal_sedang(self):
+        r = cf.router_pilih("Kenapa langit berwarna biru dan bagaimana cara menjelaskannya ke anak SD dengan percobaan sederhana?", MESIN)
+        self.assertIn(r["mesin"], ("kairo", "aether"))
+
+    def test_mesin_tidak_siap_dialihkan_ke_yang_lebih_kuat(self):
+        m = [(a, n, a != "vortex") for a, n, _ in MESIN]
+        r = cf.router_pilih("halo", m)
+        self.assertEqual(r["mesin"], "aether")
+        self.assertIn("tidak siap", r["alasan"])
+
+    def test_semua_mati(self):
+        self.assertIsNone(cf.router_pilih("halo", [(a, n, False) for a, n, _ in MESIN]))
+
+    def test_tidak_menyebut_nama_asli(self):
+        r = cf.router_pilih("debug kode python ini: def f(x): return x;", MESIN, jenis="kode")
+        self.assertNotRegex(r["alasan"].lower(), r"gemini|groq|mistral|cloudflare|llama")

@@ -1372,7 +1372,7 @@ async function kirimTanya0() {
   try {
     const d = await api("/api/cakra/tanya", { method: "POST", signal: STOP_CTL ? STOP_CTL.signal : undefined, body: { pesan: q, riwayat, mode: MODE, jenis: JENIS, lampiran, berkas: berkas.length ? berkas : undefined, obrolan: o.id, proyek: o.proyek || undefined, mesin: MESIN !== "zahravi" ? MESIN : undefined } });
     const mb = { role: "model", text: d.jawaban, sumber: d.sumber || [], jalur: d.jalur || [], dicari: d.dicari, catatan: d.catatan || "", alat: d.alat || [] };
-    if (d.grafik) mb.grafik = d.grafik; if (d.tautan) mb.tautan = d.tautan; if (d.hemat) mb.hemat = true; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
+    if (d.grafik) mb.grafik = d.grafik; if (d.router) mb.router = d.router; if (d.tautan) mb.tautan = d.tautan; if (d.hemat) mb.hemat = true; if (d.jenis === "copilot") { mb.jenis = "copilot"; mb.alat_copilot = d.alat_copilot || []; }
     o.pesan.push(mb);
     if (d.diingat) toast("Cakra mengingat: " + d.diingat);
   } catch (err) { o.pesan.push({ role: "model", text: "", galat: err && err.name === "AbortError" ? "Dihentikan. Kirim ulang kapan saja lewat Coba lagi." : "Cakra gagal menjawab: " + err.message }); }
@@ -2700,6 +2700,23 @@ f8Kepala = function (o) {
   if (F11("ekspor_md") && o.pesan && o.pesan.some(m => m.role === "model" && !m.galat)) h = h.replace('<button type="button" class="btn kecil" data-ganti="1">', '<button type="button" class="btn kecil" data-f11="mdob" title="Unduh seluruh obrolan sebagai Markdown, lengkap dengan daftar sumber">Unduh .md</button><button type="button" class="btn kecil" data-ganti="1">');
   return h;
 };
+/* ----- 10. Smart Router: pilihan "Otomatis" di pemilih mesin ----- */
+mesinMuat = async function () {
+  const sel = $("#tqMesin"); if (!sel) return;
+  let L = [];
+  try { L = (await api("/api/cakra/mesin")).mesin || []; } catch (e) { sel.hidden = true; return; }
+  const rt = F11("router");
+  MESIN = ambil("cakra_mesin_tanya", "zahravi");
+  if (!(rt && MESIN === "otomatis") && !L.some(m => m.id === MESIN && m.siap)) MESIN = "zahravi";
+  sel.innerHTML = (rt ? `<option value="otomatis" ${MESIN === "otomatis" ? "selected" : ""}>Otomatis</option>` : "") + L.map(m => `<option value="${esc(m.id)}" ${m.siap ? "" : "disabled"} ${m.id === MESIN ? "selected" : ""}>${esc(m.nama)}${m.siap ? "" : " · " + esc(m.segera || "tidak siap")}</option>`).join("");
+  sel.onchange = () => { MESIN = sel.value; simpan("cakra_mesin_tanya", MESIN); mesinTampil(); if (MESIN === "otomatis") toast("Smart Router memilih mesin seri MCI yang pas untuk tiap soal"); };
+  mesinTampil();
+};
+const _f11SayaAsli = sayaMuat;
+sayaMuat = async function () { await _f11SayaAsli(); if (F11("router")) mesinMuat(); };
+const _f11AtasAsli = f8Atas;
+f8Atas = function (m) { return (m.router ? `<p class="catat"><span class="lencana" style="padding:2px 9px;margin-right:6px">Smart Router</span>${esc(m.router.alasan)}</p>` : "") + _f11AtasAsli(m); };
+
 /* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */
 const _f11UmumAsli = umumRender;
 umumRender = function () {

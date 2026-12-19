@@ -22119,6 +22119,10 @@ def api_cakra_tanya():
     ck = _ck("tanya")
     collab_deteksi(ck, pesan)
     alias = str(d.get("mesin") or "")
+    router = None
+    if alias == "otomatis":   # 10. Smart Router: mesin dipilih dari kerumitan soal, tanpa memanggil AI
+        router = ck_router(ck, d, pesan)
+        alias = router["mesin"] if router else "zahravi"
     if alias == CAKRA_SEGERA["id"] and not ck["ceo"]:   # 8.0 Cipher belum rilis untuk publik: tidak pernah jatuh diam-diam ke mesin lain
         _ck_balik(ck, "tanya")
         return jsonify({"error": "8.0 Cipher masih " + CAKRA_SEGERA["segera"] + "."}), 400
@@ -22193,9 +22197,12 @@ def api_cakra_tanya():
         dicatat = None
     try:
         resp = _ck_tanya_mesin(ck, d, alias, pesan) if mesin_pilihan else _cakra_tanya_jalan(d, pesan)
-        if dicatat and not isinstance(resp, tuple):
+        if (dicatat or router) and not isinstance(resp, tuple):
             j = resp.get_json()
-            j["diingat"] = dicatat
+            if dicatat:
+                j["diingat"] = dicatat
+            if router:
+                j["router"] = {x: router[x] for x in ("mesin", "nama", "alasan", "tingkat")}
             resp = jsonify(j)
     except Exception:
         _ck_balik(ck, "tanya")
@@ -23785,6 +23792,22 @@ def api_cakra_admin_fitur11():
         set_save()
         panel_catat("Fitur baru Cakra (11 fitur, 19 Des) " + ("DIBUKA untuk semua akun" if SET["cakra_f11_publik"] else "ditutup lagi (khusus CEO)"))
     return jsonify({"aktif": ck_f11_publik()})
+
+
+# --- 10. Smart Router ---
+def ck_router(k, d, pesan):
+    """Pilih mesin seri MCI untuk soal ini. None = fitur belum dibuka untuk akun ini (pemanggil memakai 7.5 Cipher seperti biasa)."""
+    if not ck_f11(k).get("router"):
+        return None
+    lamp = d.get("lampiran") if isinstance(d.get("lampiran"), list) else []
+    berkas = d.get("berkas") if isinstance(d.get("berkas"), list) else []
+    mesin = [(a, n, adu_siap(m)) for a, m, n in CAKRA_MESIN]
+    try:
+        return cf.router_pilih(pesan, mesin, lampiran=len(lamp) + len(berkas), jenis=str(d.get("jenis") or "riset").lower(),
+                               mode=str(d.get("mode") or "seimbang").lower())
+    except Exception:
+        log.exception("Smart Router Cakra gagal")
+        return None
 
 
 # --- 9. Ekspor .md ---
