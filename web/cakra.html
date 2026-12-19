@@ -1787,7 +1787,7 @@ function rkTampil(p) {
   if (!d) { k.innerHTML = `<article class="kotak">${kepala(`<div class="lencana gagal">Gagal dibuat</div>`)}<div class="bpr-isi"><ul>${(lap.galat || ["Panduan gagal dibuat."]).map(g => `<li class="galat">${esc(g)}</li>`).join("")}</ul></div></article>`; return; }
   const lolos = p.status === "jadi";
   const badge = lolos ? `<div class="lencana"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Lulus pemeriksaan MCI</div>` : `<div class="lencana gagal">Draf, belum lolos pemeriksaan</div>`;
-  const TABS = [["komponen", "Komponen"], ["kabel", "Skema kabel"], ["kode", "Kode"], ["langkah", "Langkah"], ["periksa", "Pemeriksaan"]];
+  const TABS = [["komponen", "Komponen"], ["kabel", "Skema kabel"], ["kode", "Kode"], ["langkah", "Langkah"], ["periksa", "Pemeriksaan"]].concat(F11("bom") ? [["daya", "BOM & daya"]] : []);
   const komp = (d.kantong || []).flatMap(kt => (kt.komponen || []).map(x => ({ ...x, kantong: kt.nama })));
   const samb = (d.langkah || []).flatMap((lg, i) => (lg.sambungan || []).map(s => ({ ...s, langkah: i + 1 })));
   const isi = {
@@ -1795,6 +1795,7 @@ function rkTampil(p) {
     kabel: `<div style="overflow-x:auto"><table class="t"><thead><tr><th>Langkah</th><th>Dari</th><th>Ke</th><th>Warna kabel</th></tr></thead><tbody>${samb.map(s => `<tr><td>${s.langkah}</td><td>${esc(s.dari)}</td><td>${esc(s.ke)}</td><td>${esc(s.warna || "")}</td></tr>`).join("")}</tbody></table></div>`,
     kode: `<div class="kotak" style="overflow:hidden"><div style="display:flex;justify-content:space-between;align-items:center;padding:6px 14px;background:var(--panel2);font-size:13.5px" class="mute">Kode Arduino<button type="button" class="link" id="rkSalinKode" style="min-height:36px;color:var(--accentText);text-decoration:none;font-weight:600">Salin</button></div><pre style="margin:0;padding:14px 16px;overflow-x:auto;font-size:14px;line-height:1.6"><code>${esc(d.kode || "")}</code></pre></div>${d.penjelasan_kode ? `<div class="jwb" style="font-size:16.5px;margin-top:14px">${md(d.penjelasan_kode)}</div>` : ""}${(d.pustaka || []).length ? `<p class="mute">Library: ${esc(d.pustaka.join(", "))}</p>` : ""}`,
     langkah: `<ol style="margin:0;padding-left:22px;display:flex;flex-direction:column;gap:16px;line-height:1.6">${(d.langkah || []).map(lg => `<li><b>${esc(lg.judul)}</b><div>${esc(lg.penjelasan)}</div>${lg.checkpoint ? `<div class="mute" style="font-size:14.5px">Cek: ${esc(lg.checkpoint)}</div>` : ""}${lg.peringatan ? `<div style="font-size:14.5px;color:var(--signal)">Hati-hati: ${esc(lg.peringatan)}</div>` : ""}</li>`).join("")}</ol>`,
+    daya: `<div id="rkBom"><div class="tunggu"><span class="titik" aria-hidden="true"></span>Menghitung kebutuhan daya…</div></div>`,
     periksa: `${lolos ? `<p style="margin-top:0">Panduan ini lolos semua pemeriksaan wajib mesin MCI: sambungan, resistor LED, driver beban berat, catu daya servo, kecocokan pin kode dengan kabel, fungsi sesuai papan, dan library.</p>` : `<p class="galat" style="margin-top:0">Panduan ini masih draf karena belum lolos pemeriksaan.</p>`}
       ${(lap.peringatan || []).length ? `<p style="font-weight:600;margin:14px 0 6px">Catatan pemeriksa</p><ul style="margin:0;padding-left:20px;line-height:1.6">${lap.peringatan.map(w => `<li>${esc(typeof w === "string" ? w : (w.pesan || JSON.stringify(w)))}</li>`).join("")}</ul>` : `<p class="mute">Tidak ada catatan tambahan.</p>`}
       ${(d.uji || []).length ? `<p style="font-weight:600;margin:18px 0 6px">Kalau tidak jalan</p><ul style="margin:0;padding-left:20px;line-height:1.6">${d.uji.map(u => `<li><b>${esc(u.masalah)}</b>: ${esc(u.solusi)}</li>`).join("")}</ul>` : ""}`
@@ -1803,6 +1804,12 @@ function rkTampil(p) {
     <div class="bpr-isi">${isi[RK.tab]}</div>
     <div style="display:flex;flex-wrap:wrap;gap:12px;padding:16px 28px;border-top:1px solid var(--line)"><button type="button" class="btn utama-b" id="rkWokwi">Unduh berkas Wokwi</button><a class="btn" href="/" title="Buka MCI HQ">Buka di MCI HQ</a></div></article>`;
   $$("[data-rt]").forEach(b => b.onclick = () => { RK.tab = b.dataset.rt; rkTampil(p); });
+  if (RK.tab === "daya") {
+    const papanNama = { esp32: "ESP32 DevKit", uno: "Arduino Uno", nano: "Arduino Nano" }[String(d.papan || "").toLowerCase()];
+    const items = (papanNama ? [{ nama: papanNama, jumlah: 1 }] : []).concat(komp.map(x => ({ nama: x.nama, jumlah: parseInt(x.jumlah, 10) || 1 })));
+    if (RK.bom && RK.bomId === p.id) $("#rkBom").innerHTML = bomHtml(RK.bom, "rk");
+    else bomMinta({ items, jam: 5 }).then(h => { RK.bomId = p.id; bomSimpanHasil("rk", h); }).catch(er => { const el = $("#rkBom"); if (el) el.innerHTML = `<p class="galat">${esc(er.message)}</p>`; });
+  }
   const sk = $("#rkSalinKode"); if (sk) sk.onclick = () => salin(d.kode || "");
   $("#rkWokwi").onclick = async () => {
     try { const w = await api(`/api/panduan/${p.id}/wokwi`);
@@ -2676,14 +2683,62 @@ function f11Aksi(m, i) {
   if (m.role !== "model" || m.galat) return "";
   let s = "";
   if (F11("ekspor_md")) s += `<button type="button" class="link" data-f11="md:${i}">Unduh .md</button>`;
+  if (F11("bom") && BOM_TABEL.test(m.text || "")) s += `<button type="button" class="link" data-f11="bom:${i}" aria-expanded="${!!m._bomBuka}">${m._bomBuka ? "Tutup hitungan daya" : "Hitung daya (BOM)"}</button>`;
   if (F11("kepastian") && m.jenis !== "kuis" && m.jenis !== "gambar") s += `<button type="button" class="link" data-f11="peta:${i}" aria-expanded="${!!m._petaBuka}">${m._petaBuka ? "Tutup peta kepastian" : "Peta kepastian"}</button>`;
   return s;
 }
 /* tombol di baris Tindak lanjut (hanya jawaban terakhir) */
 function f11Lanjut(m, i) { return ""; }
 /* panel tambahan di bawah jawaban (mis. Peta Kepastian) */
+/* ----- 8. Kalkulator BOM & daya (tanpa token AI) ----- */
+const BOM_TABEL = /^\s*\|.*(komponen|nama\s*barang|item|part).*\|\s*$/im;
+const angkaId = (x, d = 0) => (+x || 0).toLocaleString("id-ID", { maximumFractionDigits: d });
+function bomHtml(h, ctx) {
+  const L = h.baris || [], rp = x => esc(String(x));
+  const baris = L.map((b, k) => `<tr data-bomr="${k}"><td>${esc(b.nama)}${b.baku && b.baku.toLowerCase() !== b.nama.toLowerCase() ? `<br><small class="mute">dikenali: ${esc(b.baku)}</small>` : ""}${b.catatan ? `<br><small class="mute">${esc(b.catatan)}</small>` : ""}</td>
+    <td><input type="number" min="1" max="500" value="${+b.jumlah}" data-bomf="jumlah" aria-label="Jumlah ${esc(b.nama)}" style="width:64px"></td>
+    <td>${b.jenis === "sumber" || b.jenis === "pasif" ? `<span class="mute">-</span>` : `<input type="number" min="0" step="0.1" value="${b.jenis === "tidak_dikenal" ? "" : +b.tipikal}" placeholder="isi" data-bomf="ma" aria-label="Arus tipikal mA ${esc(b.nama)}" style="width:76px">`}</td>
+    <td>${b.volt ? angkaId(b.volt, 1) + " V" : "-"}</td><td>${angkaId(b.total_puncak, 1)}</td></tr>`).join("");
+  const jl = (h.jalur || []).map(j => `<li>Jalur ${angkaId(j.volt, 1)} V: <b>${angkaId(j.tipikal, 1)} mA</b> biasa, <b>${angkaId(j.puncak, 1)} mA</b> puncak</li>`).join("");
+  const ad = h.adaptor ? `<li>Adaptor yang disarankan: <b>${angkaId(h.adaptor.volt)} V ${h.adaptor.arus_saran} A</b> <small class="mute">(butuh ${angkaId(h.adaptor.arus_perlu, 2)} A termasuk cadangan 25%)</small></li>` : "";
+  const bt = (h.baterai || []).map(b => `<li>${esc(b.nama)}: sekitar <b>${angkaId(b.mah)} mAh</b> untuk ${angkaId(h.jam, 2)} jam, atau ${b.sel_18650} sel 18650 (${esc(b.susunan)})</li>`).join("");
+  return `<div class="kotak bom" data-bomctx="${esc(ctx)}" style="padding:14px 16px;margin:6px 0 14px;display:flex;flex-direction:column;gap:10px">
+    <div class="baris" style="flex-wrap:wrap;gap:8px"><b style="font-size:15px">BOM & kebutuhan daya</b><span class="mute" style="font-size:13px">${angkaId(h.watt_tipikal, 2)} W biasa · ${angkaId(h.watt_puncak, 2)} W puncak</span></div>
+    <div style="overflow-x:auto"><table class="t" style="font-size:14px"><thead><tr><th>Komponen</th><th>Jumlah</th><th>mA biasa (per buah)</th><th>Tegangan</th><th>mA puncak total</th></tr></thead><tbody>${baris}</tbody></table></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label class="cek" style="min-height:36px">Lama nyala <input type="number" min="0.25" max="720" step="0.25" value="${+h.jam}" data-bomf="jam" style="width:72px"> jam</label><button type="button" class="btn kecil" data-bom="hitung">Hitung ulang</button><button type="button" class="link" data-bom="salin">Salin</button></div>
+    <ul style="margin:0;padding-left:20px;line-height:1.6;font-size:14.5px">${jl}${ad}${bt}</ul>
+    ${(h.catatan || []).length ? `<ul style="margin:0;padding-left:20px;line-height:1.55;font-size:14px;color:var(--signal)">${h.catatan.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}
+    <p class="mute" style="margin:0;font-size:12.5px">${esc(h.peringatan)}</p></div>`;
+}
+function bomTeks(h) {
+  return "BOM & kebutuhan daya (MCI Cakra)\n" + (h.baris || []).map(b => `- ${b.nama} x${b.jumlah}: ${b.jenis === "beban" ? b.tipikal + " mA biasa, " + b.puncak + " mA puncak per buah @" + b.volt + " V" : b.jenis}`).join("\n")
+    + "\n" + (h.jalur || []).map(j => `Jalur ${j.volt} V: ${j.tipikal} mA biasa, ${j.puncak} mA puncak`).join("\n")
+    + (h.adaptor ? `\nAdaptor: ${h.adaptor.volt} V ${h.adaptor.arus_saran} A` : "") + "\n" + (h.baterai || []).map(b => `${b.nama}: ${b.mah} mAh untuk ${h.jam} jam (${b.susunan} 18650)`).join("\n")
+    + ((h.catatan || []).length ? "\n" + h.catatan.join("\n") : "") + "\n" + h.peringatan;
+}
+async function bomMinta(body) { return api("/api/cakra/bom", { method: "POST", body }); }
+function bomSimpanHasil(ctx, h) {
+  if (ctx.startsWith("ob:")) { const o = obAktif(), m = o && o.pesan[+ctx.slice(3)]; if (m) { m._bom = h; m._bomBuka = true; simpanOb(false); renderObrolTetap(); } }
+  else if (ctx === "rk") { RK.bom = h; const el = $("#rkBom"); if (el) el.innerHTML = bomHtml(h, "rk"); }
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-bom]"); if (!b) return;
+  const box = b.closest("[data-bomctx]"); if (!box) return;
+  e.preventDefault(); e.stopPropagation();
+  const ctx = box.dataset.bomctx, h = ctx === "rk" ? RK.bom : ((obAktif() || { pesan: [] }).pesan[+ctx.slice(3)] || {})._bom;
+  if (!h) return;
+  if (b.dataset.bom === "salin") { salin(bomTeks(h)); return; }
+  const items = (h.baris || []).map((r, k) => { const tr = box.querySelector(`[data-bomr="${k}"]`), jm = tr && tr.querySelector('[data-bomf="jumlah"]'), ma = tr && tr.querySelector('[data-bomf="ma"]');
+    const x = { nama: r.nama, jumlah: jm ? +jm.value || 1 : r.jumlah }; if (ma && ma.value !== "" && (r.manual || r.jenis === "tidak_dikenal" || +ma.value !== +r.tipikal)) { x.ma = +ma.value; x.volt = r.volt || undefined; } return x; });
+  const jam = +(box.querySelector('[data-bomf="jam"]') || {}).value || 5;
+  try { bomSimpanHasil(ctx, await bomMinta({ items, jam })); } catch (er) { toast(er.message); }
+}, true);
+
 const KP_WARNA = { kuat: "var(--ok)", verifikasi: "#D9A400", asumsi: "var(--bad)" };
 function f11Bawah(m, i) {
+  return (m._bomBuka && m._bom ? bomHtml(m._bom, "ob:" + i) : "") + kpHtml(m);
+}
+function kpHtml(m) {
   if (!m._petaBuka || !m._peta) return "";
   const p = m._peta, j = p.jumlah || {};
   const chip = lb => `<span class="lencana" style="padding:2px 9px;border-color:${KP_WARNA[lb]};color:${KP_WARNA[lb]}">${{ kuat: "Konsensus Kuat", verifikasi: "Perlu Verifikasi", asumsi: "Asumsi Model" }[lb]}</span>`;
@@ -2701,6 +2756,13 @@ function f11Klik(a) {
   const k = v.indexOf(":"), aksi = k < 0 ? v : v.slice(0, k), arg = k < 0 ? "" : v.slice(k + 1), o = obAktif();
   if (!o) return true;
   if (aksi === "md") { const i = +arg, m = o.pesan[i]; if (!m) return true; toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", teks: m.text, sumber: f11PesanEkspor(m).sumber, pertanyaan: (o.pesan[i - 1] || {}).text || "", judul: String((o.pesan[i - 1] || {}).text || o.judul || "Cakra").slice(0, 80) }, "cakra.md"); return true; }
+  if (aksi === "bom") {
+    const m = o.pesan[+arg]; if (!m) return true;
+    if (m._bomBuka) { m._bomBuka = false; renderObrolTetap(); return true; }
+    if (m._bom) { m._bomBuka = true; renderObrolTetap(); return true; }
+    bomMinta({ teks: m.text || "" }).then(h => bomSimpanHasil("ob:" + arg, h)).catch(er => toast(er.message));
+    return true;
+  }
   if (aksi === "peta") {
     const m = o.pesan[+arg]; if (!m) return true;
     if (m._petaBuka) { m._petaBuka = false; renderObrolTetap(); return true; }

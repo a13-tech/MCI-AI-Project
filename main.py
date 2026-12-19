@@ -23794,6 +23794,17 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 8. Kalkulator BOM & daya (tanpa token AI) ---
+@app.route("/api/cakra/bom", methods=["POST"])
+def api_cakra_bom():
+    _ck11_wajib("bom")
+    d = request.get_json(silent=True) or {}
+    items = d.get("items") if isinstance(d.get("items"), list) else cf.bom_dari_md(str(d.get("teks") or "")[:30000])
+    if not items:
+        return jsonify({"error": "Tidak menemukan tabel komponen. Pastikan jawaban punya tabel dengan kolom Komponen dan Jumlah."}), 400
+    return jsonify(cf.bom_hitung(items, d.get("jam", 5)))
+
+
 # --- 2. Peta Kepastian Fakta (tanpa token AI) ---
 @app.route("/api/cakra/kepastian", methods=["POST"])
 def api_cakra_kepastian():

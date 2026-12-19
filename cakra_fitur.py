@@ -354,3 +354,181 @@ def peta_kepastian(teks, sumber=None):
     if not dom:
         catatan = "Jawaban ini tidak membawa sumber, jadi semua klaim berlabel Asumsi Model. " + catatan
     return {"klaim": klaim, "jumlah": jumlah, "total": total, "catatan": catatan}
+
+
+# ---------- 8. KALKULATOR & ESTIMATOR KOMPONEN (BOM & DAYA), tanpa memanggil AI ----------
+# Angka arus diambil dari lembar data umum (perkiraan). (pola, nama baku, tegangan kerja V, arus tipikal mA, arus puncak mA, catatan)
+# Analogi: menghitung kebutuhan air satu rumah. Tiap keran punya debit biasa dan debit saat dibuka penuh; pompa harus kuat
+# untuk saat semua keran dibuka bersamaan, sedangkan tangki dihitung dari pemakaian sehari-hari.
+DAYA_KOMPONEN = [
+    (r"esp32[\s-]*cam", "ESP32-CAM", 5.0, 180, 500, "Lonjakan saat kamera dan WiFi aktif bersamaan."),
+    (r"esp32[\s-]*c3", "ESP32-C3", 5.0, 60, 350, "Lonjakan saat WiFi/BLE mengirim."),
+    (r"esp32[\s-]*s3", "ESP32-S3", 5.0, 90, 500, "Lonjakan saat WiFi mengirim."),
+    (r"esp32", "ESP32 DevKit", 5.0, 80, 500, "Lonjakan WiFi sampai ratusan mA; pasang kapasitor 470 µF dekat pin daya."),
+    (r"esp8266|nodemcu|wemos|d1\s*mini", "ESP8266 / NodeMCU", 5.0, 80, 400, "Lonjakan saat WiFi mengirim."),
+    (r"arduino\s*mega|mega\s*2560", "Arduino Mega", 5.0, 80, 150, ""),
+    (r"arduino\s*nano|\bnano\b", "Arduino Nano", 5.0, 20, 50, ""),
+    (r"arduino\s*uno|\buno\b", "Arduino Uno", 5.0, 50, 100, ""),
+    (r"raspberry\s*pi\s*pico|\bpico\b", "Raspberry Pi Pico", 5.0, 25, 50, ""),
+    (r"raspberry\s*pi", "Raspberry Pi 4/5", 5.0, 700, 2500, "Pakai adaptor resmi 5V 3A atau lebih."),
+    (r"hc[\s-]*sr0?4|ultrasonik|ultrasonic|jsn[\s-]*sr04", "Sensor ultrasonik", 5.0, 15, 30, ""),
+    (r"dht\s*1?1|dht\s*22|am2302", "Sensor DHT", 5.0, 1.5, 2.5, ""),
+    (r"\bpir\b|hc[\s-]*sr501|am312", "Sensor gerak PIR", 5.0, 0.1, 0.1, ""),
+    (r"lcd.*(16\s*x\s*2|20\s*x\s*4|i2c)|lcd\s*1602|lcd\s*2004", "LCD karakter I2C", 5.0, 25, 35, "Sebagian besar arus untuk lampu latar."),
+    (r"oled", "Layar OLED", 3.3, 20, 30, ""),
+    (r"\btft\b|ili9341|st7735|st7789", "Layar TFT", 3.3, 80, 120, ""),
+    (r"ws28\d\d|neopixel|sk6812|led\s*strip|led\s*rgb\s*addressable", "LED RGB WS2812 (per butir)", 5.0, 20, 60, "Isi jumlah butir LED. Putih penuh = 60 mA per butir."),
+    (r"max7219|dot\s*matri", "Modul dot matrix MAX7219", 5.0, 150, 320, ""),
+    (r"7[\s-]*segment|seven\s*segment|tm1637", "Display 7 segment", 5.0, 60, 160, ""),
+    (r"\bled\b", "LED (dengan resistor)", 5.0, 15, 20, ""),
+    (r"buzzer", "Buzzer", 5.0, 30, 35, ""),
+    (r"mg996|mg995|ds3218", "Servo besar MG996R", 5.0, 500, 2500, "Wajib catu terpisah; arus macet bisa 2,5 A."),
+    (r"\bservo\b|sg90|mg90", "Servo mikro SG90", 5.0, 150, 700, "Saat tertahan (macet) arusnya bisa 700 mA."),
+    (r"28byj|uln2003", "Stepper 28BYJ-48 + ULN2003", 5.0, 240, 300, ""),
+    (r"nema\s*17|stepper", "Stepper NEMA 17", 12.0, 1000, 1700, "Butuh driver (A4988/DRV8825) dan catu 12 V."),
+    (r"pompa|pump", "Pompa air mini", 5.0, 200, 400, "Lewat relay/MOSFET, jangan langsung ke pin."),
+    (r"kipas|\bfan\b", "Kipas 5 V", 5.0, 150, 250, ""),
+    (r"motor|dinamo|dynamo|tt\s*motor", "Motor DC kecil", 5.0, 200, 1000, "Arus saat mulai berputar bisa 5x arus biasa."),
+    (r"l298|l293|tb6612|drv8833|driver\s*motor", "Driver motor (logika)", 5.0, 36, 40, "Arus motornya dihitung dari baris motor."),
+    (r"relay|relai", "Modul relay (per kanal)", 5.0, 70, 80, ""),
+    (r"sim800|sim900|gsm", "Modul GSM SIM800L", 4.0, 20, 2000, "Lonjakan 2 A! Butuh catu 3,7-4,2 V sendiri yang kuat."),
+    (r"neo[\s-]*6m|neo[\s-]*m8|\bgps\b", "GPS NEO-6M", 3.3, 45, 67, ""),
+    (r"sx127|ra[\s-]*0?2|\blora\b", "LoRa SX1278", 3.3, 15, 120, "Lonjakan saat mengirim."),
+    (r"nrf24.*(pa|lna)", "nRF24L01 PA+LNA", 3.3, 15, 115, "Pasang kapasitor 10 µF di pin daya."),
+    (r"nrf24", "nRF24L01", 3.3, 13, 15, ""),
+    (r"rc522|\brfid\b", "RFID RC522", 3.3, 13, 26, ""),
+    (r"hc[\s-]*0?5|hc[\s-]*0?6|bluetooth", "Bluetooth HC-05", 5.0, 30, 40, ""),
+    (r"dfplayer|mp3", "DFPlayer Mini + speaker", 5.0, 60, 300, ""),
+    (r"mpu[\s-]*6050|mpu[\s-]*9250|gyro|accelero", "Sensor gerak MPU6050", 3.3, 4, 4, ""),
+    (r"bmp\s*280|bme\s*280|bmp\s*180|barometer", "Sensor tekanan BMP/BME280", 3.3, 1, 1, ""),
+    (r"ds18b20", "Sensor suhu DS18B20", 5.0, 1, 1.5, ""),
+    (r"mq[\s-]*\d+|sensor\s*gas", "Sensor gas MQ", 5.0, 150, 160, "Elemen pemanas, perlu waktu panas sekitar 1 menit."),
+    (r"soil|kelembab(an)?\s*tanah", "Sensor kelembapan tanah", 5.0, 20, 35, ""),
+    (r"ds3231|ds1307|\brtc\b", "Modul RTC", 3.3, 0.2, 0.3, ""),
+    (r"micro\s*sd|sd\s*card|kartu\s*sd", "Modul microSD", 3.3, 20, 100, "Lonjakan saat menulis."),
+    (r"ina219|acs712|sensor\s*arus", "Sensor arus", 5.0, 1, 10, ""),
+    (r"ldr|potensio|trimpot", "LDR / potensiometer", 5.0, 1, 1, ""),
+]
+_DAYA_PASIF = re.compile(r"resist|hambatan|kapasitor|capacitor|dioda|diode|kabel|jumper|breadboard|pcb|header|push\s*button|tombol|saklar|switch|"
+                         r"keypad|terminal|baut|mur|spacer|casing|holder|soket|socket|heatsink|lem|timah|solder", re.I)
+_DAYA_SUMBER = re.compile(r"baterai|battery|18650|li-?ion|li-?po|aki|adaptor|adapter|power\s*supply|\bpsu\b|tp4056|charger|buck|boost|step\s*(up|down)|"
+                          r"lm2596|mt3608|xl6009|ams1117|regulator|panel\s*surya|solar|powerbank|bms", re.I)
+ADAPTOR_A = (1, 2, 3, 5, 10, 20)
+SEL_18650_MAH = 2600
+EFISIENSI = 0.85
+
+
+def _angka(v, bawaan=None):
+    try:
+        x = float(str(v).replace(",", ".").strip())
+        return x if x == x and x >= 0 else bawaan
+    except (TypeError, ValueError):
+        return bawaan
+
+
+def daya_cari(nama):
+    n = str(nama or "")
+    if _DAYA_SUMBER.search(n):
+        return "sumber"
+    if _DAYA_PASIF.search(n) and not re.search(r"led|motor|sensor|modul", n, re.I):
+        return "pasif"
+    for pola, baku, v, tip, pun, cat in DAYA_KOMPONEN:
+        if re.search(pola, n, re.I):
+            return {"baku": baku, "volt": v, "tipikal": tip, "puncak": pun, "catatan": cat}
+    return None
+
+
+def bom_hitung(items, jam=5):
+    """items: [{"nama", "jumlah", "ma" (opsional, arus tipikal pengganti), "volt" (opsional)}]. Balik tabel, total, dan saran catu daya."""
+    jam = max(0.25, min(720.0, _angka(jam, 5) or 5))
+    baris, tak_dikenal, catatan = [], [], []
+    for x in (items if isinstance(items, list) else [])[:60]:
+        if not isinstance(x, dict) or not str(x.get("nama") or "").strip():
+            continue
+        nama = _bersih_baris(x.get("nama"), 80)
+        qty = int(min(500, max(1, _angka(x.get("jumlah"), 1) or 1)))
+        info = daya_cari(nama)
+        b = {"nama": nama, "jumlah": qty, "jenis": "beban", "baku": "", "volt": None, "tipikal": 0.0, "puncak": 0.0, "catatan": "", "manual": False}
+        if info in ("sumber", "pasif"):
+            b["jenis"] = info
+            b["catatan"] = "Sumber daya, tidak dihitung sebagai beban." if info == "sumber" else "Komponen pasif, arusnya diabaikan."
+        elif info:
+            b.update(baku=info["baku"], volt=info["volt"], tipikal=float(info["tipikal"]), puncak=float(info["puncak"]), catatan=info["catatan"])
+        else:
+            b["jenis"] = "tidak_dikenal"
+        ma, v = _angka(x.get("ma")), _angka(x.get("volt"))
+        if ma is not None and b["jenis"] != "sumber":
+            b.update(tipikal=ma, puncak=max(ma, b["puncak"] if info and info not in ("sumber", "pasif") else ma), manual=True, jenis="beban")
+        if v and b["jenis"] == "beban":
+            b["volt"] = v
+        if b["jenis"] == "beban" and not b["volt"]:
+            b["volt"] = 5.0
+        if b["jenis"] == "tidak_dikenal":
+            tak_dikenal.append(nama)
+        b["total_tipikal"] = round(b["tipikal"] * qty, 2)
+        b["total_puncak"] = round(b["puncak"] * qty, 2)
+        baris.append(b)
+    beban = [b for b in baris if b["jenis"] == "beban"]
+    jalur = {}
+    for b in beban:
+        j = jalur.setdefault(b["volt"], {"volt": b["volt"], "tipikal": 0.0, "puncak": 0.0})
+        j["tipikal"] += b["total_tipikal"]
+        j["puncak"] += b["total_puncak"]
+    for j in jalur.values():
+        j["tipikal"], j["puncak"] = round(j["tipikal"], 1), round(j["puncak"], 1)
+    watt_tip = sum(b["volt"] * b["total_tipikal"] for b in beban) / 1000
+    watt_pun = sum(b["volt"] * b["total_puncak"] for b in beban) / 1000
+    v_adaptor = 12.0 if any(b["volt"] > 6 for b in beban) else 5.0
+    a_perlu = watt_pun / v_adaptor / EFISIENSI * 1.25 if beban else 0
+    a_saran = next((a for a in ADAPTOR_A if a >= a_perlu), ADAPTOR_A[-1]) if beban else 0
+    baterai = []
+    for nama_b, vb, sel in (("Li-ion 1S (3,7 V)", 3.7, 1), ("Li-ion 2S (7,4 V)", 7.4, 2), ("Li-ion 3S (11,1 V)", 11.1, 3)):
+        if (v_adaptor > 6) != (sel == 3):   # proyek 5 V: 1S/2S lewat regulator; ada beban 12 V: 3S
+            continue
+        mah = watt_tip * jam / (vb * EFISIENSI) * 1000 * 1.2 if beban else 0   # 20% cadangan: baterai jangan dikuras habis
+        paralel = max(1, -(-int(mah) // SEL_18650_MAH)) if mah else 0
+        baterai.append({"nama": nama_b, "mah": int(round(mah, -1)), "sel_18650": paralel * sel, "susunan": f"{sel}S{paralel}P" if paralel else "-"})
+    j33 = jalur.get(3.3, {}).get("puncak", 0)
+    if j33 > 500:
+        catatan.append(f"Beban 3,3 V puncaknya {j33:.0f} mA. Regulator bawaan papan biasanya hanya kuat sekitar 500 mA; pakai regulator 3,3 V terpisah.")
+    servo = sum(b["jumlah"] for b in beban if "Servo" in b["baku"])
+    motor = [b for b in beban if re.search(r"Motor|Pompa|Kipas|Stepper", b["baku"])]
+    if servo >= 2 or motor:
+        catatan.append("Servo, motor, dan pompa sebaiknya diberi catu terpisah dari papan, dengan GND disatukan, supaya papan tidak reset saat beban menyala.")
+    if any("GSM" in b["baku"] for b in beban):
+        catatan.append("SIM800L butuh catu sendiri 3,7-4,2 V yang tahan lonjakan 2 A, jangan dari pin 5 V atau 3,3 V papan.")
+    if tak_dikenal:
+        catatan.append("Arus belum diketahui untuk: " + ", ".join(tak_dikenal[:6]) + ". Isi kolom mA dari lembar datanya supaya hitungan lengkap.")
+    return {"baris": baris, "jalur": sorted(jalur.values(), key=lambda j: -j["volt"]), "watt_tipikal": round(watt_tip, 2), "watt_puncak": round(watt_pun, 2),
+            "adaptor": {"volt": v_adaptor, "arus_perlu": round(a_perlu, 2), "arus_saran": a_saran} if beban else None,
+            "baterai": baterai, "jam": jam, "catatan": catatan,
+            "peringatan": "Angka ini perkiraan dari lembar data umum. Ukur arus asli dengan multimeter sebelum memilih baterai untuk proyek penting."}
+
+
+_BOM_KEPALA_NAMA = re.compile(r"komponen|nama|item|barang|part|bahan|alat", re.I)
+_BOM_KEPALA_JML = re.compile(r"jumlah|jml|qty|banyak|kuantitas|pcs|unit", re.I)
+
+
+def bom_dari_md(teks):
+    """Ambil daftar komponen dari tabel Markdown pertama yang punya kolom nama komponen. Balik [{"nama","jumlah"}]."""
+    baris = str(teks or "").splitlines()
+    i = 0
+    while i < len(baris) - 1:
+        if baris[i].strip().startswith("|") and re.match(r"^\s*\|?\s*:?-{2,}", baris[i + 1]):
+            kep = [c.strip().strip("*") for c in baris[i].strip().strip("|").split("|")]
+            kn = next((k for k, c in enumerate(kep) if _BOM_KEPALA_NAMA.search(c)), None)
+            kj = next((k for k, c in enumerate(kep) if _BOM_KEPALA_JML.search(c)), None)
+            if kn is not None:
+                out, j = [], i + 2
+                while j < len(baris) and baris[j].strip().startswith("|"):
+                    sel = [c.strip().strip("*") for c in baris[j].strip().strip("|").split("|")]
+                    if kn < len(sel) and sel[kn] and not re.fullmatch(r"(total|jumlah|subtotal).*", sel[kn], re.I):
+                        q = re.search(r"\d+", sel[kj]) if kj is not None and kj < len(sel) else None
+                        out.append({"nama": sel[kn][:80], "jumlah": int(q.group(0)) if q else 1})
+                    j += 1
+                if out:
+                    return out[:60]
+                i = j
+                continue
+        i += 1
+    return []
