@@ -1231,13 +1231,14 @@ function renderObrol() {
     if (m.role === "user") h += `<p class="tanyaku">Kamu bertanya</p><h2>${esc(m.text)}</h2><div class="tanya-aksi"><button type="button" class="link" data-salintanya="${i}" aria-label="Salin pertanyaan">Salin</button><button type="button" class="link" data-edit="${i}" aria-label="Edit pertanyaan">Edit</button></div>`;
     else if (m.galat) h += `<p class="galat">${esc(m.galat)}</p><div class="aksi"><button type="button" class="link" data-ulang="${i}">Coba lagi</button></div>`;
     else if (m.jenis === "kuis" && m.kuis) h += kuisHtml(m, i);
+    else if (f11Punya(m)) h += f11Render(m, i);
     else if (m.jenis === "laporan" && m.lap && m.lap.status !== "selesai") h += lapProgresHtml(m);
     else if (m.jenis === "kanvas" && m.kv) h += `<div class="jwb" data-jwb="${i}">${md(m.text)}</div><button type="button" class="kv-kartu" data-kv="${esc(m.kv.id)}" aria-label="Buka kanvas ${esc(m.kv.judul)}"><span class="kv-ik" aria-hidden="true">${esc(KV_IKON[m.kv.jenis] || "▣")}</span><span class="kv-kt"><b>${esc(m.kv.judul)}</b><small>${esc(KV_NAMA[m.kv.jenis] || "Kanvas")} · versi ${+m.kv.versi || 1}</small></span><span class="kv-buka">Buka</span></button>`;
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}${f8Atas(m)}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>${m.grafik ? grafikHtml(m.grafik, i) : ""}
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button><button type="button" class="link nilai" data-nilai="${i}:1" aria-pressed="${m.nilai === 1}" aria-label="Jawaban ini membantu" title="Membantu">👍</button><button type="button" class="link nilai" data-nilai="${i}:-1" aria-pressed="${m.nilai === -1}" aria-label="Jawaban ini kurang membantu" title="Kurang membantu">👎</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
-      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}</div>` : ""}`;
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button><button type="button" class="link nilai" data-nilai="${i}:1" aria-pressed="${m.nilai === 1}" aria-label="Jawaban ini membantu" title="Membantu">👍</button><button type="button" class="link nilai" data-nilai="${i}:-1" aria-pressed="${m.nilai === -1}" aria-label="Jawaban ini kurang membantu" title="Kurang membantu">👎</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${f11Aksi(m, i)}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
+      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}${f11Lanjut(m, i)}</div>` : ""}${f11Bawah(m, i)}`;
     h = h.slice(0, mulai) + `<div class="ms${n0 !== undefined && i >= n0 ? " masuk" : ""}">` + h.slice(mulai) + "</div>";
   });
   RENDER_N[o.id] = o.pesan.length;
@@ -1269,9 +1270,10 @@ function renderPanel() {
 }
 $$("[data-pt]").forEach(b => b.onclick = () => { $$("[data-pt]").forEach(x => x.setAttribute("aria-selected", x === b)); $("#ptSumber").hidden = b.dataset.pt !== "sumber"; $("#ptJalur").hidden = b.dataset.pt !== "jalur"; });
 $("#isiObrol").onclick = e => {
-  const a = e.target.closest("[data-ekspor],[data-kat],[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar],[data-kepaket],[data-henti],[data-ganti],[data-nilai],[data-edit],[data-salintanya]"); if (!a) return;
+  const a = e.target.closest("[data-ekspor],[data-kat],[data-saran],[data-rj],[data-salin],[data-sumber],[data-ulang],[data-jenis],[data-lanjut],[data-dengar],[data-bpr],[data-pdf],[data-kv],[data-kuis],[data-kz],[data-kzm],[data-kzn],[data-kzbalik],[data-kzulang],[data-gcsv],[data-bagi],[data-pjbuka],[data-pjkeluar],[data-kepaket],[data-henti],[data-ganti],[data-nilai],[data-edit],[data-salintanya],[data-f11]"); if (!a) return;
   e.preventDefault();
   if (f8Klik(a)) return;
+  if (f11Klik(a)) return;
   if (a.dataset.henti) { if (STOP_CTL) STOP_CTL.abort(); return; }
   if (a.dataset.kv) { kvBuka(a.dataset.kv); return; }
   if (a.dataset.jenis === "kanvas" && kvTerkunci()) { kvKunciInfo(); return; }
@@ -2654,6 +2656,62 @@ async function timAdmMuat(body) {
 const _paketAsli = paketRender;
 paketRender = function () { _paketAsli(); const pk = $("#pkPaket"); if (pk && !$("#timBox")) { const el = document.createElement("div"); el.id = "timBox"; el.style.cssText = "display:flex;flex-direction:column;gap:16px"; pk.appendChild(el); } timMuat(); };
 (function () { const m = location.hash.match(/gabung=([A-Za-z0-9]+)/); if (m) { TIM.kode = m[1].toUpperCase(); history.replaceState(null, "", "#tanya"); setTimeout(() => { if (SAYA && SAYA.masuk === false) toast("Masuk atau daftar akun Cakra dulu, lalu buka lagi link undangannya."); else aturBuka("paket"); }, 1200); } })();
+
+/* ---------- 11 FITUR BARU (19 Des 2026): ekspor .md, Smart Router, Snapshot, Peta Kepastian, BOM & daya, gaya Adu Catur, resep MCP, kuis PDF, debat, Circuit Guard, Reverse Engineering ---------- */
+function F11(n) { return !!(typeof SAYA !== "undefined" && SAYA && SAYA.fitur11 && SAYA.fitur11[n]); }
+function F11Terkunci(n) { const f = SAYA && SAYA.fitur11; return !!(f && f.kuota && f.kuota[n] && f.kuota[n].batas === 0); }
+function f11Upsell(nama) { upsellBuka(nama + " memakai banyak daya mesin, jadi khusus Cakra Plus ke atas."); }
+async function f11Unduh(path, body, cadangan) {
+  try {
+    const r = await fetch(path, { method: "POST", credentials: "same-origin", headers: { "X-MCI": "1", "Content-Type": "application/json" }, body: jsonAman(body) });
+    if (!r.ok) { let d = {}; try { d = await r.json(); } catch (e) {} toast(d.error || "Gagal membuat berkas"); return; }
+    const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
+    a.href = url; a.download = ((r.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || cadangan;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast("Berkas siap diunduh");
+  } catch (e) { toast("Gagal membuat berkas"); }
+}
+const f11PesanEkspor = m => ({ role: m.role, text: m.text || "", sumber: (m.sumber || []).map(s => ({ judul: s.judul, url: s.url })), galat: m.galat ? 1 : 0 });
+/* tombol di baris aksi tiap jawaban */
+function f11Aksi(m, i) {
+  if (m.role !== "model" || m.galat) return "";
+  let s = "";
+  if (F11("ekspor_md")) s += `<button type="button" class="link" data-f11="md:${i}">Unduh .md</button>`;
+  return s;
+}
+/* tombol di baris Tindak lanjut (hanya jawaban terakhir) */
+function f11Lanjut(m, i) { return ""; }
+/* panel tambahan di bawah jawaban (mis. Peta Kepastian) */
+function f11Bawah(m, i) { return ""; }
+/* jenis pesan baru dari fitur 11 */
+function f11Punya(m) { return false; }
+function f11Render(m, i) { return ""; }
+function f11Klik(a) {
+  const v = a.dataset.f11; if (!v) return false;
+  const k = v.indexOf(":"), aksi = k < 0 ? v : v.slice(0, k), arg = k < 0 ? "" : v.slice(k + 1), o = obAktif();
+  if (!o) return true;
+  if (aksi === "md") { const i = +arg, m = o.pesan[i]; if (!m) return true; toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", teks: m.text, sumber: f11PesanEkspor(m).sumber, pertanyaan: (o.pesan[i - 1] || {}).text || "", judul: String((o.pesan[i - 1] || {}).text || o.judul || "Cakra").slice(0, 80) }, "cakra.md"); return true; }
+  if (aksi === "mdob") { toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", judul: String(o.judul || "Riset Cakra").slice(0, 80), pesan: o.pesan.map(f11PesanEkspor) }, "cakra.md"); return true; }
+  return false;
+}
+/* kepala obrolan: tombol Unduh .md untuk seluruh obrolan */
+const _f11KepalaAsli = f8Kepala;
+f8Kepala = function (o) {
+  let h = _f11KepalaAsli(o);
+  if (F11("ekspor_md") && o.pesan && o.pesan.some(m => m.role === "model" && !m.galat)) h = h.replace('<button type="button" class="btn kecil" data-ganti="1">', '<button type="button" class="btn kecil" data-f11="mdob" title="Unduh seluruh obrolan sebagai Markdown, lengkap dengan daftar sumber">Unduh .md</button><button type="button" class="btn kecil" data-ganti="1">');
+  return h;
+};
+/* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */
+const _f11UmumAsli = umumRender;
+umumRender = function () {
+  _f11UmumAsli();
+  const box = $("#atUmum"); if (!box || !SAYA || !SAYA.ceo || SAYA.fitur11_publik === null || SAYA.fitur11_publik === undefined) return;
+  const el = document.createElement("div"); el.className = "kotak"; el.style.cssText = "display:flex;flex-direction:column;gap:10px";
+  el.innerHTML = `<b style="font-size:16px">Rilis 11 fitur baru 19 Des (khusus CEO)</b><p class="mute" style="margin:0;font-size:14px">Ekspor .md, Smart Router, Project Snapshot, Peta Kepastian, Kalkulator BOM, gaya Adu Catur, Resep MCP, Kuis dari PDF, Debat, Circuit Guard, dan Reverse Engineering. Saat ini <b>${SAYA.fitur11_publik ? "TERBUKA untuk semua akun" : "hanya terlihat di akun CEO"}</b>. Fitur yang boros token tetap khusus Plus ke atas.</p>
+    <button type="button" class="btn ${SAYA.fitur11_publik ? "" : "utama-b"}" id="umF11" style="align-self:flex-start">${SAYA.fitur11_publik ? "Tutup lagi (khusus CEO)" : "Buka untuk semua akun"}</button>`;
+  box.appendChild(el);
+  $("#umF11").onclick = async () => { const mau = !SAYA.fitur11_publik; if (!confirm(mau ? "Buka 11 fitur baru untuk semua akun sekarang?" : "Tutup lagi 11 fitur baru (hanya CEO yang melihat)?")) return;
+    try { const d = await api("/api/cakra/admin/fitur11", { method: "POST", body: { aktif: mau } }); SAYA.fitur11_publik = d.aktif; toast(d.aktif ? "11 fitur baru dibuka untuk semua" : "11 fitur baru ditutup lagi"); umumRender(); } catch (e) { toast(e.message); } };
+};
 
 sayaMuat().then(async () => { if (!SAYA.ceo && location.hash === "#rakit") location.hash = "#tanya"; renderRiw(); renderObrol(); buka(); await obMuatServer(); });
 </script>

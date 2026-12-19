@@ -18,6 +18,7 @@ import kuis_rapat   # halaman /kuisrapatevaluasi (14 Des 2026)
 import kuis_remedial   # halaman /kuisremedial (14 Des 2026)
 import niyata_deck   # halaman /niyataalazhar27: NIYATA V2 MCI Control Deck (14 Des 2026)
 import cadangan_hemat   # mesin cadangan AI: prompt dikemas sesuai kapasitas tiap mesin (17 Des 2026)
+import cakra_fitur as cf   # 11 fitur baru MCI Cakra: logika tanpa Flask/AI, bisa dites sendiri (19 Des 2026)
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -21305,6 +21306,7 @@ def api_cakra_saya():
                     "beta": beta, "paket": _ck_paket(k) if beta else None, "personal": ck_personal_ringkas(k["kunci"]) if beta else None,
                     "kanvas": kv_status(k), "pro_tampil": bool(kanvas_publik() or (k and k["ceo"])), "pro_tersedia": ck_pro_tersedia(),
                     "fitur": (_ck_f8_siap() or ck_fitur(k)) if k else {}, "fitur8_publik": ck_f8_publik() if (k and k["ceo"]) else None,
+                    "fitur11": ck_f11(k) if k else {}, "fitur11_publik": ck_f11_publik() if (k and k["ceo"]) else None,
                     "startup_publik": ck_startup_publik(), "perlu_email": _ck_perlu_email(k), "otp_wajib": _ck_otp_wajib()})
 
 
@@ -22238,9 +22240,11 @@ def api_cakra_ekspor():
     _ck()
     d = request.get_json(silent=True) or {}
     teks, judul, jenis = str(d.get("teks") or "")[:30000], str(d.get("judul") or "")[:110].strip(), str(d.get("jenis") or "")
-    if len(teks) < 20:
+    if len(teks) < 20 and not (jenis == "md" and isinstance(d.get("pesan"), list)):
         return jsonify({"error": "Tidak ada isi untuk diekspor"}), 400
     nama = re.sub(r"[^A-Za-z0-9_-]+", "-", judul or "cakra").strip("-")[:50] or "cakra"
+    if jenis == "md":   # 9. Ekspor .md (19 Des 2026): seluruh obrolan atau satu jawaban, lengkap dengan daftar sumber. Tanpa token AI.
+        return ck_ekspor_md(d, judul, nama)
     try:
         if jenis == "pptx":
             data, tipe = ck_buat_pptx(teks, judul), "application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -23877,6 +23881,108 @@ def api_cakra_admin_fitur8():
         set_save()
         panel_catat("Fitur baru Cakra (8 fitur) " + ("DIBUKA untuk semua akun" if SET["cakra_fitur8_publik"] else "ditutup lagi (khusus CEO)"))
     return jsonify({"aktif": ck_f8_publik()})
+
+
+# ---------- CAKRA 11 FITUR BARU (CEO 19 Des 2026) ----------
+# Ekspor .md, Smart Router, Project Snapshot, Peta Kepastian Fakta, Kalkulator BOM & daya, Analisis gaya Adu Catur, Resep MCP,
+# Kuis dari PDF, Debat Terstruktur, Circuit & Pinout Guard, Reverse Engineering. Logika tanpa AI ada di cakra_fitur.py.
+# Rilis bertahap: SET["cakra_f11_publik"] = False (bawaan) -> hanya CEO yang melihat. CEO membukanya lewat Pengaturan -> Umum
+# (POST /api/cakra/admin/fitur11). Fitur yang boros token tidak ada di Paket Gratis (cf.KUOTA, kolom gratis = 0).
+SET.setdefault("cakra_f11_publik", False)
+
+
+def ck_f11_publik():
+    return SET.get("cakra_f11_publik") is True
+
+
+def _ck11_tingkat(k):
+    return 2 if k["ceo"] else _ck_f_tingkat(k)
+
+
+def ck_f11(k):
+    """Fitur baru yang terlihat untuk akun ini, plus kuota harian fitur boros token (dipakai UI)."""
+    if not k:
+        return {}
+    buka = k["ceo"] or ck_f11_publik()
+    out = {n: buka for n in cf.FITUR}
+    t = _ck11_tingkat(k)
+    out["tingkat"] = t
+    out["kuota"] = None if k["ceo"] else {n: {"pakai": _ck_pakai(k["kunci"], "g_" + n), "batas": cf.tingkat_batas(n, t)} for n in cf.KUOTA}
+    return out
+
+
+def _ck11_wajib(nama):
+    """Gerbang fitur baru: harus masuk dan fitur sudah dibuka untuk akun ini."""
+    k = _ck_konteks()
+    if not k:
+        abort(make_response(jsonify({"error": "Masuk dulu untuk memakai MCI Cakra", "masuk": False}), 401))
+    if not ck_f11(k).get(nama):
+        abort(make_response(jsonify({"error": "Fitur ini belum tersedia untuk akunmu"}), 403))
+    return k
+
+
+def _ck11_potong(k, nama):
+    """Potong kuota harian fitur boros token di muka (UPDATE bersyarat, aman dari permintaan serentak). CEO tanpa batas."""
+    if k["ceo"]:
+        return
+    batas = cf.tingkat_batas(nama, _ck11_tingkat(k))
+    nm = cf.NAMA_KUOTA[nama]
+    if batas <= 0:
+        abort(make_response(jsonify({"error": f"{nm} memakai banyak daya mesin, jadi khusus Cakra Plus ke atas. Buka Pengaturan → Paket untuk upgrade.",
+                                     "habis": True, "paket": True}), 429))
+    jn = "g_" + nama
+    with db() as c:
+        sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (k["kunci"], today(), jn))
+        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], today(), jn, batas)).rowcount
+    if not ok:
+        saran = "" if _ck11_tingkat(k) == 2 else " Kuota lebih besar ada di Cakra Professional (Pengaturan → Paket)."
+        abort(make_response(jsonify({"error": f"Kuota {nm} hari ini sudah habis ({batas}/hari). Coba lagi besok." + saran, "habis": True}), 429))
+
+
+def _ck11_balik(k, nama):
+    if k and not k["ceo"]:
+        try:
+            _ck_tambah(k["kunci"], "g_" + nama, -1)
+        except Exception:
+            pass
+
+
+@app.route("/api/cakra/admin/fitur11", methods=["GET", "POST"])
+def api_cakra_admin_fitur11():
+    r = role()
+    if not (r and is_admin(r)):
+        abort(403)
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        SET["cakra_f11_publik"] = bool(d.get("aktif"))
+        set_save()
+        panel_catat("Fitur baru Cakra (11 fitur, 19 Des) " + ("DIBUKA untuk semua akun" if SET["cakra_f11_publik"] else "ditutup lagi (khusus CEO)"))
+    return jsonify({"aktif": ck_f11_publik()})
+
+
+# --- 9. Ekspor .md ---
+def ck_ekspor_md(d, judul, nama):
+    k = _ck11_wajib("ekspor_md")
+    pesan = d.get("pesan")
+    if not isinstance(pesan, list):   # satu jawaban: pertanyaan (opsional) + jawaban + sumbernya
+        pesan = ([{"role": "user", "text": str(d.get("pertanyaan") or "")[:4000]}] if d.get("pertanyaan") else []) + \
+                [{"role": "model", "text": str(d.get("teks") or "")[:30000], "sumber": d.get("sumber")}]
+    bersih, total = [], 0
+    for m in pesan[:400]:
+        if not isinstance(m, dict):
+            continue
+        t = str(m.get("text") or "")[:30000]
+        total += len(t)
+        if total > 600_000:
+            break
+        bersih.append({"role": "user" if m.get("role") == "user" else "model", "text": t,
+                       "sumber": m.get("sumber"), "galat": bool(m.get("galat"))})
+    if not any(x["text"].strip() for x in bersih if x["role"] == "model"):
+        return jsonify({"error": "Tidak ada jawaban untuk diekspor"}), 400
+    isi = cf.ekspor_md(judul, bersih)
+    log.info("Cakra ekspor .md oleh %s (%d huruf)", k["kunci"], len(isi))
+    return Response(isi.encode("utf-8"), mimetype="text/markdown; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{nama}.md"', "Cache-Control": "no-store"})
 
 
 # ---------- MCI CAKRA KANVAS (CEO 11 Des 2026) ----------
