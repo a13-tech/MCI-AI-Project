@@ -284,3 +284,29 @@ class TesResepMcp(unittest.TestCase):
         self.assertTrue(L[0]["tersambung"])
         self.assertFalse(L[-1]["tersambung"])
         self.assertFalse(any(r["tersambung"] for r in cf.resep_mcp([])))
+
+
+class TesDebat(unittest.TestCase):
+    SB = [{"judul": "BMKG", "url": "https://bmkg.go.id/x"}, {"judul": "Kemendikbud", "url": "https://kemdikbud.go.id/y"}]
+
+    def test_prompt_pihak_berisi_fakta_dan_sumber(self):
+        p = cf.debat_prompt_pihak("Sekolah 4 hari", "kontra", "- Fakta A [1]", self.SB)
+        self.assertIn("tim KONTRA", p)
+        self.assertIn("[2] Kemendikbud", p)
+        self.assertIn("- Fakta A [1]", p)
+        self.assertIn("jangan mengarang", p)
+
+    def test_buang_rujukan_karangan(self):
+        t, n = cf.debat_cek_rujukan("Argumen satu [1]. Argumen dua [7]. Argumen tiga [2][1].", 2)
+        self.assertEqual(t, "Argumen satu [1]. Argumen dua . Argumen tiga [2][1].")
+        self.assertEqual(n, 2)
+
+    def test_md(self):
+        md = cf.debat_md({"topik": "AI di kelas", "pro": "Bagus [1]", "kontra": "Buruk [2]", "penengah": "Tengah", "sumber": self.SB,
+                          "nama_pro": "7 Cipher", "nama_kontra": "4.9 Vertex", "nama_penengah": "7.5 Cipher"})
+        self.assertIn("## Pro (7 Cipher)", md)
+        self.assertIn("2. [Kemendikbud](https://kemdikbud.go.id/y)", md)
+        self.assertIn("## Penengah (7.5 Cipher)", md)
+
+    def test_penengah_tidak_menyatakan_pemenang(self):
+        self.assertIn("Jangan menyatakan pemenang", cf.debat_prompt_penengah("x", "a", "b", "P", "K"))
