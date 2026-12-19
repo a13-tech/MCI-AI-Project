@@ -2780,10 +2780,11 @@ function kpHtml(m) {
     <p class="mute" style="margin:0;font-size:12.5px">${esc(p.catatan)}</p></div>`;
 }
 /* jenis pesan baru dari fitur 11 */
-function f11Punya(m) { return (m.jenis === "debat" && !!m.debat) || (m.jenis === "guard" && !!m.guard); }
+function f11Punya(m) { return (m.jenis === "debat" && !!m.debat) || (m.jenis === "guard" && !!m.guard) || (m.jenis === "rekayasa" && !!m.rk); }
 function f11Render(m, i) {
   if (m.jenis === "debat") return debatHtml(m, i);
   if (m.jenis === "guard") return guardHtml(m, i);
+  if (m.jenis === "rekayasa") return rekayasaHtml(m, i);
   return "";
 }
 /* ----- 6. Debat terstruktur: Pro vs Kontra berbasis sumber + penengah ----- */
@@ -2837,6 +2838,8 @@ function f11Klik(a) {
   if (aksi === "debatulang") { const m = o.pesan[+arg]; if (m && m.debat) debatMulai(m.debat.topik || (m.debat.hasil || {}).topik); return true; }
   if (aksi === "debatsalin") { const m = o.pesan[+arg]; if (m && m.debat && m.debat.hasil) salin(m.debat.hasil.md); return true; }
   if (aksi === "debatmd") { const m = o.pesan[+arg]; if (m && m.debat && m.debat.hasil) kvUnduh("debat-cakra.md", m.debat.hasil.md, "text/markdown"); return true; }
+  if (aksi === "rksalin") { const m = o.pesan[+arg]; if (m && m.rk) salin(m.rk.html); return true; }
+  if (aksi === "rkunduh") { const m = o.pesan[+arg]; if (m && m.rk) kvUnduh("starter-tata-letak.html", m.rk.html, "text/html"); return true; }
   if (aksi === "guardsalin") { const m = o.pesan[+arg]; if (m && m.guard) salin(guardTeks(m.guard)); return true; }
   if (aksi === "kuis") { kuisBuat(+arg); return true; }
   if (aksi === "kartu") { kuisKartu(+arg); return true; }
@@ -3009,6 +3012,7 @@ const GUARD_WARNA = { bahaya: "var(--bad)", peringatan: "#D9A400", info: "var(--
 const GUARD_KAT = { tegangan: "Tegangan", arus: "Arus", pin: "Pin", polaritas: "Polaritas", korsleting: "Korsleting", lainnya: "Lainnya" };
 function f11ChipPasang() {
   const ada = j => CHIP.some(c => c[0] === j);
+  if (F11("rekayasa") && !ada("rekayasa")) CHIP.push(["rekayasa", "Reverse Engineering" + (F11Terkunci("rekayasa") ? " (Plus)" : ""), "Tempel link halaman web atau tangkapan layar, Cakra menyusun ulang tata letaknya"]);
   if (F11("guard") && !ada("guard")) CHIP.push(["guard", "Circuit Guard" + (F11Terkunci("guard") ? " (Plus)" : ""), "Cek tegangan, arus, dan pin dari foto rangkaian sebelum dinyalakan"]);
 }
 const _f11SayaChip = sayaMuat;
@@ -3049,6 +3053,44 @@ async function guardKirim(o, q) {
 }
 const _f11Placeholder = kvPlaceholder;
 kvPlaceholder = function () { _f11Placeholder(); const t = $("#tq"); if (!t) return; if (JENIS === "guard") t.placeholder = "Lampirkan foto rangkaian atau skematik, lalu tulis papan dan catu dayanya (mis. ESP32, baterai 2S)"; if (JENIS === "rekayasa") t.placeholder = "Lampirkan foto papan sirkuit (atas dan bawah lebih baik), lalu ceritakan alatnya kalau tahu"; };
+/* ----- 11. Reverse Engineering: tiru tata letak halaman dari link atau tangkapan layar ----- */
+JENIS_NAMA.rekayasa = "Reverse Engineering";
+const RK_PERAN = { navigasi: "Navigasi", hero: "Hero", fitur: "Fitur", harga: "Harga", testimoni: "Testimoni", galeri: "Galeri", faq: "FAQ", tim: "Tim", blog: "Blog", ajakan: "Ajakan", kontak: "Kontak", kaki: "Footer", konten: "Konten" };
+function rekayasaHtml(m, i) {
+  const r = m.rk, st = r.struktur;
+  return `<div class="kotak" style="padding:16px;display:flex;flex-direction:column;gap:12px">
+    <p role="note" style="margin:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);font-size:14px;line-height:1.5"><b>Starter belajar, bukan salinan.</b> ${esc(r.penafian.replace(/^Ini starter untuk belajar tata letak, bukan salinan\.\s*/, ""))}</p>
+    <b style="font-size:17px">Tata letak yang disusun ulang</b><p style="margin:0;line-height:1.6">${esc(r.ringkasan)}</p>
+    ${st && st.bagian.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;font-size:13px">${st.bagian.map(b => `<span class="lencana" style="padding:2px 9px">${esc(RK_PERAN[b.peran] || b.peran)}${b.img ? " · " + b.img + " gambar" : ""}</span>`).join("<span class=mute>→</span>")}</div>` : ""}
+    ${st && st.teknologi.length ? `<p class="mute" style="margin:0;font-size:13.5px">Teknologi situs asli yang terdeteksi: ${esc(st.teknologi.join(", "))}. Starter ini ditulis ulang dengan HTML dan CSS biasa.</p>` : ""}
+    ${r.bagian.length ? `<ul style="margin:0;padding-left:20px;font-size:14.5px;line-height:1.55">${r.bagian.map(b => `<li><b>${esc(b.nama)}</b>: ${esc(b.teknik)}</li>`).join("")}</ul>` : ""}
+    <iframe title="Pratinjau starter tata letak" sandbox="" srcdoc="${esc(r.html)}" style="width:100%;height:420px;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>
+    <div class="aksi" style="margin:0"><button type="button" class="link" data-f11="rksalin:${i}">Salin HTML</button><button type="button" class="link" data-f11="rkunduh:${i}">Unduh .html</button></div></div>`;
+}
+async function rekayasaKirim(o, q) {
+  const url = (q.match(/https?:\/\/[^\s<>"']+/i) || [""])[0], lamp = LAMP.filter(f => f.tipe && f.tipe.startsWith("image/"));
+  o.pesan.push({ role: "user", text: (q || "Tiru tata letak desain ini") + (lamp.length && !url ? `  [${lamp.length} lampiran: ${lamp.map(f => f.nama).join(", ")}]` : "") });
+  $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; BERKAS = []; renderLamp();
+  SIBUK = true; SIBUK_T = url ? "Cakra sedang membaca kerangka halaman dan menyusun ulang tata letaknya…" : "Cakra sedang membaca tangkapan layar dan menyusun ulang tata letaknya…"; simpanOb(); renderObrol();
+  try {
+    const r = await api("/api/cakra/rekayasa", { method: "POST", body: url ? { url, catatan: q.replace(url, "").trim() } : { catatan: q, lampiran: lamp.slice(0, 1).map(f => ({ tipe: f.tipe, data: f.data, nama: f.nama })) } });
+    if (r.fitur11) { SAYA.fitur11 = r.fitur11; delete r.fitur11; }
+    o.pesan.push({ role: "model", jenis: "rekayasa", text: "[Reverse Engineering] " + r.ringkasan, rk: r });
+  } catch (e) { o.pesan.push({ role: "model", text: "", galat: "Reverse Engineering: " + e.message }); }
+  SIBUK = false; SIBUK_T = ""; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
+}
+const _f11Kirim0Rk = kirimTanya0;
+kirimTanya0 = async function () {
+  if (JENIS === "rekayasa" && F11("rekayasa") && !SIBUK) {
+    const q = $("#tq").value.trim();
+    if (F11Terkunci("rekayasa")) { f11Upsell("Reverse Engineering"); return; }
+    if (!/https?:\/\//i.test(q) && !LAMP.some(f => f.tipe && f.tipe.startsWith("image/"))) { toast("Tempel link halaman web publik, atau lampirkan tangkapan layar desainnya"); return; }
+    let o = obAktif();
+    if (!o) { o = { id: Date.now().toString(36), judul: ("Tiru tata letak: " + (q || "desain")).slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
+    await rekayasaKirim(o, q); return;
+  }
+  return _f11Kirim0Rk();
+};
 const _f11Kirim0Guard = kirimTanya0;
 kirimTanya0 = async function () {
   if (JENIS === "guard" && F11("guard") && !SIBUK) {

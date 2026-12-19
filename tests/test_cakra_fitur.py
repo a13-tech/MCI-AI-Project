@@ -357,3 +357,58 @@ class TesCircuitGuard(unittest.TestCase):
         resep, temuan, info = cf.guard_bersih({"papan": "ARDUINO??", "temuan": [{"tingkat": "kiamat", "judul": "x"}]})
         self.assertEqual(resep["papan"], "lain")
         self.assertEqual(temuan[0]["tingkat"], "peringatan")
+
+
+class TesRekayasa(unittest.TestCase):
+    LANDING = """<!doctype html><html><head><title>KopiKita - Kopi Nusantara</title>
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5/dist/css/bootstrap.min.css"><script src="/_next/static/app.js"></script></head>
+      <body><header class="navbar navbar-expand-lg"><nav><a href="/">KopiKita</a><a href="/menu">Menu</a><a href="/kontak">Kontak</a></nav></header>
+      <section class="hero"><h1>Kopi terbaik dari Aceh</h1><img src="a.jpg"><button>Pesan</button></section>
+      <section id="features"><h2>Kenapa kami</h2><div class="col-md-4"><img src="1.jpg"></div><div class="col-md-4"><img src="2.jpg"></div><div class="col-md-4"><img src="3.jpg"></div></section>
+      <section><h2>Harga paket</h2><ul><li>A</li><li>B</li></ul></section>
+      <section><h2>Kontak</h2><form action="https://kopikita.id/kirim"><input type="email" name="email"><button>Kirim</button></form></section>
+      <footer>© KopiKita</footer></body></html>"""
+
+    def test_kerangka_landing(self):
+        s = cf.rekayasa_struktur(self.LANDING, "https://kopikita.id")
+        peran = [b["peran"] for b in s["bagian"]]
+        self.assertEqual(peran, ["navigasi", "hero", "fitur", "harga", "kontak", "kaki"])
+        self.assertEqual(s["bagian"][2]["img"], 3)
+        self.assertIn("Bootstrap", s["teknologi"])
+        self.assertIn("Next.js", s["teknologi"])
+        self.assertEqual(s["tolak"], "")
+        p = cf.rekayasa_prompt(s)
+        self.assertNotIn("Aceh", p)          # teks isi halaman tidak dikirim ke mesin
+        self.assertNotIn("KopiKita", p)
+        self.assertIn("3 gambar", p)
+
+    def test_tolak_halaman_masuk_dan_bayar(self):
+        login = "<html><head><title>Masuk</title></head><body><form><input name='u'><input type='password' name='p'></form></body></html>"
+        self.assertIn("kata sandi", cf.rekayasa_struktur(login)["tolak"])
+        bayar = "<form><input autocomplete='cc-number'><input name='cvv'></form>"
+        self.assertIn("kartu", cf.rekayasa_struktur(bayar)["tolak"])
+
+    def test_tolak_url(self):
+        self.assertTrue(cf.rekayasa_cek_url("https://www.klikbca.com/"))
+        self.assertTrue(cf.rekayasa_cek_url("https://djponline.pajak.go.id/"))
+        self.assertTrue(cf.rekayasa_cek_url("https://contoh.com/login"))
+        self.assertTrue(cf.rekayasa_cek_url("https://accounts.google.com/x"))
+        self.assertTrue(cf.rekayasa_cek_url("ftp://x"))
+        self.assertEqual(cf.rekayasa_cek_url("https://kopikita.id/"), "")
+        self.assertEqual(cf.rekayasa_cek_url("https://blog.contoh.com/artikel/belajar-css"), "")
+
+    def test_bersih_html(self):
+        h = ("```html\n<!doctype html><html><head><link rel='stylesheet' href='https://x.com/a.css'><script src='https://kopikita.id/a.js'></script>"
+             "<style>@import url('https://fonts.googleapis.com/x'); .h{background:url(https://kopikita.id/b.jpg)}</style></head>"
+             "<body><h1>KopiKita</h1><a href='https://kopikita.id/menu'>Menu</a><form action='https://kopikita.id/kirim'><input type='password'></form>"
+             "<iframe src='https://evil.com'></iframe></body></html>\n```")
+        b = cf.rekayasa_bersih_html(h, "kopikita.id")
+        for buruk in ("kopikita", "KopiKita", "<script src", "<link", "@import", "password", "action=", "iframe", "https://"):
+            self.assertNotIn(buruk, b)
+        self.assertIn("Nama Situs", b)
+        self.assertIn("Bukan salinan", b)
+        self.assertEqual(cf.rekayasa_bersih_html("teks saja"), "")
+
+    def test_bersih_tolak_dari_mesin(self):
+        self.assertEqual(cf.rekayasa_bersih({"tolak": "Ini halaman bank"})["tolak"], "Ini halaman bank")
+        self.assertIsNone(cf.rekayasa_bersih({"html": ""}))
