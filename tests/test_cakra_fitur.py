@@ -225,3 +225,47 @@ class TesBom(unittest.TestCase):
                 "| 2 | Sensor DHT22 | 2 | Rp35.000 |\n| | Total | | Rp95.000 |\n\nSelesai.")
         self.assertEqual(cf.bom_dari_md(teks), [{"nama": "ESP32 DevKit", "jumlah": 1}, {"nama": "Sensor DHT22", "jumlah": 2}])
         self.assertEqual(cf.bom_dari_md("tidak ada tabel"), [])
+
+
+class TesCaturGaya(unittest.TestCase):
+    def partai(self, uci):
+        import catur as ct
+        P = ct.Partai()
+        for u in uci:
+            P.main(ct.baca_langkah(u, P.pos))
+        return P
+
+    def test_skakmat_kilat(self):   # skakmat 4 langkah (scholar's mate)
+        P = self.partai(["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"])
+        L = [dict(x, detik=1.0) for x in P.langkah]
+        L[2]["acak"] = True
+        g = cf.catur_gaya(L, "7.5 Cipher", "1 Genesis", *P.hasil())
+        self.assertEqual(g["hasil"], "1-0")
+        self.assertEqual(g["jumlah_langkah"], 4)
+        self.assertEqual(g["putih"]["makan"], 1)
+        self.assertEqual(g["putih"]["skak"], 1)
+        self.assertEqual(g["putih"]["acak"], 1)
+        self.assertIn("Sering Bingung", [s["judul"] for s in g["putih"]["sifat"]])
+        self.assertIn("Kilat", [s["judul"] for s in g["hitam"]["sifat"]])
+        self.assertTrue(any("Skakmat: 4. Qxf7#" in m for m in g["momen"]))
+        self.assertIn("7.5 Cipher bermain sebagai", g["ringkasan"])
+        self.assertIn("Putih menang (skakmat) setelah 4 langkah", g["ringkasan"])
+        self.assertEqual(g["material"]["putih"], 39)
+        self.assertEqual(g["material"]["hitam"], 38)
+
+    def test_partai_acak_panjang(self):
+        import random
+        import catur as ct
+        random.seed(7)
+        P = ct.Partai(batas_langkah=120)
+        while not P.hasil()[0]:
+            P.main(ct.acak(P.pos))
+        g = cf.catur_gaya(P.langkah, "A", "B", *P.hasil())
+        for sisi in ("putih", "hitam"):
+            self.assertTrue(1 <= len(g[sisi]["sifat"]) <= 3)
+            self.assertTrue(g[sisi]["karakter"])
+        self.assertTrue(g["fen_akhir"])
+
+    def test_terlalu_pendek(self):
+        self.assertIsNone(cf.catur_gaya([{"san": "e4"}]))
+        self.assertIsNone(cf.catur_gaya(None))

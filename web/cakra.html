@@ -2845,6 +2845,57 @@ document.addEventListener("click", async e => {
   }
 }, true);
 
+/* ----- 3. Adu Catur: analisis gaya berpikir & kartu replay 9:16 ----- */
+CTK.gaya = null; CTK.gayaSumber = null;
+function ctkGayaTombol(siap) {
+  let el = $("#ctkGayaBox");
+  if (!F11("catur_gaya")) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "ctkGayaBox"; el.className = "kotak"; el.style.cssText = "padding:16px;display:flex;flex-direction:column;gap:10px"; const kol = $("#ctkElo"); kol.parentElement.insertBefore(el, kol); }
+  CTK.gaya = null;
+  el.innerHTML = `<div class="baris" style="flex-wrap:wrap;gap:8px"><b style="font-size:16px">Gaya berpikir</b><button type="button" class="btn kecil utama-b" id="ctkGayaB"${siap ? "" : " disabled"}>${siap ? "Analisis partai ini" : "Tunggu partai selesai"}</button></div><div id="ctkGayaIsi" class="mute" style="font-size:14px">Rangkum karakter tiap mesin dari langkah-langkahnya, lalu bagikan sebagai kartu. Tanpa memakai kuota.</div>`;
+  $("#ctkGayaB").onclick = ctkGayaMuat;
+}
+async function ctkGayaMuat() {
+  const src = CTK.gayaSumber; if (!src) return;
+  const isi = $("#ctkGayaIsi"); isi.textContent = "Menganalisis…";
+  try { CTK.gaya = await api("/api/catur/gaya", { method: "POST", body: src }); } catch (e) { isi.innerHTML = `<span class="galat">${esc(e.message)}</span>`; return; }
+  const g = CTK.gaya, sisi = (w, x) => `<div style="flex:1 1 200px"><b>${w} ${esc(x.nama)}</b><div><span class="lencana" style="padding:2px 10px;margin:6px 0">${esc(x.karakter)}</span></div><ul style="margin:4px 0 0;padding-left:18px;line-height:1.5;font-size:14px">${(x.sifat || []).map(s => `<li><b>${esc(s.judul)}</b>: ${esc(s.ket)}</li>`).join("")}</ul><p class="mute" style="margin:6px 0 0;font-size:13px">${x.makan} makan · ${x.skak} skak · ${x.rokade ? "rokade langkah " + x.rokade : "tanpa rokade"}${x.acak ? ` · ${x.acak} langkah acak` : ""}${x.detik_rata != null ? ` · ${String(x.detik_rata).replace(".", ",")} dtk/langkah` : ""}</p></div>`;
+  isi.className = ""; isi.innerHTML = `<p style="margin:0 0 10px;line-height:1.55">${esc(g.ringkasan)}</p><div style="display:flex;gap:16px;flex-wrap:wrap">${sisi("♔", g.putih)}${sisi("♚", g.hitam)}</div>
+    ${g.momen.length ? `<b style="font-size:14.5px;display:block;margin-top:10px">Momen kunci</b><ul style="margin:4px 0 0;padding-left:18px;line-height:1.55;font-size:14px">${g.momen.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn kecil utama-b" id="ctkKartu">Unduh kartu replay (9:16)</button><button type="button" class="link" id="ctkGayaSalin">Salin ringkasan</button></div>`;
+  $("#ctkKartu").onclick = () => ctkKartu(g);
+  $("#ctkGayaSalin").onclick = () => salin(`Adu Catur MCI Cakra\n${g.ringkasan}\n♔ ${g.putih.nama}: ${g.putih.karakter}\n♚ ${g.hitam.nama}: ${g.hitam.karakter}\n${g.momen.join("\n")}`);
+}
+function ctkKartu(g) {
+  const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+  const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#06161C"); bg.addColorStop(1, "#0B2A36"); x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  const teks = (t, px, y, opt = {}) => { x.font = `${opt.bold ? 700 : 500} ${px}px system-ui, -apple-system, Segoe UI, sans-serif`; x.fillStyle = opt.warna || "#E2ECEF"; x.textAlign = opt.rata || "center"; x.fillText(t, opt.x == null ? W / 2 : opt.x, y); };
+  const bungkus = (t, px, y, maks, opt = {}) => { x.font = `${opt.bold ? 700 : 500} ${px}px system-ui, sans-serif`; const kata = String(t).split(" "); let baris = "", yy = y; for (const k of kata) { const coba = baris ? baris + " " + k : k; if (x.measureText(coba).width > maks && baris) { teks(baris, px, yy, opt); baris = k; yy += px * 1.35; } else baris = coba; } if (baris) teks(baris, px, yy, opt); return yy + px * 1.35; };
+  teks("MCI CAKRA · ADU CATUR", 40, 130, { bold: true, warna: "#9FE3F0" });
+  teks(g.hasil_teks + (g.alasan ? " · " + g.alasan : ""), 38, 200, { warna: "#E7C66B" });
+  // papan posisi akhir
+  const N = 640, x0 = (W - N) / 2, y0 = 260, k = N / 8, BID = { K: "♔", Q: "♕", R: "♖", B: "♗", N: "♘", P: "♙", k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  const pap = Array(64).fill("."); String(g.fen_akhir || "").split(" ")[0].split("/").forEach((isi, r) => { let kk = 0; for (const ch of isi) { if (/\d/.test(ch)) kk += +ch; else { pap[(7 - r) * 8 + kk] = ch; kk++; } } });
+  for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) { const px = x0 + f * k, py = y0 + (7 - r) * k; x.fillStyle = (r + f) % 2 ? "#EDE3CC" : "#7C9CCB"; x.fillRect(px, py, k, k); const ch = pap[r * 8 + f];
+    if (ch !== ".") { x.font = `${k * 0.82}px serif`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = ch === ch.toUpperCase() ? "#FFFFFF" : "#0B1830"; if (ch === ch.toUpperCase()) { x.strokeStyle = "#0B1830"; x.lineWidth = 3; x.strokeText(BID[ch], px + k / 2, py + k / 2 + 4); } x.fillText(BID[ch], px + k / 2, py + k / 2 + 4); x.textBaseline = "alphabetic"; } }
+  let y = y0 + N + 90;
+  const blok = (simbol, s) => { teks(`${simbol} ${s.nama}`, 46, y, { bold: true }); y += 64; teks(s.karakter, 54, y, { bold: true, warna: "#9FE3F0" }); y += 52;
+    for (const t of (s.sifat || []).slice(1, 3)) { teks(t.judul, 32, y, { warna: "#B9CBD1" }); y += 44; } teks(`${s.makan} makan · ${s.skak} skak · ${s.rokade ? "rokade langkah " + s.rokade : "tanpa rokade"}`, 28, y, { warna: "#8AA3AB" }); y += 70; };
+  blok("♔", g.putih); blok("♚", g.hitam);
+  y = bungkus(g.momen[0] || "", 28, y + 6, W - 160, { warna: "#B9CBD1" });
+  teks(`${g.jumlah_langkah} langkah · dianalisis tanpa AI dari catatan langkah`, 26, H - 120, { warna: "#8AA3AB" });
+  teks("mci-ai.my.id/cakra", 34, H - 70, { bold: true, warna: "#9FE3F0" });
+  c.toBlob(b => { if (!b) { toast("Gagal membuat kartu"); return; } const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `adu-catur-${String(g.putih.nama).replace(/\W+/g, "-")}-vs-${String(g.hitam.nama).replace(/\W+/g, "-")}.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Kartu replay terunduh"); }, "image/png");
+}
+const _f11CtkSrv = ctkBukaSrv;
+ctkBukaSrv = async function (id) {
+  await _f11CtkSrv(id); if (CTK.id !== id) return;
+  const selesai = !/Sedang main/.test($("#ctkJudul").textContent || "");
+  if (!CTK.gayaSumber || CTK.gayaSumber.id !== id || CTK.gayaSiap !== selesai || !$("#ctkGayaBox")) { CTK.gayaSumber = { id }; CTK.gayaSiap = selesai; ctkGayaTombol(selesai); }
+};
+const _f11CtkLok = ctkBukaLok;
+ctkBukaLok = function (i) { _f11CtkLok(i); const g = CTK.lok[i]; if (!g) return; CTK.gayaSiap = null; CTK.gayaSumber = { langkah: g.langkah, putih: g.putih, hitam: g.hitam, hasil: g.hasil || "", alasan: g.alasan || "" }; ctkGayaTombol((g.langkah || []).length >= 2); };
+
 /* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */
 const _f11UmumAsli = umumRender;
 umumRender = function () {
