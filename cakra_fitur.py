@@ -99,3 +99,98 @@ def ekspor_md(judul, pesan, waktu=None):
         baris += ["## Semua sumber", ""] + [f"- {_md_tautan(semua[k])}" for k in urut] + [""]
     baris += ["---", "", "_Diekspor dari MCI Cakra. Periksa ulang angka dan kutipan penting di sumber aslinya._", ""]
     return "\n".join(baris)
+
+
+# ---------- 10. SMART ROUTER (pilih mesin seri MCI otomatis, tanpa memanggil AI) ----------
+# Urutan mesin dari yang terkuat. Router menilai kerumitan soal dengan aturan sederhana, lalu memilih mesin yang cukup kuat
+# tanpa membuang daya mesin besar untuk soal ringan. Analogi: resepsionis rumah sakit yang mengarahkan pasien ke dokter umum
+# atau spesialis dari keluhan yang ditulis, tanpa harus memeriksa sendiri.
+ROUTER_TINGKAT = (   # (skor minimal, id mesin yang dituju, label kerumitan)
+    (6.0, "zahravi", "rumit"),
+    (3.5, "kairo", "sedang"),
+    (1.5, "aether", "ringan"),
+    (-99, "vortex", "sangat ringan"),
+)
+_RT_RUMIT = re.compile(r"\b(analisis|analisa|bandingkan|perbandingan|evaluasi|rancang|merancang|desain|hitung|menghitung|buktikan|turunan|integral|"
+                       r"algoritma|debug|error|galat|kode|program|skema|skematik|rangkaian|arsitektur|strategi|riset|penelitian|jurnal|optimasi|"
+                       r"mengapa|kenapa|bagaimana\s+cara|langkah[- ]langkah|kelebihan\s+dan\s+kekurangan|pro\s+dan\s+kontra)\b", re.I)
+_RT_TEKNIS = re.compile(r"\b(esp32|esp8266|arduino|raspberry|mikrokontroler|sensor|mqtt|python|javascript|c\+\+|sql|api|pcb|mosfet|transistor|"
+                        r"regulator|baterai|motor|servo|firmware|database|server)\b", re.I)
+_RT_KINI = re.compile(r"\b(terbaru|hari\s+ini|minggu\s+ini|tahun\s+ini|20[2-3]\d|harga|berita|update|jadwal|skor)\b", re.I)
+_RT_RINGAN = re.compile(r"^\s*(halo|hai|hi|hello|pagi|siang|sore|malam|terima\s*kasih|makasih|thanks|apa\s+itu|apa\s+arti|arti\s+kata|siapa|kapan|di\s*mana|sinonim|singkatan)\b", re.I)
+_RT_KODE = re.compile(r"```|[{};]\s*$|\bdef \w+\(|\bvoid \w+\(|#include\s*<", re.M)
+
+
+def router_nilai(pesan, lampiran=0, jenis="riset", mode="seimbang"):
+    """Balik (skor, alasan-alasan). Skor makin tinggi = soal makin rumit."""
+    t = str(pesan or "")
+    skor, alasan = 2.0, []
+    if lampiran:
+        skor += 5
+        alasan.append("membawa lampiran foto/PDF/data yang perlu dibaca teliti")
+    if mode == "mendalam":
+        skor += 4
+        alasan.append("kamu memilih mode Mendalam")
+    elif mode in ("kilat", "hemat"):
+        skor -= 2
+        alasan.append("kamu memilih jawaban kilat")
+    if jenis == "suara":
+        skor -= 2
+        alasan.append("mode suara butuh jawaban cepat")
+    elif jenis in ("kode", "rakit"):
+        skor += 2
+        alasan.append("gaya " + ("Kode" if jenis == "kode" else "Rakit") + " butuh jawaban teknis lengkap")
+    elif jenis == "belajar":
+        skor += 1
+    n = len(t)
+    if n > 800:
+        skor += 3
+        alasan.append("pertanyaannya panjang dan berlapis")
+    elif n > 300:
+        skor += 1.5
+    elif n < 60:
+        skor -= 1
+    rumit = {m.group(0).lower() for m in _RT_RUMIT.finditer(t)}
+    if rumit:
+        skor += min(4, len(rumit))
+        alasan.append("ada kata kunci soal berat (" + ", ".join(sorted(rumit)[:3]) + ")")
+    if _RT_TEKNIS.search(t):
+        skor += 1.5
+        if not rumit:
+            alasan.append("topiknya teknis")
+    if _RT_KODE.search(t):
+        skor += 2
+        alasan.append("berisi potongan kode")
+    if _RT_KINI.search(t):
+        skor += 0.5
+    if _RT_RINGAN.search(t) and n < 120 and not lampiran:
+        skor -= 2
+        alasan.append("pertanyaan singkat dan umum")
+    return skor, alasan
+
+
+def router_pilih(pesan, mesin, lampiran=0, jenis="riset", mode="seimbang"):
+    """mesin: [(id, nama, siap)] dari yang terkuat. Balik {"mesin","nama","alasan","tingkat","skor"} atau None kalau tidak ada yang siap."""
+    siap = {a: (nm, ok) for a, nm, ok in mesin}
+    urut = [a for a, _, _ in mesin]
+    skor, alasan = router_nilai(pesan, lampiran, jenis, mode)
+    tujuan, tingkat = next((a, lb) for batas, a, lb in ROUTER_TINGKAT if skor >= batas)
+    if tujuan not in siap:
+        tujuan = urut[0] if urut else tujuan
+    pilih, catatan = None, ""
+    if siap.get(tujuan, ("", False))[1]:
+        pilih = tujuan
+    else:   # mesin tujuan tidak siap: utamakan yang lebih kuat, baru yang lebih ringan
+        i = urut.index(tujuan) if tujuan in urut else 0
+        for a in list(reversed(urut[:i])) + urut[i + 1:]:
+            if siap[a][1]:
+                pilih = a
+                catatan = f" {siap[tujuan][0] if tujuan in siap else 'Mesin pilihan'} sedang tidak siap, jadi dialihkan."
+                break
+    if not pilih:
+        return None
+    nama = siap[pilih][0]
+    inti = {"rumit": "Soal ini tergolong rumit", "sedang": "Soal ini tingkat sedang", "ringan": "Soal ini cukup ringan",
+            "sangat ringan": "Soal ini singkat dan sederhana"}[tingkat]
+    kalimat = f"{inti}" + (f": {'; '.join(alasan[:2])}" if alasan else "") + f". Dijawab {nama}." + catatan
+    return {"mesin": pilih, "nama": nama, "alasan": kalimat, "tingkat": tingkat, "skor": round(skor, 1)}
