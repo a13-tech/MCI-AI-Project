@@ -174,3 +174,54 @@ class TesKepastian(unittest.TestCase):
     def test_tanpa_sumber(self):
         p = cf.peta_kepastian("Kalimat panjang tanpa sumber apa pun di dalamnya ya.", [])
         self.assertIn("tidak membawa sumber", p["catatan"])
+
+
+class TesBom(unittest.TestCase):
+    def test_kenali_komponen(self):
+        self.assertEqual(cf.daya_cari("ESP32 DevKit V4")["baku"], "ESP32 DevKit")
+        self.assertEqual(cf.daya_cari("ESP32-CAM AI Thinker")["baku"], "ESP32-CAM")
+        self.assertEqual(cf.daya_cari("Servo SG90")["baku"], "Servo mikro SG90")
+        self.assertEqual(cf.daya_cari("LED merah 5mm")["baku"], "LED (dengan resistor)")
+        self.assertEqual(cf.daya_cari("Resistor 220 ohm"), "pasif")
+        self.assertEqual(cf.daya_cari("Baterai 18650"), "sumber")
+        self.assertIsNone(cf.daya_cari("Komponen misterius XYZ"))
+
+    def test_hitung_proyek_radar(self):
+        items = [{"nama": "Arduino Nano", "jumlah": 1}, {"nama": "HC-SR04", "jumlah": 1}, {"nama": "Servo SG90", "jumlah": 1},
+                 {"nama": "LED", "jumlah": 3}, {"nama": "Buzzer aktif", "jumlah": 1}, {"nama": "LCD 16x2 I2C", "jumlah": 1},
+                 {"nama": "Resistor 220", "jumlah": 3}, {"nama": "Kabel jumper", "jumlah": 20}]
+        h = cf.bom_hitung(items, jam=4)
+        v5 = next(j for j in h["jalur"] if j["volt"] == 5.0)
+        self.assertAlmostEqual(v5["tipikal"], 20 + 15 + 150 + 45 + 30 + 25, places=1)
+        self.assertAlmostEqual(v5["puncak"], 50 + 30 + 700 + 60 + 35 + 35, places=1)
+        self.assertEqual(h["adaptor"]["volt"], 5.0)
+        self.assertEqual(h["adaptor"]["arus_saran"], 2)        # 0,91 A puncak x 1,25 / 0,85 = 1,34 A -> adaptor 2 A
+        self.assertEqual([b["nama"] for b in h["baterai"]], ["Li-ion 1S (3,7 V)", "Li-ion 2S (7,4 V)"])
+        self.assertGreater(h["baterai"][0]["mah"], 1000)
+        self.assertIn("multimeter", h["peringatan"])
+
+    def test_isi_manual_dan_tak_dikenal(self):
+        h = cf.bom_hitung([{"nama": "Sensor ajaib", "jumlah": 2}, {"nama": "Modul X", "jumlah": 1, "ma": "120", "volt": "3,3"}])
+        self.assertEqual(h["baris"][0]["jenis"], "tidak_dikenal")
+        self.assertTrue(any("Sensor ajaib" in c for c in h["catatan"]))
+        self.assertEqual(h["baris"][1]["total_tipikal"], 120)
+        self.assertEqual(h["jalur"][0]["volt"], 3.3)
+
+    def test_beban_12v_dan_peringatan(self):
+        h = cf.bom_hitung([{"nama": "ESP32", "jumlah": 1}, {"nama": "Stepper NEMA 17", "jumlah": 2}, {"nama": "OLED", "jumlah": 1},
+                           {"nama": "SIM800L", "jumlah": 1}])
+        self.assertEqual(h["adaptor"]["volt"], 12.0)
+        self.assertEqual([b["nama"] for b in h["baterai"]], ["Li-ion 3S (11,1 V)"])
+        self.assertTrue(any("SIM800L" in c for c in h["catatan"]))
+        self.assertTrue(any("catu terpisah" in c for c in h["catatan"]))
+
+    def test_kosong(self):
+        h = cf.bom_hitung([])
+        self.assertIsNone(h["adaptor"])
+        self.assertEqual(h["watt_puncak"], 0)
+
+    def test_dari_tabel_markdown(self):
+        teks = ("Berikut daftarnya:\n\n| No | Komponen | Jumlah | Harga |\n|---|---|---|---|\n| 1 | **ESP32 DevKit** | 1 pcs | Rp60.000 |\n"
+                "| 2 | Sensor DHT22 | 2 | Rp35.000 |\n| | Total | | Rp95.000 |\n\nSelesai.")
+        self.assertEqual(cf.bom_dari_md(teks), [{"nama": "ESP32 DevKit", "jumlah": 1}, {"nama": "Sensor DHT22", "jumlah": 2}])
+        self.assertEqual(cf.bom_dari_md("tidak ada tabel"), [])
