@@ -96,3 +96,41 @@ class TesRouter(unittest.TestCase):
     def test_tidak_menyebut_nama_asli(self):
         r = cf.router_pilih("debug kode python ini: def f(x): return x;", MESIN, jenis="kode")
         self.assertNotRegex(r["alasan"].lower(), r"gemini|groq|mistral|cloudflare|llama")
+
+
+class TesSnapshot(unittest.TestCase):
+    def test_bahan_ambil_akhir_obrolan_dan_buang_rujukan(self):
+        ob = [{"judul": "Baterai JD1", "waktu": "2026-12-18T10:00", "pesan": [
+            {"role": "user", "text": "awal " + "a" * 5000},
+            {"role": "model", "text": "jawaban awal " + "b" * 5000},
+            {"role": "user", "text": "Jadi pakai 18650 3S?"},
+            {"role": "model", "text": "Ya, 3S 18650 dengan BMS [1][2]."},
+            {"role": "model", "galat": "sibuk", "text": "x"}]}]
+        teks, n = cf.snapshot_bahan(ob, maks=2600)
+        self.assertEqual(n, 1)
+        self.assertIn("### Obrolan: Baterai JD1 (2026-12-18)", teks)
+        self.assertIn("Jawab: Ya, 3S 18650 dengan BMS.", teks)
+        self.assertNotIn("[1]", teks)
+        self.assertLessEqual(len(teks), 2700)
+        self.assertLess(teks.index("Jadi pakai 18650"), teks.index("Ya, 3S"))   # urutan asli tetap
+
+    def test_bahan_kosong(self):
+        self.assertEqual(cf.snapshot_bahan([]), ("", 0))
+        self.assertEqual(cf.snapshot_bahan([{"judul": "x", "pesan": []}]), ("", 0))
+
+    def test_banyak_obrolan_dibatasi(self):
+        ob = [{"judul": f"O{i}", "pesan": [{"role": "user", "text": "t" * 3000}, {"role": "model", "text": "j" * 3000}]} for i in range(40)]
+        teks, n = cf.snapshot_bahan(ob, maks=40000)
+        self.assertLessEqual(len(teks), 40000 + 200)
+        self.assertLessEqual(n, 30)
+
+    def test_bersih(self):
+        js = {"ringkasan": "Proyek di tahap uji.", "keputusan": ["Pakai ESP32", {"isi": "Baterai 3S", "dari": "Baterai JD1"}, {"isi": ""}],
+              "kendala": "bukan daftar", "langkah": [{"isi": "Uji GPS", "prioritas": "mendesak"}], "pertanyaan_terbuka": ["Casing?", 3]}
+        b = cf.snapshot_bersih(js)
+        self.assertEqual([x["isi"] for x in b["keputusan"]], ["Pakai ESP32", "Baterai 3S"])
+        self.assertEqual(b["kendala"], [])
+        self.assertEqual(b["langkah"][0]["prioritas"], "sedang")
+        self.assertEqual(b["pertanyaan_terbuka"], ["Casing?"])
+        self.assertIsNone(cf.snapshot_bersih({"ringkasan": "", "keputusan": []}))
+        self.assertIsNone(cf.snapshot_bersih("teks"))
