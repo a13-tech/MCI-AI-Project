@@ -23794,6 +23794,99 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 6. Debat Terstruktur (boros token: 4 panggilan mesin, khusus Plus ke atas) ---
+_CK11_DEBAT = {}            # id -> pekerjaan debat (di memori; server dimulai ulang = pekerjaan hilang, kuota sudah dikembalikan saat gagal)
+_CK11_DEBAT_KUNCI = threading.Lock()
+CK11_DEBAT_JALAN_MAKS = 4   # debat berjalan bersamaan di seluruh server
+CK11_DEBAT_BAWAAN = ("kairo", "aether", "zahravi")   # pro, kontra, penengah
+
+
+def _ck11_debat_kerja(jid, k, topik, pro, kontra, tengah):
+    job = _CK11_DEBAT[jid]
+    try:
+        job["tahap"] = "Mengumpulkan sumber dari web…"
+        fakta, sumber = "", []
+        try:
+            teks, res = _ck_f8_panggil(cf.DEBAT_SUMBER_SISTEM, "Topik: " + topik, maks=2000, cari=True)
+            gm = getattr(res.candidates[0], "grounding_metadata", None) if getattr(res, "candidates", None) else None
+            for ch in (getattr(gm, "grounding_chunks", None) or [])[:12] if gm else []:
+                w = getattr(ch, "web", None)
+                if w and str(getattr(w, "uri", "") or "").lower().startswith(("https://", "http://")):
+                    sumber.append({"judul": str(getattr(w, "title", "") or "Sumber web")[:160], "url": str(w.uri)})
+            fakta = _cakra_sisip_rujukan(teks, gm) if gm else teks
+        except Exception as ex:
+            log.warning("Debat Cakra: penelusuran gagal: %s", ex)
+        if not fakta:
+            raise ValueError("Cakra gagal mengumpulkan bahan debat. Coba lagi sebentar.")
+        job["tahap"] = f"{_CAKRA_NAMA[pro]} dan {_CAKRA_NAMA[kontra]} sedang berdebat…"
+        from concurrent.futures import ThreadPoolExecutor
+
+        def pihak(arah, alias):
+            nm = _CAKRA_NAMA[alias]
+            h = adu_satu(_CAKRA_ASLI[alias], cf.debat_prompt_pihak(topik, arah, fakta, sumber), _cakra_sistem(nm), maks=1200)
+            return (cf.debat_cek_rujukan(h["teks"], len(sumber))[0] if h.get("ok") else ""), h
+        with ThreadPoolExecutor(max_workers=2) as ex_:
+            (t_pro, h_pro), (t_kon, h_kon) = list(ex_.map(lambda x: pihak(*x), (("pro", pro), ("kontra", kontra))))
+        if not t_pro or not t_kon:
+            gagal = h_pro if not t_pro else h_kon
+            raise ValueError("Salah satu pihak gagal berargumen: " + _cakra_galat(gagal.get("teks")))
+        job["tahap"] = f"{_CAKRA_NAMA[tengah]} sedang merangkum titik tengah…"
+        h = adu_satu(_CAKRA_ASLI[tengah], cf.debat_prompt_penengah(topik, t_pro, t_kon, _CAKRA_NAMA[pro], _CAKRA_NAMA[kontra]), _cakra_sistem(_CAKRA_NAMA[tengah]), maks=1300)
+        if not h.get("ok"):
+            raise ValueError("Penengah gagal merangkum: " + _cakra_galat(h.get("teks")))
+        hasil = {"topik": topik, "pro": t_pro, "kontra": t_kon, "penengah": cf.debat_cek_rujukan(h["teks"], len(sumber))[0], "sumber": sumber,
+                 "nama_pro": _CAKRA_NAMA[pro], "nama_kontra": _CAKRA_NAMA[kontra], "nama_penengah": _CAKRA_NAMA[tengah]}
+        hasil["md"] = cf.debat_md(hasil)
+        _cakra_catat("debat", topik, hasil["md"], sumber, f"{pro}/{kontra}/{tengah}", time.time() - job["t"])
+        job.update(status="selesai", hasil=hasil, tahap="Selesai")
+    except Exception as ex:
+        _ck11_balik(k, "debat")
+        if not isinstance(ex, ValueError):
+            log.exception("Debat Cakra gagal")
+        job.update(status="gagal", galat=str(ex) if isinstance(ex, ValueError) else "Debat gagal dijalankan. Coba lagi nanti.")
+
+
+@app.route("/api/cakra/debat", methods=["POST"])
+def api_cakra_debat():
+    k = _ck11_wajib("debat")
+    d = request.get_json(silent=True) or {}
+    topik = re.sub(r"\s+", " ", str(d.get("topik") or "")).strip()[:300]
+    if len(topik) < 8:
+        return jsonify({"error": "Tulis topik debatnya lebih jelas (minimal 8 huruf)"}), 400
+    pilih = [str(d.get(x) or b) for x, b in zip(("pro", "kontra", "penengah"), CK11_DEBAT_BAWAAN)]
+    if any(a not in _CAKRA_ASLI for a in pilih) or pilih[0] == pilih[1]:
+        return jsonify({"error": "Pilih mesin Pro dan Kontra yang berbeda"}), 400
+    if not all(adu_siap(_CAKRA_ASLI[a]) for a in pilih):
+        siap = [a for a, m, _ in CAKRA_MESIN if adu_siap(m)]
+        if len(siap) < 2:
+            return jsonify({"error": "Mesin MCI sedang sibuk. Coba lagi sebentar."}), 503
+        pilih = [a if adu_siap(_CAKRA_ASLI[a]) else None for a in pilih]
+        cad = [a for a in siap if a not in pilih]
+        pilih = [a or (cad.pop(0) if cad else siap[0]) for a in pilih]
+        if pilih[0] == pilih[1]:
+            pilih[1] = next(a for a in siap if a != pilih[0])
+    with _CK11_DEBAT_KUNCI:
+        now = time.time()
+        for j in [j for j, x in _CK11_DEBAT.items() if now - x["t"] > 3600]:
+            _CK11_DEBAT.pop(j, None)
+        if sum(1 for x in _CK11_DEBAT.values() if x["status"] == "jalan") >= CK11_DEBAT_JALAN_MAKS:
+            return jsonify({"error": "Sedang banyak debat berjalan. Coba lagi sebentar."}), 429
+        _ck11_potong(k, "debat")
+        jid = secrets.token_urlsafe(10)
+        _CK11_DEBAT[jid] = {"kunci": k["kunci"], "status": "jalan", "tahap": "Memulai…", "hasil": None, "galat": "", "t": now}
+    threading.Thread(target=_ck11_debat_kerja, args=(jid, k, topik, *pilih), daemon=True, name=f"debat-{jid}").start()
+    return jsonify({"id": jid, "fitur11": ck_f11(k)})
+
+
+@app.route("/api/cakra/debat/<jid>")
+def api_cakra_debat_cek(jid):
+    k = _ck11_wajib("debat")
+    x = _CK11_DEBAT.get(str(jid)[:30])
+    if not x or x["kunci"] != k["kunci"]:
+        return jsonify({"error": "Debat ini tidak ditemukan (mungkin server baru dimulai ulang). Coba jalankan lagi.", "hilang": True}), 404
+    return jsonify({k_: x[k_] for k_ in ("status", "tahap", "hasil", "galat")})
+
+
 # --- 7. Kuis & flashcard dari PDF (boros token: khusus Plus ke atas) ---
 CK11_PDF_MAKS = 10 * 1024 * 1024
 

@@ -2691,6 +2691,7 @@ function f11Aksi(m, i) {
 function f11Lanjut(m, i) {
   let s = "";
   if (F("kuis") && m.jenis !== "copilot" && m.jenis !== "kuis") s += `<button type="button" data-f11="kuis:${i}">Kuis kilat</button><button type="button" data-f11="kartu:${i}">Flashcard</button>`;
+  if (F11("debat") && m.jenis !== "debat") s += `<button type="button" data-f11="debat:${i}">Debatkan Pro vs Kontra${F11Terkunci("debat") ? " (Plus)" : ""}</button>`;
   if (F11("kuis_pdf")) s += `<button type="button" data-f11="kuispdf">Kuis dari PDF${F11Terkunci("kuis_pdf") ? " (Plus)" : ""}</button>`;
   return s;
 }
@@ -2779,13 +2780,62 @@ function kpHtml(m) {
     <p class="mute" style="margin:0;font-size:12.5px">${esc(p.catatan)}</p></div>`;
 }
 /* jenis pesan baru dari fitur 11 */
-function f11Punya(m) { return false; }
-function f11Render(m, i) { return ""; }
+function f11Punya(m) { return m.jenis === "debat" && !!m.debat; }
+function f11Render(m, i) {
+  if (m.jenis === "debat") return debatHtml(m, i);
+  return "";
+}
+/* ----- 6. Debat terstruktur: Pro vs Kontra berbasis sumber + penengah ----- */
+const DEBAT_POLL = new Set();
+function debatHtml(m, i) {
+  const d = m.debat;
+  if (d.status === "jalan") { if (d.id && !DEBAT_POLL.has(d.id)) debatPantau(m); return `<div class="kotak" style="padding:16px"><b>Debat: ${esc(d.topik)}</b><div class="tunggu" style="margin-top:8px"><span class="titik" aria-hidden="true"></span>${esc(d.tahap || "Menyiapkan debat…")}</div></div>`; }
+  if (d.status === "gagal") return `<p class="galat">${esc(d.galat || "Debat gagal")}</p><div class="aksi"><button type="button" class="link" data-f11="debatulang:${i}">Coba lagi</button></div>`;
+  const h = d.hasil, kartu = (judul, nama, teks, warna) => `<div class="kotak" style="padding:14px 16px;flex:1 1 280px;border-top:3px solid ${warna}"><b style="font-size:15px">${judul}</b> <span class="mute" style="font-size:13px">· ${esc(nama)}</span><div class="jwb" data-jwb="${i}" style="font-size:15.5px;margin-top:6px">${md(teks)}</div></div>`;
+  return `<p class="tanyaku" style="margin-bottom:4px">Debat terstruktur</p><h3 style="margin:0 0 10px;font-size:19px">${esc(h.topik)}</h3>
+    <div style="display:flex;gap:12px;flex-wrap:wrap">${kartu("Pro", h.nama_pro, h.pro, "var(--ok)")}${kartu("Kontra", h.nama_kontra, h.kontra, "var(--bad)")}</div>
+    <div style="margin-top:12px">${kartu("Penengah: titik tengah", h.nama_penengah, h.penengah, "var(--accent)")}</div>
+    ${h.sumber && h.sumber.length ? `<details style="margin-top:10px"><summary class="mute" style="cursor:pointer">${h.sumber.length} sumber yang dipakai kedua pihak</summary><ol style="font-size:14px;line-height:1.6">${h.sumber.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.judul)}</a></li>`).join("")}</ol></details>` : `<p class="mute" style="font-size:13px">Penelusuran web tidak mengembalikan sumber, jadi debat ini hanya memakai lembar fakta.</p>`}
+    <div class="aksi"><button type="button" class="link" data-f11="debatsalin:${i}">Salin</button>${F11("ekspor_md") ? `<button type="button" class="link" data-f11="debatmd:${i}">Unduh .md</button>` : ""}<button type="button" class="link" data-f11="debatulang:${i}">Debat ulang</button></div>`;
+}
+async function debatPantau(m) {
+  const d = m.debat; if (!d.id || DEBAT_POLL.has(d.id)) return; DEBAT_POLL.add(d.id);
+  try {
+    for (let n = 0; n < 120 && d.status === "jalan"; n++) {
+      await new Promise(z => setTimeout(z, 3000));
+      let x; try { x = await api("/api/cakra/debat/" + encodeURIComponent(d.id)); } catch (e) { d.status = "gagal"; d.galat = e.message; break; }
+      d.tahap = x.tahap; if (x.status === "selesai") { d.status = "selesai"; d.hasil = x.hasil; m.text = x.hasil.md; } else if (x.status === "gagal") { d.status = "gagal"; d.galat = x.galat; }
+      if (obAktif() && obAktif().pesan.includes(m)) renderObrolTetap();
+    }
+    if (d.status === "jalan") { d.status = "gagal"; d.galat = "Debat terlalu lama. Coba lagi."; }
+  } finally { DEBAT_POLL.delete(d.id); simpanOb(); if (obAktif() && obAktif().pesan.includes(m)) renderObrol(); }
+}
+async function debatMulai(topik) {
+  if (F11Terkunci("debat")) { f11Upsell("Debat Terstruktur"); return; }
+  topik = String(topik || "").trim(); if (topik.length < 8) { toast("Tulis topik debatnya lebih jelas"); return; }
+  let o = obAktif();
+  if (!o) { o = { id: Date.now().toString(36), judul: ("Debat: " + topik).slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
+  o.pesan.push({ role: "user", text: "Debatkan: " + topik });
+  const m = { role: "model", jenis: "debat", text: "[Debat: " + topik + "]", debat: { status: "jalan", topik, tahap: "Memulai…" } }; o.pesan.push(m);
+  simpanOb(); renderObrol();
+  try { const x = await api("/api/cakra/debat", { method: "POST", body: { topik } }); if (x.fitur11) SAYA.fitur11 = x.fitur11; m.debat.id = x.id; debatPantau(m); }
+  catch (e) { m.debat.status = "gagal"; m.debat.galat = e.message; simpanOb(); renderObrol(); }
+}
+const _f11Kirim0 = kirimTanya0;
+kirimTanya0 = async function () {
+  const q = $("#tq").value.trim(), mt = q.match(/^\/debat\s+([\s\S]+)/i);
+  if (mt && F11("debat") && !SIBUK) { $("#tq").value = ""; $("#tq").style.height = "auto"; await debatMulai(mt[1]); return; }
+  return _f11Kirim0();
+};
 function f11Klik(a) {
   const v = a.dataset.f11; if (!v) return false;
   const k = v.indexOf(":"), aksi = k < 0 ? v : v.slice(0, k), arg = k < 0 ? "" : v.slice(k + 1), o = obAktif();
   if (!o) return true;
   if (aksi === "md") { const i = +arg, m = o.pesan[i]; if (!m) return true; toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", teks: m.text, sumber: f11PesanEkspor(m).sumber, pertanyaan: (o.pesan[i - 1] || {}).text || "", judul: String((o.pesan[i - 1] || {}).text || o.judul || "Cakra").slice(0, 80) }, "cakra.md"); return true; }
+  if (aksi === "debat") { const q = (o.pesan[+arg - 1] || {}).text || o.judul || ""; const t = prompt("Topik debat (Pro vs Kontra):", String(q).replace(/\s+\[\d+ lampiran:[^\]]*\]$/, "").slice(0, 300)); if (t !== null) debatMulai(t); return true; }
+  if (aksi === "debatulang") { const m = o.pesan[+arg]; if (m && m.debat) debatMulai(m.debat.topik || (m.debat.hasil || {}).topik); return true; }
+  if (aksi === "debatsalin") { const m = o.pesan[+arg]; if (m && m.debat && m.debat.hasil) salin(m.debat.hasil.md); return true; }
+  if (aksi === "debatmd") { const m = o.pesan[+arg]; if (m && m.debat && m.debat.hasil) kvUnduh("debat-cakra.md", m.debat.hasil.md, "text/markdown"); return true; }
   if (aksi === "kuis") { kuisBuat(+arg); return true; }
   if (aksi === "kartu") { kuisKartu(+arg); return true; }
   if (aksi === "kuispdf") { kuisPdf(); return true; }
