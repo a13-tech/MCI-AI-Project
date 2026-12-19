@@ -1027,7 +1027,7 @@ async function mesinMuat() {
 function mesinTampil() { const m = $("#tqMode"); if (m) m.hidden = false; const s = $("#tqMesin"); if (s) s.title = "Pilih mesin MCI untuk menjawab; semua mesin punya fitur yang sama"; }
 function pasangMode(m) { MODE = m; simpan("cakra_mode", m); $$("#tqMode [data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m)); }
 $$("#tqMode [data-mode]").forEach(b => b.onclick = () => pasangMode(b.dataset.mode)); pasangMode(MODE); mesinMuat();
-function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (["kanvas", "laporan", "copilot"].includes(j) ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
+function pasangJenis(j) { JENIS = j; $("#tqGaya").hidden = j === "riset"; $("#tqGayaT").textContent = (["kanvas", "laporan", "copilot", "guard", "rekayasa"].includes(j) ? "Mode " : "Gaya ") + JENIS_NAMA[j]; $$(".chips [data-jenis]").forEach(b => b.setAttribute("aria-pressed", b.dataset.jenis === j)); kvPlaceholder(); }
 $("#tqGayaX").onclick = () => pasangJenis("riset");
 function renderLamp() { $("#tqLamp").innerHTML = BERKAS.map((f, i) => `<span>Berkas · ${esc(f.nama.slice(0, 28))}<button type="button" data-bx="${i}" aria-label="Hapus berkas ${esc(f.nama)}">×</button></span>`).join("") + LAMP.map((f, i) => `<span>${f.tipe === "application/pdf" ? "PDF" : LAMP_DATA(f) ? "Data" : "Foto"} · ${esc(f.nama.slice(0, 28))}<button type="button" data-lx="${i}" aria-label="Hapus lampiran ${esc(f.nama)}">×</button></span>`).join(""); }
 $("#tqLamp").onclick = e => { const b = e.target.closest("[data-lx]"); if (b) { LAMP.splice(+b.dataset.lx, 1); renderLamp(); } const x = e.target.closest("[data-bx]"); if (x) { BERKAS.splice(+x.dataset.bx, 1); renderLamp(); } };
@@ -2780,9 +2780,10 @@ function kpHtml(m) {
     <p class="mute" style="margin:0;font-size:12.5px">${esc(p.catatan)}</p></div>`;
 }
 /* jenis pesan baru dari fitur 11 */
-function f11Punya(m) { return m.jenis === "debat" && !!m.debat; }
+function f11Punya(m) { return (m.jenis === "debat" && !!m.debat) || (m.jenis === "guard" && !!m.guard); }
 function f11Render(m, i) {
   if (m.jenis === "debat") return debatHtml(m, i);
+  if (m.jenis === "guard") return guardHtml(m, i);
   return "";
 }
 /* ----- 6. Debat terstruktur: Pro vs Kontra berbasis sumber + penengah ----- */
@@ -2836,6 +2837,7 @@ function f11Klik(a) {
   if (aksi === "debatulang") { const m = o.pesan[+arg]; if (m && m.debat) debatMulai(m.debat.topik || (m.debat.hasil || {}).topik); return true; }
   if (aksi === "debatsalin") { const m = o.pesan[+arg]; if (m && m.debat && m.debat.hasil) salin(m.debat.hasil.md); return true; }
   if (aksi === "debatmd") { const m = o.pesan[+arg]; if (m && m.debat && m.debat.hasil) kvUnduh("debat-cakra.md", m.debat.hasil.md, "text/markdown"); return true; }
+  if (aksi === "guardsalin") { const m = o.pesan[+arg]; if (m && m.guard) salin(guardTeks(m.guard)); return true; }
   if (aksi === "kuis") { kuisBuat(+arg); return true; }
   if (aksi === "kartu") { kuisKartu(+arg); return true; }
   if (aksi === "kuispdf") { kuisPdf(); return true; }
@@ -2999,6 +3001,64 @@ mcpMuat = async function (d) {
     try { aturTutup(); } catch (e) {} location.hash = "#tanya";
     setTimeout(() => { const t = $("#tq"); t.value = x.prompt; t.dispatchEvent(new Event("input")); t.focus(); const i = x.prompt.indexOf("["); if (i >= 0) t.setSelectionRange(i, x.prompt.indexOf("]", i) + 1); toast("Isi bagian [dalam kurung], lalu kirim"); }, 120);
   });
+};
+
+/* ----- 1. Circuit & Pinout Guard: cek tegangan, arus, dan pin dari foto/skematik sebelum daya dinyalakan ----- */
+JENIS_NAMA.guard = "Circuit Guard";
+const GUARD_WARNA = { bahaya: "var(--bad)", peringatan: "#D9A400", info: "var(--mute)" };
+const GUARD_KAT = { tegangan: "Tegangan", arus: "Arus", pin: "Pin", polaritas: "Polaritas", korsleting: "Korsleting", lainnya: "Lainnya" };
+function f11ChipPasang() {
+  const ada = j => CHIP.some(c => c[0] === j);
+  if (F11("guard") && !ada("guard")) CHIP.push(["guard", "Circuit Guard" + (F11Terkunci("guard") ? " (Plus)" : ""), "Cek tegangan, arus, dan pin dari foto rangkaian sebelum dinyalakan"]);
+}
+const _f11SayaChip = sayaMuat;
+sayaMuat = async function () { await _f11SayaChip(); f11ChipPasang(); if (!obAktif()) renderObrol(); };
+function guardTeks(g) {
+  return `Circuit Guard: ${g.judul}\n` + g.temuan.map(t => `- [${t.tingkat.toUpperCase()}] ${t.judul}${t.saran ? ". " + t.saran : ""}`).join("\n") + "\n\n" + g.penafian;
+}
+function guardHtml(m, i) {
+  const g = m.guard, n = g.jumlah || {};
+  const item = t => `<li style="border-left:3px solid ${GUARD_WARNA[t.tingkat]};padding:6px 10px;list-style:none;background:var(--panel2);border-radius:8px">
+    <span class="lencana" style="padding:1px 8px;border-color:${GUARD_WARNA[t.tingkat]};color:${GUARD_WARNA[t.tingkat]}">${esc({ bahaya: "Bahaya", peringatan: "Periksa", info: "Info" }[t.tingkat])}</span>
+    <small class="mute">${esc(GUARD_KAT[t.kategori] || "")} · ${t.asal === "aturan" ? "pemeriksa aturan MCI" : "pembacaan mesin, keyakinan " + esc(t.yakin)}</small>
+    <div style="font-weight:600;margin-top:4px">${esc(t.judul)}</div>${t.detail && t.detail !== t.judul ? `<div style="font-size:14px">${esc(t.detail)}</div>` : ""}${t.saran && !String(t.detail).includes(t.saran) ? `<div style="font-size:14px"><b>Saran:</b> ${esc(t.saran)}</div>` : ""}</li>`;
+  return `<div class="kotak" style="padding:16px;display:flex;flex-direction:column;gap:12px;border-top:3px solid ${g.status === "bahaya" ? "var(--bad)" : "#D9A400"}">
+    <p role="note" style="margin:0;padding:10px 12px;border-radius:10px;border:1px solid var(--bad);font-size:14px;line-height:1.5"><b>Bukan jaminan aman.</b> ${esc(g.penafian.replace(/^Hasil ini bukan jaminan rangkaianmu aman\.\s*/, ""))}</p>
+    <b style="font-size:17px">${esc(g.judul)}</b>
+    <p class="mute" style="margin:0;font-size:13.5px">Papan: ${esc(g.info.papan_nama || g.info.papan)} · catu: ${esc(g.info.catu.sumber || "tidak terlihat")}${g.info.catu.tegangan ? " " + g.info.catu.tegangan + " V" : ""} · terbaca ${esc(g.info.jumlah_komponen)} komponen, ${esc(g.info.jumlah_sambungan)} sambungan (${esc(g.info.terbaca)})</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:13.5px"><span>${+n.bahaya || 0} bahaya</span>·<span>${+n.peringatan || 0} perlu dicek</span>·<span>${+n.info || 0} info</span></div>
+    ${g.temuan.length ? `<ul style="margin:0;padding:0;display:flex;flex-direction:column;gap:8px">${g.temuan.map(item).join("")}</ul>` : ""}
+    ${(g.info.tidak_terbaca || []).length ? `<div style="font-size:14px"><b>Tidak terbaca di gambar (tidak ikut diperiksa):</b><ul style="margin:4px 0 0;padding-left:20px">${g.info.tidak_terbaca.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${(g.catatan || []).map(c => `<p class="mute" style="margin:0;font-size:13px">${esc(c)}</p>`).join("")}
+    <div class="aksi" style="margin:0"><button type="button" class="link" data-f11="guardsalin:${i}">Salin hasil</button></div></div>`;
+}
+async function guardKirim(o, q) {
+  const lamp = LAMP.filter(f => !LAMP_DATA(f));
+  if (!lamp.length) { toast("Lampirkan foto rangkaian atau gambar skematik dulu"); return false; }
+  if (F11Terkunci("guard")) { f11Upsell("Circuit Guard"); return false; }
+  o.pesan.push({ role: "user", text: (q || "Cek rangkaian ini") + `  [${lamp.length} lampiran: ${lamp.map(f => f.nama).join(", ")}]` });
+  $("#tq").value = ""; $("#tq").style.height = "auto"; LAMP = []; BERKAS = []; renderLamp();
+  SIBUK = true; SIBUK_T = "Circuit Guard sedang membaca rangkaian dan mengecek tegangan, arus, dan pin…"; simpanOb(); renderObrol();
+  try {
+    const g = await api("/api/cakra/rangkaian/cek", { method: "POST", body: { catatan: q, lampiran: lamp.map(f => ({ tipe: f.tipe, data: f.data, nama: f.nama })) } });
+    if (g.fitur11) { SAYA.fitur11 = g.fitur11; delete g.fitur11; }
+    o.pesan.push({ role: "model", jenis: "guard", text: guardTeks(g), guard: g });
+  } catch (e) { o.pesan.push({ role: "model", text: "", galat: "Circuit Guard gagal: " + e.message }); }
+  SIBUK = false; SIBUK_T = ""; $("#tqKirim").disabled = false; o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
+  return true;
+}
+const _f11Placeholder = kvPlaceholder;
+kvPlaceholder = function () { _f11Placeholder(); const t = $("#tq"); if (!t) return; if (JENIS === "guard") t.placeholder = "Lampirkan foto rangkaian atau skematik, lalu tulis papan dan catu dayanya (mis. ESP32, baterai 2S)"; if (JENIS === "rekayasa") t.placeholder = "Lampirkan foto papan sirkuit (atas dan bawah lebih baik), lalu ceritakan alatnya kalau tahu"; };
+const _f11Kirim0Guard = kirimTanya0;
+kirimTanya0 = async function () {
+  if (JENIS === "guard" && F11("guard") && !SIBUK) {
+    const q = $("#tq").value.trim(); let o = obAktif();
+    if (F11Terkunci("guard")) { f11Upsell("Circuit Guard"); return; }
+    if (!LAMP.some(f => !LAMP_DATA(f))) { toast("Lampirkan foto rangkaian atau gambar skematik dulu"); return; }
+    if (!o) { o = { id: Date.now().toString(36), judul: ("Cek rangkaian: " + (q || "foto")).slice(0, 60), waktu: new Date().toISOString(), pesan: [], proyek: PROYEK_AKTIF ? PROYEK_AKTIF.id : null, proyekNama: PROYEK_AKTIF ? PROYEK_AKTIF.nama : "" }; OB.unshift(o); AKTIF = o.id; }
+    await guardKirim(o, q); return;
+  }
+  return _f11Kirim0Guard();
 };
 
 /* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */

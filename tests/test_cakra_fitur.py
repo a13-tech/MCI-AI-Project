@@ -310,3 +310,50 @@ class TesDebat(unittest.TestCase):
 
     def test_penengah_tidak_menyatakan_pemenang(self):
         self.assertIn("Jangan menyatakan pemenang", cf.debat_prompt_penengah("x", "a", "b", "P", "K"))
+
+
+class TesCircuitGuard(unittest.TestCase):
+    def jawaban(self, **ubah):
+        js = {"papan": "esp32", "papan_nama": "ESP32 DevKit V4", "terbaca": "jelas", "catu": {"sumber": "USB", "tegangan": 5},
+              "kantong": [{"nama": "Sensor", "komponen": [{"id": "hcsr04", "nama": "HC-SR04", "jumlah": 1, "pin": [
+                  {"nama": "VCC", "jenis": "daya", "tegangan": "5"}, {"nama": "GND", "jenis": "gnd"},
+                  {"nama": "TRIG", "jenis": "sinyal", "arah": "masuk", "level": 5}, {"nama": "ECHO", "jenis": "sinyal", "arah": "keluar", "level": 5}]}]}],
+              "langkah": [{"sambungan": [{"dari": "PAPAN:5V", "ke": "hcsr04:VCC"}, {"dari": "PAPAN:GND", "ke": "hcsr04:GND"},
+                                         {"dari": "PAPAN:GPIO5", "ke": "hcsr04:TRIG"}, {"dari": "PAPAN:GPIO18", "ke": "hcsr04:ECHO"}]}],
+              "temuan": [{"tingkat": "peringatan", "kategori": "pin", "judul": "Kabel ECHO terlihat longgar", "yakin": "rendah"}],
+              "tidak_terbaca": []}
+        js.update(ubah)
+        return js
+
+    def test_echo_5v_ke_esp32_terdeteksi_aturan(self):
+        resep, temuan, info = cf.guard_bersih(self.jawaban())
+        h = cf.guard_periksa(resep, temuan, info)
+        self.assertEqual(h["status"], "bahaya")
+        self.assertTrue(h["aturan_jalan"])
+        bahaya = [t for t in h["temuan"] if t["tingkat"] == "bahaya"]
+        self.assertTrue(any("3,3V" in t["detail"] and t["asal"] == "aturan" for t in bahaya))
+        self.assertEqual(h["temuan"][0]["tingkat"], "bahaya")
+        self.assertTrue(any(t["judul"] == "Kabel ECHO terlihat longgar" for t in h["temuan"]))
+        self.assertIn("bukan jaminan", h["penafian"])
+        self.assertFalse(any("Kode Arduino" in t["detail"] for t in h["temuan"]))
+
+    def test_tidak_pernah_bilang_aman(self):
+        js = self.jawaban(kantong=[], langkah=[], temuan=[], papan="lain", terbaca="buram")
+        h = cf.guard_periksa(*cf.guard_bersih(js))
+        self.assertEqual(h["status"], "periksa")
+        self.assertIn("belum berarti aman", h["judul"])
+        self.assertFalse(h["aturan_jalan"])
+        self.assertEqual(len(h["catatan"]), 2)
+
+    def test_listrik_pln_dan_catu_tinggi(self):
+        js = self.jawaban(catu={"sumber": "adaptor", "tegangan": 24})
+        h = cf.guard_periksa(*cf.guard_bersih(js), catatan_pengguna="lampu 220V lewat relay")
+        judul = [t["judul"] for t in h["temuan"] if t["tingkat"] == "bahaya"]
+        self.assertIn("Menyentuh listrik PLN/220 V", judul)
+        self.assertTrue(any("24 V" in j for j in judul))
+
+    def test_jawaban_rusak(self):
+        self.assertIsNone(cf.guard_bersih("bukan json"))
+        resep, temuan, info = cf.guard_bersih({"papan": "ARDUINO??", "temuan": [{"tingkat": "kiamat", "judul": "x"}]})
+        self.assertEqual(resep["papan"], "lain")
+        self.assertEqual(temuan[0]["tingkat"], "peringatan")
