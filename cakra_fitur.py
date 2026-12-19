@@ -532,3 +532,100 @@ def bom_dari_md(teks):
                 continue
         i += 1
     return []
+
+
+# ---------- 3. ADU CATUR: ANALISIS GAYA BERPIKIR & KARTU REPLAY, tanpa memanggil AI ----------
+# Gaya tiap mesin dibaca dari catatan langkahnya (notasi SAN): berapa sering menyerang, kapan rokade, seberapa cepat ratu keluar,
+# berapa kali jawabannya tidak sah. Analogi: komentator sepak bola yang menilai gaya tim dari statistik pertandingan.
+_NILAI_BIDAK = {"q": 9, "r": 5, "b": 3, "n": 3, "p": 1, "k": 0}
+HASIL_TEKS = {"1-0": "Putih menang", "0-1": "Hitam menang", "1/2-1/2": "Seri"}
+
+
+def _material(fen):
+    papan = str(fen or "").split(" ")[0]
+    w = sum(_NILAI_BIDAK.get(c.lower(), 0) for c in papan if c.isupper())
+    b = sum(_NILAI_BIDAK.get(c, 0) for c in papan if c.islower())
+    return w, b
+
+
+def _gaya_sisi(L):
+    n = len(L)
+    if not n:
+        return None
+    s = [str(x.get("san") or "") for x in L]
+    makan = sum("x" in x for x in s)
+    skak = sum(x.endswith(("+", "#")) for x in s)
+    rokade = next((i + 1 for i, x in enumerate(s) if x.startswith("O-O")), None)
+    pion = sum(1 for x in s if x[:1] in "abcdefgh")
+    ratu_awal = sum(1 for x in s[:10] if x.startswith("Q"))
+    kembang = len({x[:1] for x in s[:8] if x[:1] in "NB"}) + sum(1 for x in s[:8] if x[:1] in "NB") // 2
+    promosi = sum("=" in x for x in s)
+    acak = sum(1 for x in L if x.get("acak"))
+    detik = [float(x["detik"]) for x in L if isinstance(x.get("detik"), (int, float))]
+    st = {"langkah": n, "makan": makan, "skak": skak, "rokade": rokade, "pion": pion, "ratu_awal": ratu_awal, "promosi": promosi, "acak": acak,
+          "detik_rata": round(sum(detik) / len(detik), 1) if detik else None, "detik_maks": round(max(detik), 1) if detik else None}
+    agresi = (makan + skak) / n
+    sifat = []   # (judul, penjelasan), urut dari yang paling menonjol
+    if acak / n >= 0.25:
+        sifat.append(("Sering Bingung", f"{acak} dari {n} jawabannya tidak sah, jadi wasit memilihkan langkah acak."))
+    if agresi >= 0.4:
+        sifat.append(("Penyerang Tajam", f"{makan} kali makan bidak dan {skak} kali skak dalam {n} langkah."))
+    if skak >= 5 and agresi < 0.4:
+        sifat.append(("Pemburu Raja", f"Memberi skak {skak} kali."))
+    if ratu_awal >= 3:
+        sifat.append(("Ratu Nekat", f"Ratu sudah bergerak {ratu_awal} kali dalam 10 langkah pertama."))
+    if rokade and rokade <= 10 and kembang >= 3:
+        sifat.append(("Arsitek Rapi", f"Mengembangkan kuda dan gajah lalu rokade di langkah ke-{rokade}."))
+    elif not rokade and n >= 20:
+        sifat.append(("Raja Pemberani", "Tidak pernah rokade, rajanya dibiarkan di tengah."))
+    if pion / n >= 0.5:
+        sifat.append(("Pendorong Pion", f"{pion} dari {n} langkahnya menggerakkan pion."))
+    if promosi:
+        sifat.append(("Pencetak Ratu", f"Mempromosikan pion {promosi} kali."))
+    if st["detik_rata"] is not None:
+        if st["detik_rata"] < 2:
+            sifat.append(("Kilat", f"Rata-rata berpikir {st['detik_rata']} detik per langkah."))
+        elif st["detik_rata"] > 10:
+            sifat.append(("Pemikir Lama", f"Rata-rata berpikir {st['detik_rata']} detik per langkah."))
+    if not sifat:
+        sifat.append(("Pemain Seimbang", "Tidak ada pola yang terlalu menonjol: serangan, pertahanan, dan pion berimbang."))
+    st["karakter"] = sifat[0][0]
+    st["sifat"] = [{"judul": a, "ket": b} for a, b in sifat[:3]]
+    st["agresi"] = round(agresi * 100)
+    return st
+
+
+def catur_gaya(langkah, putih="Putih", hitam="Hitam", hasil=None, alasan=""):
+    """langkah: [{"san","fen","acak","detik"}] dari partai. Balik statistik dan karakter tiap sisi, momen kunci, dan bahan kartu replay."""
+    L = [x for x in (langkah if isinstance(langkah, list) else []) if isinstance(x, dict) and x.get("san")][:400]
+    if len(L) < 2:
+        return None
+    sisi = {"putih": _gaya_sisi(L[0::2]), "hitam": _gaya_sisi(L[1::2])}
+    nama = {"putih": _bersih_baris(putih, 40) or "Putih", "hitam": _bersih_baris(hitam, 40) or "Hitam"}
+    momen = []
+
+    def no(i):
+        return f"{i // 2 + 1}{'.' if i % 2 == 0 else '...'} {L[i]['san']}"
+    i_makan = next((i for i, x in enumerate(L) if "x" in x["san"]), None)
+    if i_makan is not None:
+        momen.append(f"Makan bidak pertama: {no(i_makan)} oleh {nama['putih' if i_makan % 2 == 0 else 'hitam']}.")
+    i_skak = next((i for i, x in enumerate(L) if x["san"].endswith(("+", "#"))), None)
+    if i_skak is not None:
+        momen.append(f"Skak pertama: {no(i_skak)} oleh {nama['putih' if i_skak % 2 == 0 else 'hitam']}.")
+    i_pro = next((i for i, x in enumerate(L) if "=" in x["san"]), None)
+    if i_pro is not None:
+        momen.append(f"Promosi pion: {no(i_pro)}.")
+    detik = [(float(x["detik"]), i) for i, x in enumerate(L) if isinstance(x.get("detik"), (int, float))]
+    if detik:
+        d, i = max(detik)
+        if d >= 5:
+            momen.append(f"Berpikir paling lama: {no(i)} ({d:.0f} detik) oleh {nama['putih' if i % 2 == 0 else 'hitam']}.")
+    if L[-1]["san"].endswith("#"):
+        momen.append(f"Skakmat: {no(len(L) - 1)}.")
+    mw, mb = _material(L[-1].get("fen"))
+    hasil_t = HASIL_TEKS.get(str(hasil or ""), "Partai belum selesai")
+    ringkas = (f"{nama['putih']} bermain sebagai {sisi['putih']['karakter']}, {nama['hitam']} sebagai {sisi['hitam']['karakter'] if sisi['hitam'] else '-'}. "
+               f"{hasil_t}" + (f" ({_bersih_baris(alasan, 80)})" if alasan and hasil else "") + f" setelah {(len(L) + 1) // 2} langkah.")
+    return {"putih": dict(sisi["putih"], nama=nama["putih"]), "hitam": dict(sisi["hitam"] or {}, nama=nama["hitam"]),
+            "momen": momen[:5], "material": {"putih": mw, "hitam": mb}, "hasil": hasil, "hasil_teks": hasil_t, "alasan": _bersih_baris(alasan, 80),
+            "jumlah_langkah": (len(L) + 1) // 2, "fen_akhir": str(L[-1].get("fen") or ""), "ringkasan": ringkas}

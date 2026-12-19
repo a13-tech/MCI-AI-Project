@@ -23967,6 +23967,36 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 3. Adu Catur: analisis gaya berpikir & kartu replay (tanpa token AI) ---
+@app.route("/api/catur/gaya", methods=["POST"])
+def api_catur_gaya():
+    _ck11_wajib("catur_gaya")
+    d = request.get_json(silent=True) or {}
+    if d.get("id") is not None:   # partai mesin MCI di server (khusus CEO dan anggota, sama dengan Adu Catur)
+        _catur_akses()
+        try:
+            gid = int(d["id"])
+        except (TypeError, ValueError):
+            return jsonify({"error": "Partai tidak dikenal"}), 400
+        with db() as c:
+            x = sql(c, f"SELECT {_CATUR_KOLOM} FROM catur WHERE id=?", (gid,)).fetchone()
+        if not x:
+            return jsonify({"error": "Partai tidak ditemukan"}), 404
+        p = _catur_out(x)
+        g = cf.catur_gaya(p["langkah"], p["putih_nama"], p["hitam_nama"], p["hasil"], p["alasan"])
+        if g:
+            g["elo"] = p.get("elo")
+    else:   # partai AI milik pengguna (tersimpan di perangkatnya): langkah dikirim browser
+        L = d.get("langkah") if isinstance(d.get("langkah"), list) else []
+        g = cf.catur_gaya([{"san": str(y.get("san") or "")[:10], "fen": str(y.get("fen") or "")[:100], "acak": bool(y.get("acak")),
+                            "detik": y.get("detik") if isinstance(y.get("detik"), (int, float)) else None}
+                           for y in L[:400] if isinstance(y, dict)], str(d.get("putih") or "Putih"), str(d.get("hitam") or "Hitam"),
+                          str(d.get("hasil") or "") or None, str(d.get("alasan") or ""))
+    if not g:
+        return jsonify({"error": "Partai terlalu pendek untuk dianalisis"}), 400
+    return jsonify(g)
+
+
 # --- 8. Kalkulator BOM & daya (tanpa token AI) ---
 @app.route("/api/cakra/bom", methods=["POST"])
 def api_cakra_bom():
