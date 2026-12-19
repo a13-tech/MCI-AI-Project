@@ -14,14 +14,27 @@ import cakra_fitur as cf  # noqa: E402
 
 class TesKuota(unittest.TestCase):
     def test_fitur_boros_token_tidak_ada_di_gratis(self):
-        for nama in cf.KUOTA:
+        for nama in cf.KUOTA_BULAN:
+            self.assertEqual(cf.tingkat_batas(nama, "gratis"), 0, nama)
             self.assertEqual(cf.tingkat_batas(nama, 0), 0, nama)
-            self.assertGreater(cf.tingkat_batas(nama, 1), 0, nama)
-            self.assertGreaterEqual(cf.tingkat_batas(nama, 2), cf.tingkat_batas(nama, 1), nama)
+            self.assertGreater(cf.tingkat_batas(nama, "plus"), 0, nama)
+            self.assertGreaterEqual(cf.tingkat_batas(nama, "pro"), cf.tingkat_batas(nama, "plus"), nama)
+            self.assertGreaterEqual(cf.tingkat_batas(nama, "startup"), cf.tingkat_batas(nama, "select"), nama)
 
     def test_tingkat_di_luar_rentang_aman(self):
         self.assertEqual(cf.tingkat_batas("debat", -3), 0)
-        self.assertEqual(cf.tingkat_batas("debat", 9), cf.KUOTA["debat"][2])
+        self.assertEqual(cf.tingkat_batas("debat", 9), cf.KUOTA_BULAN["debat"]["pro"])
+        self.assertEqual(cf.tingkat_batas("debat", "ceo-palsu"), 0)
+
+    def test_tetap_untung_walau_kuota_dihabiskan(self):
+        e = cf.ekonomi()
+        for t, x in e.items():
+            self.assertGreaterEqual(x["margin_terburuk"], 55, t)     # biaya terburuk fitur baru <= 45% harga paket
+            self.assertGreater(x["untung_wajar"], x["untung_maks_terburuk"], t)
+
+    def test_biaya_per_pakai_masuk_akal(self):
+        for n in cf.KUOTA_BULAN:
+            self.assertTrue(200 <= cf.biaya_per_pakai(n) <= 2000, (n, cf.biaya_per_pakai(n)))
 
 
 class TesEksporMd(unittest.TestCase):

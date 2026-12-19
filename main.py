@@ -23903,18 +23903,45 @@ def ck_f11_publik():
 
 
 def _ck11_tingkat(k):
-    return 2 if k["ceo"] else _ck_f_tingkat(k)
+    """Paket untuk kuota fitur baru: gratis / plus / pro / startup / select (CEO dianggap pro, dan memang tanpa batas)."""
+    if k["ceo"]:
+        return "pro"
+    p = _ck_paket(k) if ck_beta(k) else {}
+    t = p.get("tingkat")
+    if t in ("pro", "startup", "select"):
+        return t
+    return "plus" if p.get("plus") else "gratis"
+
+
+def _ck11_kolam(k, t=None):
+    """Kunci penghitung: paket tim memakai satu kolam patungan untuk seluruh tim, paket pribadi per akun."""
+    return _kv_kunci(k) if (t or _ck11_tingkat(k)) in ("startup", "select") else k["kunci"]
+
+
+def _ck11_bulan():
+    return "bulan:" + datetime.now(WIB).strftime("%Y-%m")
+
+
+def _ck11_pakai(kunci, nama):
+    with db() as c:
+        x = sql(c, "SELECT n FROM cakra_kuota WHERE kunci=? AND tgl=? AND jenis=?", (kunci, _ck11_bulan(), "g_" + nama)).fetchone()
+    return int(x[0]) if x else 0
 
 
 def ck_f11(k):
-    """Fitur baru yang terlihat untuk akun ini, plus kuota harian fitur boros token (dipakai UI)."""
+    """Fitur baru yang terlihat untuk akun ini, plus kuota bulanan fitur boros token (dipakai UI)."""
     if not k:
         return {}
     buka = k["ceo"] or ck_f11_publik()
     out = {n: buka for n in cf.FITUR}
     t = _ck11_tingkat(k)
     out["tingkat"] = t
-    out["kuota"] = None if k["ceo"] else {n: {"pakai": _ck_pakai(k["kunci"], "g_" + n), "batas": cf.tingkat_batas(n, t)} for n in cf.KUOTA}
+    if k["ceo"]:
+        out["kuota"] = None
+    else:
+        kol = _ck11_kolam(k, t)
+        out["kuota"] = {n: {"pakai": _ck11_pakai(kol, n), "batas": cf.tingkat_batas(n, t), "per": "bulan", "patungan": kol != k["kunci"]} for n in cf.KUOTA_BULAN}
+    out["daftar_kuota"] = cf.KUOTA_BULAN
     return out
 
 
@@ -23929,27 +23956,30 @@ def _ck11_wajib(nama):
 
 
 def _ck11_potong(k, nama):
-    """Potong kuota harian fitur boros token di muka (UPDATE bersyarat, aman dari permintaan serentak). CEO tanpa batas."""
+    """Potong kuota BULANAN fitur boros token di muka (UPDATE bersyarat, aman dari permintaan serentak). CEO tanpa batas."""
     if k["ceo"]:
         return
-    batas = cf.tingkat_batas(nama, _ck11_tingkat(k))
+    t = _ck11_tingkat(k)
+    batas = cf.tingkat_batas(nama, t)
     nm = cf.NAMA_KUOTA[nama]
     if batas <= 0:
         abort(make_response(jsonify({"error": f"{nm} memakai banyak daya mesin, jadi khusus Cakra Plus ke atas. Buka Pengaturan → Paket untuk upgrade.",
                                      "habis": True, "paket": True}), 429))
-    jn = "g_" + nama
+    kol, bln, jn = _ck11_kolam(k, t), _ck11_bulan(), "g_" + nama
     with db() as c:
-        sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (k["kunci"], today(), jn))
-        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (k["kunci"], today(), jn, batas)).rowcount
+        sql(c, "INSERT INTO cakra_kuota (kunci,tgl,jenis,n) VALUES (?,?,?,0) ON CONFLICT (kunci,tgl,jenis) DO NOTHING", (kol, bln, jn))
+        ok = sql(c, "UPDATE cakra_kuota SET n = n + 1 WHERE kunci=? AND tgl=? AND jenis=? AND n < ?", (kol, bln, jn, batas)).rowcount
     if not ok:
-        saran = "" if _ck11_tingkat(k) == 2 else " Kuota lebih besar ada di Cakra Professional (Pengaturan → Paket)."
-        abort(make_response(jsonify({"error": f"Kuota {nm} hari ini sudah habis ({batas}/hari). Coba lagi besok." + saran, "habis": True}), 429))
+        saran = (" Ini kuota patungan seluruh tim." if kol != k["kunci"] else
+                 "" if t == "pro" else " Kuota lebih besar ada di Cakra Professional (Pengaturan → Paket).")
+        abort(make_response(jsonify({"error": f"Kuota {nm} bulan ini sudah habis ({batas}/bulan). Kuota terisi lagi tanggal 1." + saran, "habis": True}), 429))
 
 
 def _ck11_balik(k, nama):
     if k and not k["ceo"]:
         try:
-            _ck_tambah(k["kunci"], "g_" + nama, -1)
+            with db() as c:
+                sql(c, "UPDATE cakra_kuota SET n = n - 1 WHERE kunci=? AND tgl=? AND jenis=? AND n > 0", (_ck11_kolam(k), _ck11_bulan(), "g_" + nama))
         except Exception:
             pass
 
