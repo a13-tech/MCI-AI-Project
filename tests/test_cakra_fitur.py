@@ -134,3 +134,43 @@ class TesSnapshot(unittest.TestCase):
         self.assertEqual(b["pertanyaan_terbuka"], ["Casing?"])
         self.assertIsNone(cf.snapshot_bersih({"ringkasan": "", "keputusan": []}))
         self.assertIsNone(cf.snapshot_bersih("teks"))
+
+
+class TesKepastian(unittest.TestCase):
+    SUMBER = [{"judul": "espressif.com", "url": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc"},
+              {"judul": "Wikipedia", "url": "https://id.wikipedia.org/wiki/ESP32"},
+              {"judul": "Docs Espressif", "url": "https://docs.espressif.com/x"}]
+
+    def test_tiga_label(self):
+        teks = ("## Ringkasan\n"
+                "ESP32 memakai tegangan logika 3,3 volt pada semua pin GPIO.[1][2] "
+                "Arus maksimal per pin sekitar 40 mA menurut lembar data.[1][2]\n"
+                "- Pin GPIO6 sampai GPIO11 dipakai flash internal dan jangan disambung.[1][3]\n"
+                "Modul ini sangat populer di kalangan pelajar Indonesia karena murah.\n"
+                "Ibaratnya, ESP32 adalah otak kecil yang bisa berbicara lewat WiFi.\n"
+                "| Pin | Fungsi |\n|---|---|\n| 6 | flash |\n"
+                "```cpp\nvoid setup() { pinMode(2, OUTPUT); }\n```\n"
+                "Mau aku buatkan contoh kodenya?")
+        p = cf.peta_kepastian(teks, self.SUMBER)
+        lb = [(k["label"], k["teks"][:20]) for k in p["klaim"]]
+        self.assertEqual(lb[0][0], "kuat")            # espressif.com + wikipedia.org
+        self.assertEqual(lb[1][0], "verifikasi")      # ada 'sekitar'
+        self.assertEqual(lb[2][0], "verifikasi")      # [1]=espressif.com, [3]=docs.espressif.com -> situs sama
+        self.assertEqual(lb[3][0], "asumsi")
+        self.assertEqual(len(lb), 4)                  # perumpamaan, tabel, kode, dan pertanyaan dilewati
+        self.assertEqual(p["jumlah"], {"kuat": 1, "verifikasi": 2, "asumsi": 1})
+        self.assertNotIn("[1]", p["klaim"][0]["teks"])
+        self.assertEqual(p["klaim"][0]["nama_label"], "Konsensus Kuat")
+
+    def test_desimal_tidak_dipotong(self):
+        p = cf.peta_kepastian("Tegangan baterai Li-ion penuh adalah 4.2 volt per sel menurut produsen.[1]", self.SUMBER)
+        self.assertEqual(len(p["klaim"]), 1)
+        self.assertIn("4.2 volt", p["klaim"][0]["teks"])
+
+    def test_rujukan_di_luar_daftar_diabaikan(self):
+        p = cf.peta_kepastian("Kalimat panjang yang merujuk sumber yang tidak ada di daftar.[9]", self.SUMBER)
+        self.assertEqual(p["klaim"][0]["label"], "asumsi")
+
+    def test_tanpa_sumber(self):
+        p = cf.peta_kepastian("Kalimat panjang tanpa sumber apa pun di dalamnya ya.", [])
+        self.assertIn("tidak membawa sumber", p["catatan"])

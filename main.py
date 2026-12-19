@@ -23967,6 +23967,17 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 2. Peta Kepastian Fakta (tanpa token AI) ---
+@app.route("/api/cakra/kepastian", methods=["POST"])
+def api_cakra_kepastian():
+    _ck11_wajib("kepastian")
+    d = request.get_json(silent=True) or {}
+    teks = str(d.get("teks") or "")[:30000]
+    if len(teks.strip()) < 25:
+        return jsonify({"error": "Jawabannya terlalu pendek untuk dipetakan"}), 400
+    return jsonify(cf.peta_kepastian(teks, d.get("sumber") if isinstance(d.get("sumber"), list) else []))
+
+
 # --- 4. Project Snapshot ---
 _CK11_SNAP = {"ok": False}
 

@@ -1237,8 +1237,8 @@ function renderObrol() {
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}${f8Atas(m)}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>${m.grafik ? grafikHtml(m.grafik, i) : ""}
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button><button type="button" class="link nilai" data-nilai="${i}:1" aria-pressed="${m.nilai === 1}" aria-label="Jawaban ini membantu" title="Membantu">👍</button><button type="button" class="link nilai" data-nilai="${i}:-1" aria-pressed="${m.nilai === -1}" aria-label="Jawaban ini kurang membantu" title="Kurang membantu">👎</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${f11Aksi(m, i)}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>
-      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}${f11Lanjut(m, i)}</div>` : ""}${f11Bawah(m, i)}`;
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button><button type="button" class="link nilai" data-nilai="${i}:1" aria-pressed="${m.nilai === 1}" aria-label="Jawaban ini membantu" title="Membantu">👍</button><button type="button" class="link nilai" data-nilai="${i}:-1" aria-pressed="${m.nilai === -1}" aria-label="Jawaban ini kurang membantu" title="Kurang membantu">👎</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${f11Aksi(m, i)}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>${f11Bawah(m, i)}
+      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}${f11Lanjut(m, i)}</div>` : ""}`;
     h = h.slice(0, mulai) + `<div class="ms${n0 !== undefined && i >= n0 ? " masuk" : ""}">` + h.slice(mulai) + "</div>";
   });
   RENDER_N[o.id] = o.pesan.length;
@@ -2676,12 +2676,23 @@ function f11Aksi(m, i) {
   if (m.role !== "model" || m.galat) return "";
   let s = "";
   if (F11("ekspor_md")) s += `<button type="button" class="link" data-f11="md:${i}">Unduh .md</button>`;
+  if (F11("kepastian") && m.jenis !== "kuis" && m.jenis !== "gambar") s += `<button type="button" class="link" data-f11="peta:${i}" aria-expanded="${!!m._petaBuka}">${m._petaBuka ? "Tutup peta kepastian" : "Peta kepastian"}</button>`;
   return s;
 }
 /* tombol di baris Tindak lanjut (hanya jawaban terakhir) */
 function f11Lanjut(m, i) { return ""; }
 /* panel tambahan di bawah jawaban (mis. Peta Kepastian) */
-function f11Bawah(m, i) { return ""; }
+const KP_WARNA = { kuat: "var(--ok)", verifikasi: "#D9A400", asumsi: "var(--bad)" };
+function f11Bawah(m, i) {
+  if (!m._petaBuka || !m._peta) return "";
+  const p = m._peta, j = p.jumlah || {};
+  const chip = lb => `<span class="lencana" style="padding:2px 9px;border-color:${KP_WARNA[lb]};color:${KP_WARNA[lb]}">${{ kuat: "Konsensus Kuat", verifikasi: "Perlu Verifikasi", asumsi: "Asumsi Model" }[lb]}</span>`;
+  return `<div class="kotak kp" style="padding:14px 16px;margin:6px 0 14px;display:flex;flex-direction:column;gap:10px" aria-label="Peta kepastian fakta">
+    <div class="baris" style="flex-wrap:wrap;gap:8px"><b style="font-size:15px">Peta kepastian fakta</b><span class="mute" style="font-size:13px">${p.total} klaim</span></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${["kuat", "verifikasi", "asumsi"].map(lb => `${chip(lb)}<span style="font-size:13px;margin-right:6px">${+j[lb] || 0}</span>`).join("")}</div>
+    <ol style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px;font-size:14.5px;line-height:1.5">${p.klaim.map(k => `<li>${chip(k.label)} ${esc(k.teks)}${k.sumber.length ? ` <small class="mute">[${k.sumber.join("][")}]</small>` : ""}<br><small class="mute">${esc(k.alasan)}</small></li>`).join("")}</ol>
+    <p class="mute" style="margin:0;font-size:12.5px">${esc(p.catatan)}</p></div>`;
+}
 /* jenis pesan baru dari fitur 11 */
 function f11Punya(m) { return false; }
 function f11Render(m, i) { return ""; }
@@ -2690,6 +2701,14 @@ function f11Klik(a) {
   const k = v.indexOf(":"), aksi = k < 0 ? v : v.slice(0, k), arg = k < 0 ? "" : v.slice(k + 1), o = obAktif();
   if (!o) return true;
   if (aksi === "md") { const i = +arg, m = o.pesan[i]; if (!m) return true; toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", teks: m.text, sumber: f11PesanEkspor(m).sumber, pertanyaan: (o.pesan[i - 1] || {}).text || "", judul: String((o.pesan[i - 1] || {}).text || o.judul || "Cakra").slice(0, 80) }, "cakra.md"); return true; }
+  if (aksi === "peta") {
+    const m = o.pesan[+arg]; if (!m) return true;
+    if (m._petaBuka) { m._petaBuka = false; renderObrolTetap(); return true; }
+    if (m._peta) { m._petaBuka = true; renderObrolTetap(); return true; }
+    api("/api/cakra/kepastian", { method: "POST", body: { teks: m.text || "", sumber: (m.sumber || []).map(x => ({ judul: x.judul, url: x.url })) } })
+      .then(p => { m._peta = p; m._petaBuka = true; simpanOb(false); renderObrolTetap(); }).catch(er => toast(er.message));
+    return true;
+  }
   if (aksi === "mdob") { toast("Menyusun berkas .md…"); f11Unduh("/api/cakra/ekspor", { jenis: "md", judul: String(o.judul || "Riset Cakra").slice(0, 80), pesan: o.pesan.map(f11PesanEkspor) }, "cakra.md"); return true; }
   return false;
 }

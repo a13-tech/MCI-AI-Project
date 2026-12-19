@@ -272,3 +272,85 @@ def snapshot_bersih(js):
     if not out["ringkasan"] and not any(out[k] for k in ("keputusan", "kendala", "langkah")):
         return None
     return out
+
+
+# ---------- 2. PETA KEPASTIAN FAKTA (Source Consensus & Claim Diff), tanpa memanggil AI ----------
+# Tiap kalimat jawaban diberi label dari rujukan [n] yang menempel padanya:
+#   kuat        = didukung 2 sumber atau lebih dari situs yang berbeda
+#   verifikasi  = hanya 1 situs, atau kalimatnya sendiri berisi perkiraan ("sekitar", "mungkin")
+#   asumsi      = tidak ada rujukan: berasal dari pengetahuan mesin
+# Analogi: saksi di pengadilan. Dua saksi dari tempat berbeda yang bercerita sama lebih meyakinkan daripada satu saksi,
+# dan cerita tanpa saksi hanyalah dugaan.
+LABEL_KEPASTIAN = {"kuat": "Konsensus Kuat", "verifikasi": "Perlu Verifikasi", "asumsi": "Asumsi Model"}
+_KP_RUJUK = re.compile(r"\[(\d{1,3})\]")
+_KP_PISAH = re.compile(r"((?<!\d)[.!?]+(?:\s*\[\d{1,3}\])*)(\s+|$)")
+_KP_LEWATI = re.compile(r"^\s*(ibarat\w*|misal\w*|bayangkan|perumpamaan\w*|contoh\w*|seperti\s+halnya|anggap\s+saja|singkatnya|intinya|berikut|"
+                        r"semoga|kalau\s+mau|jika\s+mau|apakah\s+kamu|mau\s+aku|silakan)\b", re.I)
+_KP_RAGU = re.compile(r"\b(sekitar|kira-kira|kurang\s+lebih|mungkin|kemungkinan|diperkirakan|perkiraan|bisa\s+jadi|konon|katanya|belum\s+pasti|"
+                      r"diduga|disebut-sebut|rumor)\b", re.I)
+
+
+def _kp_domain(s):
+    url = str(s.get("url") or "").lower()
+    m = re.match(r"^https?://([^/:?#]+)", url)
+    host = m.group(1) if m else ""
+    if not host or "vertexaisearch" in host or "googleusercontent" in host:   # tautan pengalih: judulnya berisi nama situs asli
+        host = str(s.get("judul") or "").strip().lower()
+    host = re.sub(r"^www\d?\.", "", host)
+    bagian = host.split(".")
+    if len(bagian) >= 3 and bagian[-2] in ("co", "ac", "go", "or", "com", "net", "org", "sch", "my", "web"):
+        host = ".".join(bagian[-3:])
+    elif len(bagian) >= 2:
+        host = ".".join(bagian[-2:])
+    return host
+
+
+def _kp_kalimat(teks):
+    """Pecah teks Markdown jadi kalimat beserta rujukannya. Kode, tabel, dan judul dilewati."""
+    t = re.sub(r"```.*?```", "\n", str(teks or ""), flags=re.S)
+    out = []
+    for baris in t.splitlines():
+        b = baris.strip()
+        if not b or b.startswith(("#", "|", ">")) or re.fullmatch(r"[-*_=\s]{3,}", b):
+            continue
+        b = re.sub(r"^(?:[-*+]|\d{1,2}[.)])\s+", "", b)
+        b = re.sub(r"\*\*|__|`", "", b)
+        bagian = _KP_PISAH.split(b)
+        # split dengan 2 grup: [kalimat, tanda+rujukan, spasi, kalimat, ...]
+        for i in range(0, len(bagian), 3):
+            isi = bagian[i] + (bagian[i + 1] if i + 1 < len(bagian) else "")
+            if isi.strip():
+                out.append(isi.strip())
+    return out
+
+
+def peta_kepastian(teks, sumber=None):
+    sb = sumber if isinstance(sumber, list) else []
+    dom = {i + 1: _kp_domain(s) for i, s in enumerate(sb) if isinstance(s, dict)}
+    klaim, jumlah = [], {"kuat": 0, "verifikasi": 0, "asumsi": 0}
+    for k in _kp_kalimat(teks):
+        nomor = sorted({int(x) for x in _KP_RUJUK.findall(k) if int(x) in dom})
+        bersih = re.sub(r"\s*\[\d{1,3}\]", "", k).strip()
+        huruf = re.sub(r"[^A-Za-z]", "", bersih)
+        if len(bersih) < 25 or len(huruf) < 12 or bersih.endswith("?") or _KP_LEWATI.match(bersih):
+            continue
+        situs = sorted({dom[n] for n in nomor if dom[n]})
+        ragu = bool(_KP_RAGU.search(bersih))
+        if len(situs) >= 2 and not ragu:
+            lb, alasan = "kuat", f"Didukung {len(situs)} situs berbeda: {', '.join(situs[:3])}."
+        elif nomor:
+            lb = "verifikasi"
+            alasan = ("Ada sumbernya, tetapi kalimatnya berisi perkiraan." if ragu and len(situs) >= 2 else
+                      f"Hanya didukung satu situs ({situs[0] if situs else 'sumber'}). Cek sumber kedua sebelum dipakai.")
+        else:
+            lb, alasan = "asumsi", "Tidak ada rujukan: berasal dari pengetahuan mesin. Periksa sendiri bila penting."
+        jumlah[lb] += 1
+        klaim.append({"teks": bersih[:600], "label": lb, "nama_label": LABEL_KEPASTIAN[lb], "sumber": nomor, "alasan": alasan})
+        if len(klaim) >= 60:
+            break
+    total = sum(jumlah.values())
+    catatan = ("Label dihitung dari rujukan yang menempel di tiap kalimat, tanpa memanggil AI. "
+               "Konsensus Kuat berarti dua situs atau lebih mendukung kalimat itu, bukan jaminan benar.")
+    if not dom:
+        catatan = "Jawaban ini tidak membawa sumber, jadi semua klaim berlabel Asumsi Model. " + catatan
+    return {"klaim": klaim, "jumlah": jumlah, "total": total, "catatan": catatan}
