@@ -23967,6 +23967,62 @@ def api_cakra_admin_fitur11():
     return jsonify({"aktif": ck_f11_publik()})
 
 
+# --- 4. Project Snapshot ---
+_CK11_SNAP = {"ok": False}
+
+
+def _ck11_snap_tabel():
+    if _CK11_SNAP["ok"]:
+        return
+    with db() as c:
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_snapshot (kunci TEXT NOT NULL, folder INTEGER NOT NULL, isi TEXT, jumlah INTEGER, dibuat TEXT, PRIMARY KEY (kunci, folder))")
+    _CK11_SNAP["ok"] = True
+
+
+@app.route("/api/cakra/snapshot", methods=["GET", "POST"])
+def api_cakra_snapshot():
+    """Ringkasan posisi terakhir satu folder Library: keputusan final, kendala tersisa, langkah berikutnya.
+    GET = snapshot terakhir yang tersimpan (tanpa token). POST = buat ulang (memakai kuota, khusus Plus ke atas)."""
+    k = _ck11_wajib("snapshot")
+    _ck11_snap_tabel()
+    d = (request.get_json(silent=True) or {}) if request.method == "POST" else request.args
+    try:
+        fid = int(d.get("folder"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Pilih folder dulu"}), 400
+    with db() as c:
+        f = sql(c, "SELECT nama FROM cakra_folder WHERE id=? AND kunci=?", (fid, k["kunci"])).fetchone()
+        if not f:
+            return jsonify({"error": "Folder tidak ditemukan"}), 404
+        if request.method == "GET":
+            x = sql(c, "SELECT isi, jumlah, dibuat FROM cakra_snapshot WHERE kunci=? AND folder=?", (k["kunci"], fid)).fetchone()
+            return jsonify({"snapshot": json.loads(x[0]) if x else None, "jumlah": x[1] if x else 0, "dibuat": x[2] if x else None, "fitur11": ck_f11(k)})
+        rows = sql(c, "SELECT judul, ubah, pesan FROM cakra_obrolan WHERE kunci=? AND folder=? ORDER BY ubah DESC LIMIT 30", (k["kunci"], fid)).fetchall()
+    obrolan = []
+    for judul, ubah, pesan in rows:
+        try:
+            obrolan.append({"judul": judul, "waktu": ubah, "pesan": json.loads(pesan or "[]")})
+        except ValueError:
+            continue
+    bahan, n = cf.snapshot_bahan(obrolan)
+    if not n:
+        return jsonify({"error": "Folder ini belum berisi obrolan untuk diringkas"}), 400
+    _ck11_potong(k, "snapshot")
+    try:
+        teks, _ = _ck_f8_panggil(cf.SNAPSHOT_SISTEM, f"Nama folder proyek: {f[0]}\nJumlah obrolan: {n}\n\n{bahan}", maks=2500, json_mode=True)
+        snap = cf.snapshot_bersih(_ck_json(teks))
+        if not snap:
+            raise ValueError("Cakra gagal menyusun ringkasan, coba lagi.")
+    except Exception as ex:
+        _ck11_balik(k, "snapshot")
+        return jsonify({"error": str(ex) if isinstance(ex, ValueError) else "Cakra gagal menyusun ringkasan. " + _cakra_galat(str(ex))}), 502
+    now = _now()
+    with db() as c:
+        sql(c, "DELETE FROM cakra_snapshot WHERE kunci=? AND folder=?", (k["kunci"], fid))
+        sql(c, "INSERT INTO cakra_snapshot (kunci,folder,isi,jumlah,dibuat) VALUES (?,?,?,?,?)", (k["kunci"], fid, json.dumps(snap, ensure_ascii=False), n, now))
+    return jsonify({"snapshot": snap, "jumlah": n, "dibuat": now, "fitur11": ck_f11(k)})
+
+
 # --- 10. Smart Router ---
 def ck_router(k, d, pesan):
     """Pilih mesin seri MCI untuk soal ini. None = fitur belum dibuka untuk akun ini (pemanggil memakai 7.5 Cipher seperti biasa)."""

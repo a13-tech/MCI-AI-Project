@@ -2717,6 +2717,53 @@ sayaMuat = async function () { await _f11SayaAsli(); if (F11("router")) mesinMua
 const _f11AtasAsli = f8Atas;
 f8Atas = function (m) { return (m.router ? `<p class="catat"><span class="lencana" style="padding:2px 9px;margin-right:6px">Smart Router</span>${esc(m.router.alasan)}</p>` : "") + _f11AtasAsli(m); };
 
+/* ----- 4. Project Snapshot: ringkasan posisi terakhir satu folder Library ----- */
+const SNAP = { d: null, folder: null, sibuk: false };
+function snapHtml() {
+  const x = SNAP.d, kunci = F11Terkunci("snapshot");
+  const tombol = `<button type="button" class="btn ${kunci ? "" : "utama-b"} kecil" data-snap="buat"${SNAP.sibuk ? " disabled" : ""}>${SNAP.sibuk ? "Merangkum…" : x && x.snapshot ? "Perbarui ringkasan" : "Ringkas posisi terakhir"}${kunci ? " (Plus)" : ""}</button>`;
+  let h = `<div class="snap"><div class="baris" style="flex-wrap:wrap;gap:8px"><b style="font-size:16px">Project Snapshot</b>${tombol}</div>`;
+  if (!x || !x.snapshot) return h + `<p class="mute" style="margin:6px 0 0;font-size:14px">Satu klik untuk merangkum keputusan final, kendala yang tersisa, dan langkah berikutnya dari semua obrolan di folder ini.</p></div>`;
+  const s = x.snapshot, li = L => L.map(b => `<li>${esc(b.isi)}${b.dari ? ` <small class="mute">· ${esc(b.dari)}</small>` : ""}${b.prioritas ? ` <span class="lencana" style="padding:1px 8px">${esc(b.prioritas)}</span>` : ""}</li>`).join("");
+  const bag = (judul, L) => L && L.length ? `<b style="font-size:14.5px">${judul}</b><ul style="margin:4px 0 10px;padding-left:20px;line-height:1.55">${li(L)}</ul>` : "";
+  h += `<p class="mute" style="margin:6px 0 10px;font-size:13px">Dari ${x.jumlah} obrolan · ${esc(new Date(x.dibuat).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }))}</p>
+    <p style="margin:0 0 10px;line-height:1.6">${esc(s.ringkasan)}</p>${bag("Keputusan final", s.keputusan)}${bag("Kendala tersisa", s.kendala)}${bag("Langkah berikutnya", s.langkah)}
+    ${s.pertanyaan_terbuka && s.pertanyaan_terbuka.length ? bag("Masih perlu diputuskan", s.pertanyaan_terbuka.map(t => ({ isi: t }))) : ""}
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="link" data-snap="salin">Salin</button><button type="button" class="link" data-snap="md">Unduh .md</button></div></div>`;
+  return h;
+}
+function snapMd() {
+  const x = SNAP.d, s = x.snapshot, nm = ((FOLDER || []).find(f => String(f.id) === String(SNAP.folder)) || {}).nama || "Proyek";
+  const L = (j, A) => A && A.length ? `\n## ${j}\n\n` + A.map(b => `- ${b.isi || b}${b.dari ? ` (${b.dari})` : ""}${b.prioritas ? ` [${b.prioritas}]` : ""}`).join("\n") + "\n" : "";
+  return `# Snapshot: ${nm}\n\n_${x.jumlah} obrolan, ${new Date(x.dibuat).toLocaleString("id-ID")}_\n\n${s.ringkasan}\n` + L("Keputusan final", s.keputusan) + L("Kendala tersisa", s.kendala) + L("Langkah berikutnya", s.langkah) + L("Masih perlu diputuskan", s.pertanyaan_terbuka) + "\n_Dibuat dengan MCI Cakra._\n";
+}
+function snapPasang() {
+  const kanan = $("#pkIsi > .kotak:last-child"); if (!kanan) return;
+  let el = $("#snapBox"); if (!el) { el = document.createElement("div"); el.id = "snapBox"; el.style.cssText = "border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:14px"; kanan.prepend(el); }
+  el.innerHTML = snapHtml();
+}
+const _f11PkAsli = pkMuat;
+pkMuat = async function () {
+  await _f11PkAsli();
+  if (!F11("snapshot") || PK_F === "" || PK_F === undefined) return;
+  if (String(SNAP.folder) !== String(PK_F)) { SNAP.folder = PK_F; SNAP.d = null; try { SNAP.d = await api("/api/cakra/snapshot?folder=" + encodeURIComponent(PK_F)); } catch (e) {} }
+  snapPasang();
+};
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-snap]"); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const a = b.dataset.snap;
+  if (a === "salin") { if (SNAP.d && SNAP.d.snapshot) salin(snapMd()); return; }
+  if (a === "md") { if (SNAP.d && SNAP.d.snapshot) kvUnduh("snapshot-" + String(SNAP.folder) + ".md", snapMd(), "text/markdown"); return; }
+  if (a === "buat") {
+    if (F11Terkunci("snapshot")) { f11Upsell("Project Snapshot"); return; }
+    if (SNAP.sibuk) return; SNAP.sibuk = true; snapPasang();
+    try { SNAP.d = await api("/api/cakra/snapshot", { method: "POST", body: { folder: +SNAP.folder } }); if (SNAP.d.fitur11) SAYA.fitur11 = SNAP.d.fitur11; toast("Ringkasan proyek siap"); }
+    catch (er) { toast(er.message); }
+    SNAP.sibuk = false; snapPasang();
+  }
+}, true);
+
 /* Pengaturan → Umum: saklar rilis 11 fitur baru (CEO) */
 const _f11UmumAsli = umumRender;
 umumRender = function () {
