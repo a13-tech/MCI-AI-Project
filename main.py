@@ -4255,221 +4255,6 @@ def sp_payload(r):
     return out
 
 
-# ---------- KPI BULANAN ANGGOTA (18 Des 2026) ----------
-# Skala 0–10 per aspek. Aspek umum: kehadiran, tugas & tenggat, disiplin & komunikasi. Per proyek: ide, kontribusi, membantu.
-# Nilai KPI = rata-rata SEMUA aspek yang terisi. Batas lulus 7. Saat CEO "Finalkan bulan":
-#   nilai >= 9 -> Cakra Plus gratis 30 hari; 0 < nilai < 7 -> peringatan tahap peninjauan; nilai == 0 -> akun dinonaktifkan (keputusan Alvaro 18 Des).
-KPI_UMUM = [("kehadiran", "Kehadiran"), ("tugas", "Tugas & tenggat"), ("disiplin", "Disiplin & komunikasi")]
-KPI_PROYEK = [("ide", "Ide"), ("kontribusi", "Kontribusi"), ("membantu", "Membantu tim")]
-KPI_LULUS, KPI_PLUS, KPI_PLUS_HARI = 7.0, 9.0, 30
-
-
-def _kpi_periode(p):
-    p = str(p or "")[:7]
-    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", p):
-        p = datetime.now(WIB).strftime("%Y-%m")
-    return p
-
-
-def _kpi_rentang(p):
-    y, m = int(p[:4]), int(p[5:7])
-    awal = date(y, m, 1)
-    akhir = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
-    return awal.isoformat(), akhir.isoformat()
-
-
-def _kpi_angka(v):
-    try:
-        f = round(float(v), 1)
-    except (TypeError, ValueError):
-        return None
-    return f if 0 <= f <= 10 else None
-
-
-def kpi_bersih(d):
-    d = d if isinstance(d, dict) else {}
-    out = {k: _kpi_angka(d.get(k)) for k, _ in KPI_UMUM}
-    pr = []
-    for x in (d.get("proyek") or [])[:12]:
-        if not isinstance(x, dict):
-            continue
-        nm = re.sub(r"\s+", " ", str(x.get("nama") or "")).strip()[:80]
-        if nm:
-            pr.append({"nama": nm, **{k: _kpi_angka(x.get(k)) for k, _ in KPI_PROYEK}})
-    out["proyek"] = pr
-    out["catatan"] = str(d.get("catatan") or "").strip()[:600]
-    return out
-
-
-def kpi_nilai(d):
-    """Rata-rata semua aspek yang terisi (None kalau belum ada satu pun)."""
-    xs = [d[k] for k, _ in KPI_UMUM if d.get(k) is not None]
-    for x in d.get("proyek") or []:
-        xs += [x[k] for k, _ in KPI_PROYEK if x.get(k) is not None]
-    return round(sum(xs) / len(xs), 2) if xs else None
-
-
-def kpi_lengkap(d):
-    return all(d.get(k) is not None for k, _ in KPI_UMUM) and all(x.get(k) is not None for x in d.get("proyek") or [] for k, _ in KPI_PROYEK)
-
-
-def kpi_saran(mid, p, c):
-    """Saran angka dari data HQ (CEO tetap yang memutuskan). None = tidak ada data."""
-    awal, akhir = _kpi_rentang(p)
-    kemarin = (datetime.now(WIB) - timedelta(days=1)).date().isoformat()
-    out, info = {}, {}
-    # Kehadiran: hadir + izin disetujui / hari wajib dalam bulan itu (hanya kalau fitur absen hidup)
-    if fitur_on("absen") and hal_on("absen"):
-        mulai = max(awal, absen_mulai())
-        ujung = min(akhir, kemarin)
-        wajib = _hari_wajib(mulai, ujung) if mulai <= ujung else []
-        if wajib:
-            hadir = {r[0] for r in sql(c, "SELECT tanggal FROM absen WHERE anggota=? AND status='hadir' AND tanggal>=? AND tanggal<=?", (mid, awal, akhir)).fetchall()}
-            izin = {r[0] for r in sql(c, "SELECT tanggal FROM absen_izin WHERE anggota=? AND status='disetujui' AND tanggal>=? AND tanggal<=?", (mid, awal, akhir)).fetchall()}
-            ok = sum(1 for t in wajib if t in hadir or t in izin)
-            out["kehadiran"] = round(ok / len(wajib) * 10, 1)
-            info["kehadiran"] = f"Hadir/izin {ok} dari {len(wajib)} hari wajib"
-    # Tugas: tugas dengan PJ anggota ini & tenggat di bulan itu, persentase yang selesai
-    tg = [x for x in rk_rows("tugas") if str(x.get("pj")) == str(mid) and awal <= str(x.get("tenggat") or "")[:10] <= akhir]
-    if tg:
-        sel = sum(1 for x in tg if x.get("status") == "selesai")
-        out["tugas"] = round(sel / len(tg) * 10, 1)
-        info["tugas"] = f"{sel} dari {len(tg)} tugas bertenggat bulan ini selesai"
-    # Disiplin: mulai 10, minus 3 per SP yang terbit bulan itu (tidak dicabut)
-    nsp = int(sql(c, "SELECT COUNT(*) FROM sp WHERE anggota=? AND dicabut=0 AND tanggal>=? AND tanggal<=?", (mid, awal, akhir)).fetchone()[0])
-    out["disiplin"] = max(0.0, 10.0 - 3 * nsp)
-    info["disiplin"] = f"{nsp} SP terbit bulan ini" if nsp else "Tidak ada SP bulan ini"
-    return out, info
-
-
-def _kpi_proyek_anggota(mid, c, awal, akhir):
-    """Proyek HQ yang diikuti anggota + jumlah log/kartu bulan itu (petunjuk untuk aspek proyek)."""
-    out = []
-    for x in rk_rows("proyek"):
-        tim = [int(t) for t in (x.get("tim") or []) if str(t).isdigit()]
-        if mid not in tim and x.get("pj") != mid:
-            continue
-        nlog = int(sql(c, "SELECT COUNT(*) FROM proyek_log WHERE proyek_id=? AND oleh_id=? AND tanggal>=? AND tanggal<=?", (x["id"], mid, awal, akhir)).fetchone()[0])
-        nkartu = int(sql(c, "SELECT COUNT(*) FROM proyek_kartu WHERE proyek_id=? AND pj=?", (x["id"], mid)).fetchone()[0])
-        out.append({"nama": x.get("nama") or f"Proyek {x['id']}", "log": nlog, "kartu": nkartu})
-    return out
-
-
-def kpi_payload(r, p):
-    adm = is_admin(r)
-    mid = mid_of(r)
-    awal, akhir = _kpi_rentang(p)
-    with db() as c:
-        rows = {int(a): (json.loads(dt or "{}"), n, bool(f), json.loads(h or "{}"), o, du)
-                for a, dt, n, f, h, o, du in sql(c, "SELECT anggota,data,nilai,final,hasil,oleh,diubah FROM kpi WHERE periode=?", (p,)).fetchall()}
-        if not adm:   # anggota: hanya KPI miliknya yang sudah final, semua bulan
-            riwayat = [{"periode": pp, "data": json.loads(dt or "{}"), "nilai": n, "hasil": json.loads(h or "{}")}
-                       for pp, dt, n, h in sql(c, "SELECT periode,data,nilai,hasil FROM kpi WHERE anggota=? AND final=1 ORDER BY periode DESC LIMIT 24", (mid,)).fetchall()]
-            return {"edit": False, "riwayat": riwayat, "lulus": KPI_LULUS, "plus": KPI_PLUS, "umum": KPI_UMUM, "aspek_proyek": KPI_PROYEK}
-        daftar = []
-        for m in sorted((m for m in MEMBERS.values() if m.get("aktif") or int(m["id"]) in rows), key=lambda m: m["nama"].lower()):
-            i = int(m["id"])
-            saran, info = kpi_saran(i, p, c)
-            pa = _kpi_proyek_anggota(i, c, awal, akhir)
-            x = rows.get(i)
-            d = x[0] if x else {k: None for k, _ in KPI_UMUM} | {"proyek": [{"nama": q["nama"], **{k: None for k, _ in KPI_PROYEK}} for q in pa], "catatan": ""}
-            daftar.append({"id": i, "nama": m.get("nama_lengkap") or m["nama"], "panggil": m["nama"], "aktif": bool(m.get("aktif")),
-                           "data": d, "nilai": x[1] if x else None, "final": x[2] if x else False, "hasil": x[3] if x else {}, "lengkap": kpi_lengkap(kpi_bersih(d)),
-                           "saran": saran, "saran_info": info, "proyek_info": pa})
-    nama_proyek = sorted({x.get("nama") for x in rk_rows("proyek") if x.get("nama")} | {x["nama"] for x in PROYEK_SOROT})
-    return {"edit": True, "periode": p, "label": f"{BULAN_ID[int(p[5:7]) - 1]} {p[:4]}", "daftar": daftar, "final": bool(daftar) and all(x["final"] for x in daftar if x["nilai"] is not None) and any(x["final"] for x in daftar),
-            "lulus": KPI_LULUS, "plus": KPI_PLUS, "umum": KPI_UMUM, "aspek_proyek": KPI_PROYEK, "nama_proyek": nama_proyek}
-
-
-@app.route("/api/kpi", methods=["GET", "POST"])
-def api_kpi():
-    r = role()
-    if not r:
-        abort(401)
-    if r == "viewer" or mid_of(r) is None:
-        abort(403)
-    if request.method == "POST":   # CEO simpan nilai 1 anggota
-        need("admin")
-        d = request.get_json(silent=True) or {}
-        p = _kpi_periode(d.get("periode"))
-        try:
-            aid = int(d.get("anggota"))
-        except (TypeError, ValueError):
-            return jsonify({"error": "Anggota tidak valid"}), 400
-        if aid not in MEMBERS:
-            return jsonify({"error": "Anggota tidak ditemukan"}), 404
-        data = kpi_bersih(d.get("data"))
-        with db() as c:
-            x = sql(c, "SELECT final FROM kpi WHERE periode=? AND anggota=?", (p, aid)).fetchone()
-            if x and x[0]:
-                return jsonify({"error": "KPI bulan ini sudah difinalkan, tidak bisa diubah"}), 400
-            sql(c, "INSERT INTO kpi (periode,anggota,data,nilai,final,oleh,diubah) VALUES (?,?,?,?,0,?,?) ON CONFLICT (periode,anggota) DO UPDATE SET data=excluded.data, nilai=excluded.nilai, oleh=excluded.oleh, diubah=excluded.diubah",
-                    (p, aid, json.dumps(data, ensure_ascii=False), kpi_nilai(data), nama_peran(r), _now()))
-        return jsonify(kpi_payload(r, p))
-    return jsonify(kpi_payload(r, _kpi_periode(request.args.get("periode"))))
-
-
-@app.route("/api/kpi/final", methods=["POST"])
-def api_kpi_final():
-    """CEO finalkan bulan: kunci nilai, beri Plus (>=9), peringatan (<7), nonaktifkan (=0), kabari tiap anggota lewat Inbox (tanpa Telegram)."""
-    need("admin")
-    r = role()
-    d = request.get_json(silent=True) or {}
-    p = _kpi_periode(d.get("periode"))
-    label = f"{BULAN_ID[int(p[5:7]) - 1]} {p[:4]}"
-    now = datetime.now(WIB)
-    hasil = {"plus": [], "tinjau": [], "nonaktif": [], "lulus": [], "dilewati": []}
-    kabar = []   # Inbox dikirim SETELAH transaksi selesai (inbox_kirim membuka koneksi sendiri)
-    with db() as c:
-        rows = sql(c, "SELECT anggota,data,nilai FROM kpi WHERE periode=? AND final=0", (p,)).fetchall()
-        for aid, dt, n in rows:
-            aid = int(aid)
-            m = MEMBERS.get(aid)
-            data = kpi_bersih(json.loads(dt or "{}"))
-            if not m or n is None or not kpi_lengkap(data):
-                hasil["dilewati"].append(m["nama"] if m else str(aid))
-                continue
-            nm, h = m["nama"], {"nilai": n}
-            if n >= KPI_PLUS:   # Cakra Plus gratis 30 hari (perpanjang; Professional aktif tetap Professional)
-                kunci = f"m:{aid}"
-                x = sql(c, "SELECT langganan_sampai, tingkat FROM cakra_paket WHERE kunci=?", (kunci,)).fetchone()
-                dasar = max(now, _ck_waktu(x[0]) or now) if x else now
-                tingkat = (x[1] if x and x[1] == "pro" and (_ck_waktu(x[0]) or now) > now else "plus")
-                sampai = (dasar + timedelta(days=KPI_PLUS_HARI)).isoformat(timespec="seconds")
-                sql(c, "INSERT INTO cakra_paket (kunci,langganan_sampai,catatan,ubah,tingkat) VALUES (?,?,?,?,?) ON CONFLICT (kunci) DO UPDATE SET langganan_sampai=excluded.langganan_sampai, catatan=excluded.catatan, ubah=excluded.ubah, tingkat=excluded.tingkat",
-                        (kunci, sampai, f"Hadiah KPI {label} (nilai {n})", _now(), tingkat))
-                h["plus_sampai"] = sampai
-                hasil["plus"].append(nm)
-            if n <= 0:
-                sql(c, "UPDATE anggota SET aktif=0 WHERE id=?", (aid,))
-                sql(c, "DELETE FROM dikeluarkan WHERE nama=?", (nm,))
-                sql(c, "INSERT INTO dikeluarkan (nama,tanggal,alasan) VALUES (?,?,?)", (nm, today(), f"KPI: nilai 0 (tanpa kontribusi) bulan {label}"))
-                h["nonaktif"] = True
-                hasil["nonaktif"].append(nm)
-            elif n < KPI_LULUS:
-                hasil["tinjau"].append(nm)
-            else:
-                hasil["lulus"].append(nm)
-            sql(c, "UPDATE kpi SET final=1, hasil=?, diubah=? WHERE periode=? AND anggota=?", (json.dumps(h), _now(), p, aid))
-            rinci = [f"- {lbl}: {data[k]:g}" for k, lbl in KPI_UMUM] + [f"- {x['nama']}: " + ", ".join(f"{lbl} {x[k]:g}" for k, lbl in KPI_PROYEK) for x in data["proyek"]]
-            if n <= 0:
-                judul, akhir = "Kamu dinonaktifkan dari MCI (KPI 0)", "Nilai KPI 0 berarti tidak ada kontribusi selama sebulan penuh. Hubungi Pemilik MCI jika ada keberatan."
-            elif n >= KPI_PLUS:
-                judul, akhir = f"🏆 KPI {label}: {n:g} · dapat Cakra Plus gratis", f"Selamat! Nilaimu {KPI_PLUS:g} ke atas, kamu dapat Cakra Plus gratis {KPI_PLUS_HARI} hari. Langsung aktif di akun Cakra-mu."
-            elif n < KPI_LULUS:
-                judul, akhir = f"⚠️ KPI {label}: {n:g} (di bawah {KPI_LULUS:g})", f"Nilaimu di bawah batas {KPI_LULUS:g}. Kamu masuk tahap peninjauan ulang dan bisa diberhentikan. Perbaiki di bulan berikutnya."
-            else:
-                judul, akhir = f"KPI {label}: {n:g}", "Kamu lulus batas KPI bulan ini. Pertahankan!"
-            kabar.append((aid, judul, "Nilai KPI = rata-rata semua aspek.\n" + "\n".join(rinci) + (f"\n\nCatatan CEO: {data['catatan']}" if data["catatan"] else "") + f"\n\n{akhir}"))
-    for aid, judul, isi in kabar:
-        inbox_kirim([aid], "kpia", judul, isi, tg=False)
-    if hasil["nonaktif"]:
-        members_load()
-    if has_request_context():
-        g._ck_paket = {}
-    return jsonify({**kpi_payload(r, p), "hasil": hasil})
-
-
 @app.route("/api/sp", methods=["GET", "POST"])
 def api_sp():
     r = role()
@@ -21614,6 +21399,7 @@ CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8
 <h2>Jawaban AI</h2><ul><li>Jawaban dibuat mesin AI dan bisa keliru. Periksa sumbernya sebelum dipakai untuk keputusan penting, tugas, atau rangkaian listrik.</li></ul>
 <h2>Data yang kami simpan</h2><ul><li>Akun: nama pengguna dan kata sandi (disimpan teracak, tidak bisa dibaca siapa pun), serta waktu masuk terakhir.</li>
 <li>Pemakaian mesin MCI: pertanyaan dan jawaban disimpan <b>tanpa nama akunmu</b> untuk riset dan pengembangan AI MCI.</li>
+<li>Kolaborasi: kalau kamu beberapa kali menanyakan bidang tertentu (aerospace, elektro, mekatronika, atau STEAM lain), tim MCI diberi tahu <b>nama akun dan bidangnya saja, tanpa isi obrolan</b>, supaya bisa mengajakmu berkolaborasi. Kamu bebas mengabaikan ajakannya.</li>
 <li>Kunci API dan AI lokal milikmu dipanggil langsung dari browsermu dan tidak lewat server MCI.</li>
 <li>Kuota harian: jumlah pemakaian per akun per hari.</li></ul>
 <h2>Kuota gratis</h2><ul><li>15 pertanyaan riset per hari (2 jawaban lengkap, sisanya mode hemat yang ringkas tapi tetap bersumber) dan 10 Adu Model per hari. Kuota lebih ada di Cakra Plus.</li></ul>
@@ -22258,6 +22044,46 @@ def api_cakra_ekspor():
     return Response(data, mimetype=tipe, headers={"Content-Disposition": f'attachment; filename="{nama}.{jenis}"', "Cache-Control": "no-store"})
 
 
+# ---------- DETEKSI MINAT KOLABORASI (20 Des 2026, acc CEO) ----------
+# Akun publik yang >= 2 kali bertanya soal bidang tertentu: CEO diberi tahu lewat Inbox (nama akun + bidang + jumlah, TANPA isi obrolan). Satu pemberitahuan per akun per bidang.
+COLLAB_BIDANG = [
+    ("Aerospace", r"\b(roket|rocket|aerospace|dirgantara|satelit|cubesat|drone|uav|aerodinamika|propelan|nozzle|thrust|orbit|pesawat)\b"),
+    ("Electrical / Elektronika", r"\b(elektro|electrical|rangkaian|sirkuit|arduino|esp32|mikrokontroler|sensor|pcb|transistor|resistor|inverter|mosfet|tegangan|arus listrik)\b"),
+    ("Mechatronics / Robotika", r"\b(mekatronika|mechatronics|robot|robotika|servo|aktuator|stepper|lengan robot|kinematika)\b"),
+    ("Sains & STEAM lain", r"\b(fisika|kimia|biologi|astronomi|energi terbarukan|panel surya|material|nanoteknologi|bioteknologi|steam|karya ilmiah|penelitian|jurnal)\b"),
+]
+COLLAB_AMBANG = 2
+
+
+def collab_deteksi(ck, pesan):
+    try:
+        k = str((ck or {}).get("kunci") or "")
+        if not k.startswith("a:") or (ck or {}).get("ceo"):   # hanya akun publik; anggota HQ dan CEO sudah dikenal
+            return
+        t = str(pesan or "").lower()
+        hit = [b for b, rx in COLLAB_BIDANG if re.search(rx, t)]
+        if not hit:
+            return
+        peta = SET.setdefault("cakra_collab", {})
+        kirim = []
+        for b in hit:
+            x = peta.setdefault(k, {}).setdefault(b, {"n": 0, "tg": False})
+            x["n"] += 1
+            if x["n"] >= COLLAB_AMBANG and not x["tg"]:
+                x["tg"] = True
+                kirim.append((b, x["n"]))
+        set_save()
+        if kirim:
+            with db() as c:
+                nama = _ck_nama_kunci(c, k)
+            for b, n in kirim:
+                inbox_kirim([0], "kolaborasi", f"Calon kolaborator Cakra: {nama} ({b})",
+                            f"Akun Cakra \"{nama}\" sudah {n} kali bertanya soal bidang {b}. Isi obrolannya tidak dibagikan. Kalau mau diajak collab, hubungi lewat kanal MCI.", tg=True)
+    except Exception:
+        log.debug("deteksi kolaborasi gagal", exc_info=True)
+
+
+
 @app.route("/api/cakra/tanya", methods=["POST"])
 def api_cakra_tanya():
     d = request.get_json(silent=True) or {}
@@ -22287,6 +22113,7 @@ def api_cakra_tanya():
         return jsonify({"jawaban": latex_bersih(jawab), "sumber": [], "kueri": [], "jalur": jalur, "detik": detik, "dicari": False, "catatan": "", "mode": "copilot",
                         "alat": [], "alat_copilot": alat, "jenis": "copilot"})
     ck = _ck("tanya")
+    collab_deteksi(ck, pesan)
     alias = str(d.get("mesin") or "")
     if alias == CAKRA_SEGERA["id"] and not ck["ceo"]:   # 8.0 Cipher belum rilis untuk publik: tidak pernah jatuh diam-diam ke mesin lain
         _ck_balik(ck, "tanya")
