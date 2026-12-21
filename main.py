@@ -19,6 +19,7 @@ import kuis_remedial   # halaman /kuisremedial (14 Des 2026)
 import niyata_deck   # halaman /niyataalazhar27: NIYATA V2 MCI Control Deck (14 Des 2026)
 import cadangan_hemat   # mesin cadangan AI: prompt dikemas sesuai kapasitas tiap mesin (17 Des 2026)
 import cakra_fitur as cf   # 11 fitur baru MCI Cakra: logika tanpa Flask/AI, bisa dites sendiri (19 Des 2026)
+import kartu_apex as ka   # Kartu Apex: kartu tanya-jawab anggota untuk melatih 1.0 Apex (21 Des 2026)
 import os, io, csv, json, re, time, math, gzip, random, base64, asyncio, secrets, logging, sqlite3, threading, contextlib, hashlib, hmac, zipfile, queue
 from types import SimpleNamespace
 from collections import deque, OrderedDict
@@ -410,6 +411,11 @@ def db_init():
         # KPI bulanan anggota (18 Des 2026): data = {kehadiran, tugas, disiplin, proyek:[{nama, ide, kontribusi, membantu}], catatan}; nilai = rata-rata semua aspek
         sql(c, "CREATE TABLE IF NOT EXISTS kpi (periode TEXT NOT NULL, anggota INTEGER NOT NULL, data TEXT, nilai REAL, final INTEGER NOT NULL DEFAULT 0, "
                "hasil TEXT, oleh TEXT, diubah TEXT, PRIMARY KEY (periode, anggota))")
+        # Kartu Apex (21 Des 2026): kartu tanya-jawab tulisan anggota untuk melatih 1.0 Apex. status: baru / disetujui / ditolak
+        sql(c, f"CREATE TABLE IF NOT EXISTS kartu_apex (id {pk}, penulis_id INTEGER NOT NULL, kategori TEXT NOT NULL, pertanyaan TEXT NOT NULL, jawaban TEXT NOT NULL, "
+               "pikiran_singkat TEXT, status TEXT NOT NULL DEFAULT 'baru', alasan_tolak TEXT, ditempel_persen INTEGER NOT NULL DEFAULT 0, detik_menulis INTEGER NOT NULL DEFAULT 0, "
+               "dibuat TEXT, diperiksa_oleh TEXT, diperiksa_pada TEXT, flag_otomatis TEXT)")
+        sql(c, "CREATE INDEX IF NOT EXISTS ka_penulis ON kartu_apex (penulis_id)")
         sql(c, f"CREATE TABLE IF NOT EXISTS rekord (id {pk}, jenis TEXT NOT NULL, data TEXT, oleh_id INTEGER, oleh TEXT, dibuat TEXT, diubah TEXT)")
         sql(c, "CREATE INDEX IF NOT EXISTS rk_jenis ON rekord (jenis)")
         sql(c, f"CREATE TABLE IF NOT EXISTS uu (id {pk}, tipe TEXT NOT NULL, bab TEXT, nomor INTEGER, judul TEXT, isi TEXT, artinya TEXT, diubah TEXT, oleh TEXT)")
@@ -3546,7 +3552,7 @@ def api_sehat():
     return jsonify(sehat_data())
 
 
-SET_PRIVAT = {"herald_kunci", "tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "argon_hari", "argon_abaikan", "argon_kabar_h", "vapid",
+SET_PRIVAT = {"kartu_apex", "herald_kunci", "tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "argon_hari", "argon_abaikan", "argon_kabar_h", "vapid",
               "backup_kunci", "kapal_alarm", "kabar", "harga", "harga_ingat", "neon", "sehat_ingat", "panel_log", "groq_ingat", "model_tugas", "tutup_ingat", "cadangan_absen_2026-11-15", "apex_judul"}   # tidak dikirim ke browser lewat /api/me
 
 
@@ -3565,7 +3571,7 @@ def _api_me_isi(r, m):
                     "anggota": {"id": m["id"], "nama": m["nama"], "divisi": [DIVISI[x] for x in m["divisi"]], "jabatan": [JABATAN[x] for x in m["jabatan"]],
                                 "divisi_key": m["divisi"], "iuran": tingkat_of(m["id"]), "sp": sp_status().get(m["id"], 0)} if m else None, "daftar_divisi": DIVISI,
                     **{k: v for k, v in SET.items() if k not in SET_PRIVAT}, "ringan": hp_ringan(r), "mcp_siap": bool(MCP_SERVERS and ClientSession), "db_permanen": PG, "lantai": LANTAI,
-                    "gambar": img_status()})
+                    "gambar": img_status(), "kartu_apex_buka": ka_penulis(r) is not None and r != "viewer"})
 
 
 @app.route("/api/argon-anggaran", methods=["GET", "POST"])
@@ -4342,6 +4348,229 @@ def uu_baca(d, tipe, lama=None):
         except (TypeError, ValueError):
             nomor = None
     return {"judul": judul, "isi": isi, "artinya": artinya, "bab": bab, "nomor": nomor}, None
+
+
+# ---------- KARTU APEX (21 Des 2026): anggota menulis kartu tanya-jawab untuk melatih "1.0 Apex"; CEO memeriksa & mengekspor CSV ----------
+# Flag SET["kartu_apex"]["rilis"]: bawaan False = hanya CEO. Anggota baru bisa membuka setelah CEO menyalakannya sendiri.
+# Tidak ada notifikasi, sanksi otomatis, atau kiriman apa pun ke anggota dari fitur ini. "Kandidat SP 2" hanya daftar bantu untuk CEO.
+KA_KOLOM = "id,penulis_id,kategori,pertanyaan,jawaban,pikiran_singkat,status,alasan_tolak,ditempel_persen,detik_menulis,dibuat,diperiksa_oleh,diperiksa_pada,flag_otomatis"
+
+
+def ka_atur():
+    a = SET.get("kartu_apex")
+    return a if isinstance(a, dict) else {}
+
+
+def ka_rilis():
+    return ka_atur().get("rilis") is True
+
+
+def ka_batas():
+    return ka.baca_batas(ka_atur().get("batas"))
+
+
+def ka_ambang():
+    try:
+        return max(1, int(ka_atur().get("ambang_sp") or ka.AMBANG_SP_BAWAAN))
+    except (TypeError, ValueError):
+        return ka.AMBANG_SP_BAWAAN
+
+
+def ka_penulis(r):
+    """id penulis untuk peran r, atau None kalau tidak boleh menulis. CEO selalu boleh; anggota aktif hanya kalau fitur sudah dirilis CEO."""
+    if is_admin(r):
+        return mid_of(r) if mid_of(r) is not None else 0
+    m = member_of(r)
+    if m and ka_rilis():
+        return int(m["id"])
+    return None
+
+
+def ka_nama(pid):
+    """Nama panggilan akun web penulis (dipakai di rekap & kolom penulis CSV)."""
+    if not pid:
+        return GT_CEO_NAMA
+    m = MEMBERS.get(int(pid))
+    return m["nama"] if m else f"Anggota #{pid}"
+
+
+def ka_ceo(pid):
+    """Penulis yang tidak masuk daftar kandidat SP 2: CEO (token admin = 0, atau akun anggota berhak penuh)."""
+    return not pid or "*" in perms_of(f"m:{int(pid)}")
+
+
+def ka_baris(x):
+    return dict(zip(KA_KOLOM.split(","), x))
+
+
+def ka_norm_lain(c, kecuali=None):
+    rows = sql(c, "SELECT id, pertanyaan FROM kartu_apex WHERE status <> 'ditolak'").fetchall()
+    return {ka.normal(p) for i, p in rows if i != kecuali}
+
+
+def ka_publik(k, pemeriksa=False):
+    """Kartu untuk klien. Anggota tidak melihat penanda otomatis, persen tempel, atau catatan pemeriksa milik siapa pun."""
+    out = {"id": k["id"], "kategori": k["kategori"], "kategori_label": ka.KATEGORI.get(k["kategori"], k["kategori"]), "pertanyaan": k["pertanyaan"],
+           "jawaban": k["jawaban"], "status": k["status"], "alasan_tolak": k["alasan_tolak"] or "", "dibuat": k["dibuat"]}
+    if pemeriksa:
+        out.update(penulis_id=k["penulis_id"], penulis=ka_nama(k["penulis_id"]), pikiran_singkat=k["pikiran_singkat"] or "",
+                   ditempel_persen=k["ditempel_persen"], detik_menulis=k["detik_menulis"], flag_otomatis=k["flag_otomatis"] or "",
+                   diperiksa_oleh=k["diperiksa_oleh"] or "", diperiksa_pada=k["diperiksa_pada"] or "")
+    return out
+
+
+def ka_tolak_akses(r):
+    """Respons galat untuk yang tidak boleh membuka Kartu Apex, atau None kalau boleh."""
+    if not r:
+        abort(401)
+    if r == "viewer" or ka_penulis(r) is None:
+        return jsonify({"error": "Kartu Apex belum dibuka untuk akun ini."}), 403
+    return None
+
+
+@app.route("/api/kartu-apex", methods=["GET", "POST"])
+def api_kartu_apex():
+    r = role()
+    t = ka_tolak_akses(r)
+    if t:
+        return t
+    pid, batas = ka_penulis(r), ka_batas()
+    if request.method == "POST":
+        if not ka.buka(batas):
+            return jsonify({"error": "Batas waktu menulis kartu sudah lewat. Form ditutup."}), 400
+        data, err = ka.validasi(request.get_json(silent=True))
+        if err:
+            return jsonify({"error": err}), 400
+        with db() as c:
+            n = sql(c, "SELECT COUNT(*) FROM kartu_apex WHERE penulis_id=?", (pid,)).fetchone()[0]
+            if n >= ka.MAKS_KARTU:
+                return jsonify({"error": f"Kamu sudah punya {ka.MAKS_KARTU} kartu, itu batas maksimal per orang."}), 400
+            fl = ka.flag_otomatis(data["pertanyaan"], data["jawaban"], ka_norm_lain(c))
+            q = ("INSERT INTO kartu_apex (penulis_id,kategori,pertanyaan,jawaban,status,ditempel_persen,detik_menulis,dibuat,flag_otomatis) "
+                 "VALUES (?,?,?,?,'baru',?,?,?,?)")
+            p = (pid, data["kategori"], data["pertanyaan"], data["jawaban"], data["ditempel_persen"], data["detik_menulis"],
+                 datetime.now(WIB).isoformat(timespec="seconds"), fl)
+            kid = sql(c, q + " RETURNING id", p).fetchone()[0] if PG else sql(c, q, p).lastrowid
+        return jsonify({"ok": True, "id": kid})
+    with db() as c:
+        rows = [ka_baris(x) for x in sql(c, f"SELECT {KA_KOLOM} FROM kartu_apex WHERE penulis_id=? ORDER BY id DESC", (pid,)).fetchall()]
+    kini = ka.sekarang()
+    return jsonify({"buka": ka.buka(batas, kini), "batas": batas.isoformat(), "sisa_detik": ka.sisa_detik(batas, kini), "target": ka.TARGET, "maks": ka.MAKS_KARTU,
+                    "disetujui": sum(k["status"] == "disetujui" for k in rows), "jumlah": len(rows), "kartu": [ka_publik(k) for k in rows],
+                    "kategori": ka.KATEGORI, "aturan": ka.ATURAN, "sanksi": ka.SANKSI, "batas_teks": {"p": [ka.P_MIN, ka.P_MAKS], "j": [ka.J_MIN, ka.J_MAKS]},
+                    "pemeriksa": is_admin(r)})
+
+
+@app.route("/api/kartu-apex/<int:kid>", methods=["POST", "DELETE"])
+def api_kartu_apex_satu(kid):
+    """Ubah (POST) atau hapus (DELETE) kartu SENDIRI, hanya selama status 'baru' dan sebelum batas waktu."""
+    r = role()
+    t = ka_tolak_akses(r)
+    if t:
+        return t
+    pid = ka_penulis(r)
+    if not ka.buka(ka_batas()):
+        return jsonify({"error": "Batas waktu sudah lewat. Kartu tidak bisa diubah atau dihapus lagi."}), 400
+    with db() as c:
+        x = sql(c, "SELECT penulis_id, status, ditempel_persen, detik_menulis FROM kartu_apex WHERE id=?", (kid,)).fetchone()
+        if not x or int(x[0]) != int(pid):
+            return jsonify({"error": "Kartu tidak ditemukan."}), 404
+        if x[1] != "baru":
+            return jsonify({"error": "Kartu yang sudah diperiksa tidak bisa diubah atau dihapus."}), 400
+        if request.method == "DELETE":
+            sql(c, "DELETE FROM kartu_apex WHERE id=? AND penulis_id=? AND status='baru'", (kid, pid))
+            return jsonify({"ok": True})
+        data, err = ka.validasi(request.get_json(silent=True))
+        if err:
+            return jsonify({"error": err}), 400
+        fl = ka.flag_otomatis(data["pertanyaan"], data["jawaban"], ka_norm_lain(c, kecuali=kid))
+        tempel = max(int(x[2] or 0), data["ditempel_persen"])   # penanda tempel tidak bisa "dihapus" dengan mengedit
+        detik = min(86400, int(x[3] or 0) + data["detik_menulis"])
+        sql(c, "UPDATE kartu_apex SET kategori=?, pertanyaan=?, jawaban=?, ditempel_persen=?, detik_menulis=?, flag_otomatis=? WHERE id=? AND status='baru'",
+            (data["kategori"], data["pertanyaan"], data["jawaban"], tempel, detik, fl, kid))
+    return jsonify({"ok": True})
+
+
+def ka_periksa_payload():
+    with db() as c:
+        semua = [ka_baris(x) for x in sql(c, f"SELECT {KA_KOLOM} FROM kartu_apex ORDER BY id").fetchall()]
+    ceo_ids = {k["penulis_id"] for k in semua if ka_ceo(k["penulis_id"])}
+    baris, kandidat = ka.rekap(semua, ka_nama, ceo_ids, ka_ambang())
+    batas, kini = ka_batas(), ka.sekarang()
+    return {"antrean": [ka_publik(k, True) for k in semua if k["status"] == "baru"],
+            "terakhir": [ka_publik(k, True) for k in sorted((k for k in semua if k["status"] != "baru"), key=lambda k: k["diperiksa_pada"] or "", reverse=True)[:20]],
+            "rekap": baris, "kandidat_sp2": kandidat, "ambang_sp": ka_ambang(), "rilis": ka_rilis(), "batas": batas.isoformat(),
+            "buka": ka.buka(batas, kini), "sisa_detik": ka.sisa_detik(batas, kini), "alasan_cepat": ka.ALASAN_CEPAT, "target": ka.TARGET,
+            "disetujui_total": sum(k["status"] == "disetujui" for k in semua)}
+
+
+@app.route("/api/kartu-apex/periksa", methods=["GET"])
+def api_kartu_apex_periksa():
+    need("admin")
+    return jsonify(ka_periksa_payload())
+
+
+@app.route("/api/kartu-apex/periksa/<int:kid>", methods=["POST"])
+def api_kartu_apex_putus(kid):
+    """CEO menyetujui atau menolak satu kartu. Tidak mengirim notifikasi apa pun."""
+    need("admin")
+    d = request.get_json(silent=True) or {}
+    aksi = d.get("aksi")
+    if aksi not in ("setujui", "tolak"):
+        return jsonify({"error": "Aksi harus setujui atau tolak."}), 400
+    alasan = ka.bersih(d.get("alasan"), ka.ALASAN_MAKS)[: ka.ALASAN_MAKS]
+    pikiran = ka.bersih(d.get("pikiran_singkat"), ka.PIKIRAN_MAKS)[: ka.PIKIRAN_MAKS]
+    if aksi == "tolak" and len(alasan) < 3:
+        return jsonify({"error": "Alasan wajib diisi saat menolak."}), 400
+    with db() as c:
+        x = sql(c, "SELECT status FROM kartu_apex WHERE id=?", (kid,)).fetchone()
+        if not x:
+            return jsonify({"error": "Kartu tidak ditemukan."}), 404
+        if x[0] != "baru":
+            return jsonify({"error": "Kartu ini sudah diperiksa."}), 400
+        sql(c, "UPDATE kartu_apex SET status=?, alasan_tolak=?, pikiran_singkat=?, diperiksa_oleh=?, diperiksa_pada=? WHERE id=? AND status='baru'",
+            ("disetujui" if aksi == "setujui" else "ditolak", alasan if aksi == "tolak" else None, pikiran if aksi == "setujui" else None,
+             GT_CEO_NAMA if role() == "admin" else nama_peran(role()), datetime.now(WIB).isoformat(timespec="seconds"), kid))
+    return jsonify({"ok": True})
+
+
+@app.route("/api/kartu-apex/atur", methods=["POST"])
+def api_kartu_apex_atur():
+    """CEO: perpanjang batas waktu, ubah ambang kandidat SP 2, atau nyalakan/matikan akses anggota."""
+    need("admin")
+    d = request.get_json(silent=True) or {}
+    a = dict(ka_atur())
+    if "batas" in d:
+        try:
+            b = datetime.fromisoformat(str(d["batas"]).strip())
+        except ValueError:
+            return jsonify({"error": "Format batas waktu tidak dikenal."}), 400
+        b = ka.lokal(b) if b.tzinfo is None else b.astimezone(ka.WIB)   # input tanpa zona = jam WIB
+        a["batas"] = b.isoformat()
+    if "ambang_sp" in d:
+        try:
+            a["ambang_sp"] = max(1, min(30, int(d["ambang_sp"])))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Ambang harus angka."}), 400
+    if "rilis" in d:
+        a["rilis"] = d["rilis"] is True
+    SET["kartu_apex"] = a
+    set_save()
+    return jsonify(ka_periksa_payload())
+
+
+@app.route("/api/kartu-apex/csv")
+def api_kartu_apex_csv():
+    """Ekspor dataset: hanya kartu disetujui. Kolom persis: kategori,pertanyaan,pikiran_singkat,jawaban,penulis."""
+    need("admin")
+    with db() as c:
+        rows = sql(c, "SELECT kategori, pertanyaan, pikiran_singkat, jawaban, penulis_id FROM kartu_apex WHERE status='disetujui' ORDER BY id").fetchall()
+    data = ka.csv_bytes([{"kategori": k, "pertanyaan": p, "pikiran_singkat": ps, "jawaban": j, "penulis": ka_nama(pid)} for k, p, ps, j, pid in rows])
+    resp = make_response(data)
+    resp.headers["Content-Type"] = "text/csv; charset=utf-8"
+    resp.headers["Content-Disposition"] = 'attachment; filename="dataset_apex.csv"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/api/uu", methods=["GET", "POST"])

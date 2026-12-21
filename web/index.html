@@ -58,6 +58,43 @@ h2{margin:22px 0 10px;font-size:17px}
 .uu-ar{margin-top:10px;padding:9px 13px;border-radius:10px;background:#E9F7EF;color:#0E5A33;font-size:14px;line-height:1.5}.uu-ar b{font-weight:800}
 .uu-ps mark,.uu-mk mark{background:#FFE58F;border-radius:3px;padding:0 2px}.uu-jump{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.uu-jump button{border:0;cursor:pointer;font:inherit}
 .uu-mk{font-style:italic;line-height:1.65}
+/* Kartu Apex (21 Des 2026) */
+.kaTop{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.kaTop .cd{margin:0;padding:16px}
+.kaAngka{font:700 34px/1 var(--serif,Georgia,serif);color:var(--judul,var(--ink))}
+.kaAngka small{font:600 15px/1 inherit;color:var(--mute)}
+.kaBar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:10px}.kaBar i{display:block;height:100%;background:var(--gold);border-radius:99px}
+.kaJam{font:700 22px/1.1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--judul,var(--ink));letter-spacing:.02em}
+.kaJam.tutup{font-family:inherit;color:#8E2A1E}
+.kaAturan{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px}
+.kaSanksi{margin:10px 0 0;padding:10px 12px;border-left:3px solid #8E2A1E;background:rgba(142,42,30,.06);font-size:13.5px}
+.kaKat{display:flex;flex-wrap:wrap;gap:6px}
+.kaKat button{border:1px solid var(--line2,var(--line));background:var(--paper);color:var(--judul,var(--ink));border-radius:99px;padding:7px 13px;font:inherit;font-size:13.5px;font-weight:600;min-height:38px;cursor:pointer}
+.kaKat button.on{background:var(--navy);border-color:var(--navy);color:#F6F4EF}
+.kaF{display:grid;gap:12px}.kaF label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--mute)}
+.kaF textarea{width:100%;font:inherit;font-size:15px;line-height:1.5;resize:vertical;box-sizing:border-box}
+.kaHit{font-size:12px;font-weight:500;justify-self:end;color:var(--mute)}.kaHit.x{color:#8E2A1E;font-weight:700}
+.kaL{display:grid;gap:10px}
+.kaK{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--paper)}
+.kaK .kh{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.kaK .kq{font-weight:700;color:var(--judul,var(--ink));white-space:pre-wrap;word-break:break-word}
+.kaK .kj{margin-top:6px;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.55}
+.kaK .kj.cut{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.kaK .ka{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.kaK .ka .bt{min-height:38px;padding:7px 14px}
+.kaAl{margin-top:8px;font-size:13.5px;color:#8E2A1E}
+.kaMeta{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.kaFlag{border-radius:4px;padding:2px 8px;font-size:12px;font-weight:700;background:#F5E1DD;color:#8E2A1E}
+.kaFlag.n{background:#EDEFF3;color:#2B3A55}
+.kaQ{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.kaQ button{border:1px solid var(--line2,var(--line));background:transparent;color:inherit;border-radius:99px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.kaQ button.on{background:#8E2A1E;border-color:#8E2A1E;color:#fff}
+.kaAtur{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.kaAtur label{display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--mute)}
+.kaSw{display:flex;align-items:center;gap:10px;font-weight:700}
+.kaSp{border:1px solid #E7C2BB;background:rgba(142,42,30,.05);border-radius:10px;padding:14px}
+:root[data-tema=gelap] .kaAl,:root[data-tema=gelap] .kaJam.tutup{color:#F2A99E}:root[data-tema=gelap] .kaSanksi{border-left-color:#F2A99E;background:rgba(242,169,158,.08)}:root[data-tema=gelap] .kaSp{border-color:#5A3A36}
+@media (max-width:560px){.kaTop{grid-template-columns:1fr}.kaAngka{font-size:30px}}
 .kpiK{border:1px solid var(--line);border-radius:16px;background:var(--paper,#fff);overflow:hidden}
 .kpiH{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
 .kpiN{flex:none;width:58px;height:58px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:20px;background:#EEF1F7;color:var(--mute)}
@@ -1242,6 +1279,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="ng" type="button">AI &amp; Lab</button>
  <button class="nv" data-p="cmd">Command Center</button>
  <button class="nv" data-p="apex" id="nvApex">MCI Copilot</button>
+ <button class="nv" data-p="kartuapex" id="nvKA">Kartu Apex</button>
  <button class="nv" data-p="office">Virtual Office</button>
  <button class="nv" data-p="iot">Lab IoT</button>
  <button class="nv" data-p="panduan">Buku Panduan Rakit</button>
@@ -1784,6 +1822,53 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
   <div id="spRiwayatWrap" style="margin-top:22px"><h2 id="spRiwayatJudul">Surat</h2><div id="spRiwayat"></div></div>
  </section>
 
+
+ <section id="p-kartuapex" class="pg" hidden>
+  <h1>Kartu Apex</h1>
+  <p class="mu">Tulis kartu tanya-jawab pakai kata-katamu sendiri. Kartu yang disetujui CEO dipakai untuk melatih model 1.0 Apex.</p>
+  <div class="seg" id="kaTab" style="background:#EFECE4;margin:4px 0 16px" hidden><button class="on" data-katab="tulis" type="button">Tulis kartu</button><button data-katab="periksa" type="button">Periksa</button></div>
+  <div id="kaTulis">
+   <div class="kaTop">
+    <div class="cd"><div class="mu" style="font-size:13px;font-weight:600">Kartu disetujui</div><div class="kaAngka" id="kaJml">0 <small>/ 10</small></div><div class="kaBar"><i id="kaBarI" style="width:0"></i></div></div>
+    <div class="cd"><div class="mu" style="font-size:13px;font-weight:600" id="kaJamL">Sisa waktu</div><div class="kaJam" id="kaJam">–</div><div class="mu" style="font-size:12.5px;margin-top:8px" id="kaBatasT"></div></div>
+   </div>
+   <div class="cd"><b>Aturan wajib</b><ol class="kaAturan" id="kaAturan" style="margin-top:10px"></ol><p class="kaSanksi" id="kaSanksi"></p></div>
+   <div class="cd" id="kaFormCd">
+    <b id="kaFormJ">Tulis kartu baru</b>
+    <div class="kaF" style="margin-top:12px">
+     <div><div class="mu" style="font-size:13px;font-weight:600;margin-bottom:6px">Kategori</div><div class="kaKat" id="kaKat"></div></div>
+     <label>Pertanyaan<textarea id="kaP" rows="3" maxlength="500" placeholder="Contoh: Kenapa LED perlu resistor saat disambung ke pin Arduino?"></textarea><span class="kaHit" id="kaPH">0 / 500</span></label>
+     <label>Jawaban<textarea id="kaJ" rows="7" maxlength="3000" placeholder="Jelaskan pakai kata-katamu sendiri, seperti menjelaskan ke teman."></textarea><span class="kaHit" id="kaJH">0 / 3000</span></label>
+     <div class="bar" style="margin:0;gap:8px;flex-wrap:wrap"><button class="bt g" id="kaKirim" type="button">Kirim</button><button class="bt o" id="kaBatal" type="button" hidden>Batal ubah</button><span id="kaMsg" class="mu" role="status"></span></div>
+    </div>
+   </div>
+   <div class="cd" id="kaTutup" hidden><b>Form sudah ditutup.</b><p class="mu" style="margin:6px 0 0">Batas waktu menulis kartu sudah lewat. Kartu yang sudah terkirim tetap diperiksa CEO.</p></div>
+   <h2 style="margin-top:22px">Kartu saya <span class="mu" style="font-size:14px;font-weight:500" id="kaSayaN"></span></h2>
+   <div class="kaL" id="kaSaya"></div>
+  </div>
+  <div id="kaPeriksa" hidden>
+   <div class="cd">
+    <b>Pengaturan</b>
+    <div class="kaAtur" style="margin-top:12px">
+     <label class="kaSw"><input type="checkbox" id="kaRilis"> Buka untuk semua anggota</label>
+     <label>Batas waktu (WIB)<input type="datetime-local" id="kaBatasIn"></label>
+     <button class="bt o" id="kaBatasSimpan" type="button">Simpan batas</button>
+     <label>Ambang kandidat SP 2<input type="number" id="kaAmbang" min="1" max="30" style="width:90px"></label>
+     <button class="bt o" id="kaAmbangSimpan" type="button">Simpan ambang</button>
+     <a class="bt g" id="kaCsv" href="/api/kartu-apex/csv" download="dataset_apex.csv" style="display:inline-flex;align-items:center;text-decoration:none">Ekspor CSV</a>
+    </div>
+    <p class="mu" style="margin:10px 0 0;font-size:13px" id="kaAturInfo"></p>
+   </div>
+   <div class="kaSp" id="kaSp"></div>
+   <h2 style="margin-top:22px">Rekap per anggota</h2>
+   <div class="cd" style="padding:0"><div class="tb"><table><thead><tr><th>Anggota</th><th>Baru</th><th>Disetujui</th><th>Ditolak</th><th>Sisa ke 10</th></tr></thead><tbody id="kaRekap"></tbody></table></div></div>
+   <h2 style="margin-top:22px">Antrean <span class="mu" style="font-size:14px;font-weight:500" id="kaAntN"></span></h2>
+   <p class="mu" style="margin-top:-4px;font-size:13px">Persen tempel, lama menulis, dan penanda otomatis cuma petunjuk, bukan bukti. Keputusan tetap di pemeriksa.</p>
+   <div class="kaL" id="kaAnt"></div>
+   <h2 style="margin-top:22px">Terakhir diperiksa</h2>
+   <div class="kaL" id="kaLalu"></div>
+  </div>
+ </section>
 
  <section id="p-uu" class="pg" hidden>
   <h1>Pasal &amp; Undang-Undang</h1>
@@ -2666,6 +2751,7 @@ function show(p) {
   if (p === "catatan") { loadCatatan(); ctTab(CT_TAB); }
   if (p === "blacklist") loadBlacklist();
   if (p === "sp") loadSP();
+  if (p === "kartuapex") kaMuat(); else kaJamStop();
   if (p === "uu") loadUU();
   if (["pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "titipan", "konten", "sidang", "putusan", "kpi", "lamaran"].includes(p)) loadRK(p);
   if (p === "skor") skMuat();
@@ -3500,6 +3586,149 @@ $("#dkSave").onclick = async () => {
 
 /* Surat Peringatan */
 const SP_NAMA = {1: "SP 1 · Teguran", 2: "SP 2 · Peringatan tertulis", 3: "SP 3 · Peringatan terakhir"};
+/* ================= KARTU APEX (21 Des 2026) =================
+   Anggota menulis kartu tanya-jawab; CEO memeriksa. Paste TIDAK diblokir, hanya dicatat (persen teks yang masuk lewat paste) bersama lama menulis.
+   Halaman ini tidak mengirim notifikasi apa pun ke anggota. */
+let KA = null, KAP = null, KA_KAT = "", KA_EDIT = 0, KA_TAB = "tulis", KA_JAM = 0, KA_AKHIR = 0;
+let KA_TEMPEL = {p: 0, j: 0}, KA_T0 = 0;
+const KA_FLAG = {dobel: "Dobel", pendek: "Pendek", asal: "Asal-asalan?", data_pribadi: "Data pribadi?"};
+const KA_ST = {baru: ["Menunggu", "y"], disetujui: ["Disetujui", "g"], ditolak: ["Ditolak", "r"]};
+const kaWib = iso => { try { return new Date(iso).toLocaleString("id-ID", {timeZone: "Asia/Jakarta", weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit"}) + " WIB"; } catch (e) { return iso; } };
+const kaDurasi = s => { s = Math.max(0, s | 0); const h = Math.floor(s / 86400), j = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), d = s % 60, z = n => String(n).padStart(2, "0"); return (h ? h + " hari " : "") + z(j) + ":" + z(m) + ":" + z(d); };
+const kaLama = s => s < 60 ? s + " detik" : Math.round(s / 60) + " menit";
+function kaJamStop() { clearInterval(KA_JAM); KA_JAM = 0; }
+function kaJamMulai(sisa) {
+  kaJamStop(); KA_AKHIR = Date.now() + sisa * 1000;   // hitung dari sisa detik versi server, bukan jam HP
+  const tik = () => {
+    const s = Math.round((KA_AKHIR - Date.now()) / 1000), el = $("#kaJam");
+    if (!el) return kaJamStop();
+    if (s <= 0) { kaJamStop(); el.textContent = "Ditutup"; el.classList.add("tutup"); $("#kaJamL").textContent = "Status"; if (KA && KA.buka) setTimeout(kaMuat, 1500); return; }
+    el.textContent = kaDurasi(s); el.classList.remove("tutup"); $("#kaJamL").textContent = "Sisa waktu";
+  };
+  tik(); if (sisa > 0) KA_JAM = setInterval(tik, 1000);
+}
+function kaReset() {
+  KA_EDIT = 0; KA_TEMPEL = {p: 0, j: 0}; KA_T0 = 0; $("#kaP").value = ""; $("#kaJ").value = "";
+  $("#kaFormJ").textContent = "Tulis kartu baru"; $("#kaKirim").textContent = "Kirim"; $("#kaBatal").hidden = true; kaHitung(); kaKatRender();
+}
+function kaHitung() {
+  const p = $("#kaP").value.trim().length, j = $("#kaJ").value.trim().length, b = KA ? KA.batas_teks : {p: [10, 500], j: [40, 3000]};
+  $("#kaPH").textContent = `${p} / ${b.p[1]}` + (p && p < b.p[0] ? ` · minimal ${b.p[0]}` : ""); $("#kaPH").classList.toggle("x", !!p && (p < b.p[0] || p > b.p[1]));
+  $("#kaJH").textContent = `${j} / ${b.j[1]}` + (j && j < b.j[0] ? ` · minimal ${b.j[0]}` : ""); $("#kaJH").classList.toggle("x", !!j && (j < b.j[0] || j > b.j[1]));
+}
+function kaKatRender() {
+  const k = KA ? KA.kategori : {};
+  $("#kaKat").innerHTML = Object.entries(k).map(([id, nm]) => `<button type="button" data-kakat="${esc(id)}" class="${id === KA_KAT ? "on" : ""}" aria-pressed="${id === KA_KAT}">${esc(nm)}</button>`).join("");
+}
+function kaKartu(k, pemeriksa) {
+  const st = KA_ST[k.status] || [k.status, "n"], fl = (k.flag_otomatis || "").split(",").filter(Boolean);
+  const meta = pemeriksa ? `<div class="kaMeta">${fl.map(f => `<span class="kaFlag">${esc(KA_FLAG[f] || f)}</span>`).join("")}<span class="kaFlag n">Tempel ${+k.ditempel_persen || 0}%</span><span class="kaFlag n">Menulis ${esc(kaLama(+k.detik_menulis || 0))}</span></div>` : "";
+  const aksiSaya = !pemeriksa && k.status === "baru" && KA && KA.buka ? `<div class="ka"><button class="bt o" data-kaedit="${k.id}" type="button">Ubah</button><button class="bt o" data-kahapus="${k.id}" type="button">Hapus</button></div>` : "";
+  const aksiPeriksa = pemeriksa && k.status === "baru" ? `<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px" data-kaput="${k.id}">
+      <label style="display:grid;gap:5px;font-size:12.5px;font-weight:600;color:var(--mute)">Pikiran singkat (boleh kosong, ikut ke dataset)<textarea rows="2" maxlength="1000" data-kapik placeholder="Langkah berpikir singkat sebelum jawaban"></textarea></label>
+      <div class="ka"><button class="bt g" data-kasetuju="${k.id}" type="button">Setujui</button><button class="bt o" data-katolakbuka="${k.id}" type="button">Tolak…</button></div>
+      <div data-katolak hidden style="margin-top:10px"><div class="kaQ">${(KAP ? KAP.alasan_cepat : []).map(a => `<button type="button" data-kaq="${esc(a)}">${esc(a)}</button>`).join("")}</div>
+        <input type="text" maxlength="300" data-kaal placeholder="Alasan menolak (wajib)" style="width:100%;box-sizing:border-box"><div class="ka"><button class="bt o" data-katolak2="${k.id}" type="button" style="border-color:#8E2A1E;color:#8E2A1E">Tolak kartu</button></div></div></div>` : "";
+  const sudah = pemeriksa && k.status !== "baru" ? `<div class="mu" style="font-size:12.5px;margin-top:8px">Diperiksa ${esc(k.diperiksa_oleh)} · ${esc(kaWib(k.diperiksa_pada))}${k.pikiran_singkat ? `<br>Pikiran: ${esc(k.pikiran_singkat)}` : ""}</div>` : "";
+  return `<div class="kaK"><div class="kh"><span class="ch ${st[1]}">${esc(st[0])}</span><span class="ch n">${esc(k.kategori_label)}</span>${pemeriksa ? `<b style="font-size:13.5px">${esc(k.penulis)}</b>` : ""}</div>
+    <div class="kq">${esc(k.pertanyaan)}</div><div class="kj${pemeriksa ? "" : " cut"}" ${pemeriksa ? "" : `data-kabuka="1" title="Ketuk untuk lihat semua"`}>${esc(k.jawaban)}</div>
+    ${k.status === "ditolak" && k.alasan_tolak ? `<div class="kaAl">Alasan ditolak: ${esc(k.alasan_tolak)}</div>` : ""}${meta}${sudah}${aksiSaya}${aksiPeriksa}</div>`;
+}
+function kaRender() {
+  const d = KA; if (!d) return;
+  $("#kaTab").hidden = !d.pemeriksa;
+  $("#kaJml").innerHTML = `${d.disetujui} <small>/ ${d.target}</small>`; $("#kaBarI").style.width = Math.min(100, d.disetujui / d.target * 100) + "%";
+  $("#kaBatasT").textContent = "Batas: " + kaWib(d.batas); kaJamMulai(d.buka ? d.sisa_detik : 0);
+  $("#kaAturan").innerHTML = d.aturan.map(a => `<li>${esc(a)}</li>`).join(""); $("#kaSanksi").textContent = "Sanksi: " + d.sanksi;
+  const penuh = d.jumlah >= d.maks && !KA_EDIT;
+  $("#kaFormCd").hidden = !d.buka; $("#kaTutup").hidden = d.buka;
+  $("#kaKirim").disabled = penuh; if (penuh) $("#kaMsg").textContent = `Kamu sudah punya ${d.maks} kartu (batas maksimal).`;
+  kaKatRender(); kaHitung();
+  $("#kaSayaN").textContent = `· ${d.jumlah} dari maks ${d.maks}`;
+  $("#kaSaya").innerHTML = d.kartu.length ? d.kartu.map(k => kaKartu(k, false)).join("") : '<p class="mu">Belum ada kartu. Tulis yang pertama di atas.</p>';
+}
+async function kaMuat() {
+  try { KA = await api("/api/kartu-apex"); } catch (e) { $("#kaSaya").innerHTML = `<p class="mu">${esc(e.message)}</p>`; return; }
+  kaRender(); if (KA.pemeriksa) kaTab(KA_TAB);
+}
+function kaTab(t) {
+  KA_TAB = t; $$("#kaTab button").forEach(b => b.classList.toggle("on", b.dataset.katab === t));
+  $("#kaTulis").hidden = t !== "tulis"; $("#kaPeriksa").hidden = t !== "periksa";
+  if (t === "periksa") kapMuat();
+}
+async function kapMuat(d) {
+  try { KAP = d || await api("/api/kartu-apex/periksa"); } catch (e) { $("#kaAnt").innerHTML = `<p class="mu">${esc(e.message)}</p>`; return; }
+  const p = KAP;
+  $("#kaRilis").checked = !!p.rilis; $("#kaBatasIn").value = String(p.batas).slice(0, 16); $("#kaAmbang").value = p.ambang_sp;
+  $("#kaAturInfo").textContent = (p.rilis ? "Terbuka untuk semua anggota aktif. " : "Masih khusus CEO: anggota belum bisa melihat menu ini. ") + "Batas: " + kaWib(p.batas) + (p.buka ? "" : " (sudah lewat, form tertutup)") + `. Kartu disetujui: ${p.disetujui_total} (ini yang masuk CSV).`;
+  $("#kaSp").innerHTML = `<b>Kandidat SP 2</b> <span class="mu" style="font-size:13px">(daftar bantu, tidak ada notifikasi atau sanksi otomatis)</span>` + (p.kandidat_sp2.length
+    ? `<ul style="margin:8px 0 0;padding-left:20px">${p.kandidat_sp2.map(e => `<li><b>${esc(e.nama)}</b>: ${e.ditolak_curang} kartu ditolak karena disalin / asal-asalan</li>`).join("")}</ul>`
+    : `<p class="mu" style="margin:6px 0 0">Belum ada anggota yang mencapai ambang ${p.ambang_sp} kartu ditolak karena disalin / asal-asalan.</p>`);
+  $("#kaRekap").innerHTML = p.rekap.length ? p.rekap.map(e => `<tr><td>${esc(e.nama)}</td><td>${e.baru}</td><td>${e.disetujui}</td><td>${e.ditolak}</td><td>${e.sisa}</td></tr>`).join("") : '<tr><td colspan="5" class="mu">Belum ada kartu.</td></tr>';
+  $("#kaAntN").textContent = `· ${p.antrean.length} kartu`;
+  $("#kaAnt").innerHTML = p.antrean.length ? p.antrean.map(k => kaKartu(k, true)).join("") : '<p class="mu">Antrean kosong.</p>';
+  $("#kaLalu").innerHTML = p.terakhir.length ? p.terakhir.map(k => kaKartu(k, true)).join("") : '<p class="mu">Belum ada kartu yang diperiksa.</p>';
+}
+async function kaKirim() {
+  const msg = $("#kaMsg"), p = $("#kaP").value, j = $("#kaJ").value;
+  if (!KA_KAT) { msg.textContent = "Pilih kategori dulu."; return; }
+  const total = p.trim().length + j.trim().length;
+  const body = {kategori: KA_KAT, pertanyaan: p, jawaban: j, ditempel_persen: total ? Math.min(100, Math.round((KA_TEMPEL.p + KA_TEMPEL.j) / total * 100)) : 0, detik_menulis: KA_T0 ? Math.round((Date.now() - KA_T0) / 1000) : 0};
+  $("#kaKirim").disabled = true; msg.textContent = "Mengirim…";
+  try {
+    await api(KA_EDIT ? `/api/kartu-apex/${KA_EDIT}` : "/api/kartu-apex", {json: body});
+    msg.textContent = KA_EDIT ? "Perubahan tersimpan." : "Terkirim. Tunggu diperiksa CEO."; KA_KAT = ""; kaReset(); await kaMuat();
+  } catch (e) { msg.textContent = e.message; }
+  finally { $("#kaKirim").disabled = false; }
+}
+document.addEventListener("input", e => { if (e.target.id === "kaP" || e.target.id === "kaJ") { if (!KA_T0) KA_T0 = Date.now(); kaHitung(); } });
+document.addEventListener("paste", e => {   // dicatat, tidak diblokir
+  const id = e.target && e.target.id; if (id !== "kaP" && id !== "kaJ") return;
+  const t = (e.clipboardData || window.clipboardData)?.getData("text") || ""; KA_TEMPEL[id === "kaP" ? "p" : "j"] += t.trim().length; if (!KA_T0) KA_T0 = Date.now();
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-kakat],[data-katab],[data-kaedit],[data-kahapus],[data-kabuka],[data-kasetuju],[data-katolakbuka],[data-katolak2],[data-kaq],#kaKirim,#kaBatal,#kaBatasSimpan,#kaAmbangSimpan");
+  if (!b) return;
+  if (b.dataset.kakat) { KA_KAT = b.dataset.kakat; kaKatRender(); return; }
+  if (b.dataset.katab) { kaTab(b.dataset.katab); return; }
+  if (b.dataset.kabuka) { b.classList.toggle("cut"); return; }
+  if (b.id === "kaKirim") return kaKirim();
+  if (b.id === "kaBatal") { KA_KAT = ""; kaReset(); $("#kaMsg").textContent = ""; kaRender(); return; }
+  if (b.dataset.kaedit) {
+    const k = KA.kartu.find(x => x.id === +b.dataset.kaedit); if (!k) return;
+    KA_EDIT = k.id; KA_KAT = k.kategori; KA_TEMPEL = {p: 0, j: 0}; KA_T0 = Date.now(); $("#kaP").value = k.pertanyaan; $("#kaJ").value = k.jawaban;
+    $("#kaFormJ").textContent = "Ubah kartu"; $("#kaKirim").textContent = "Simpan perubahan"; $("#kaKirim").disabled = false; $("#kaBatal").hidden = false; $("#kaMsg").textContent = "";
+    kaKatRender(); kaHitung(); $("#kaFormCd").scrollIntoView({behavior: "smooth", block: "start"}); return;
+  }
+  if (b.dataset.kahapus) {
+    if (!confirm("Hapus kartu ini? Kartu yang dihapus tidak bisa dikembalikan.")) return;
+    try { await api(`/api/kartu-apex/${b.dataset.kahapus}`, {method: "DELETE"}); if (KA_EDIT === +b.dataset.kahapus) { KA_KAT = ""; kaReset(); } await kaMuat(); } catch (er) { alert(er.message); }
+    return;
+  }
+  const box = b.closest("[data-kaput]");
+  if (b.dataset.katolakbuka) { const t = box.querySelector("[data-katolak]"); t.hidden = !t.hidden; if (!t.hidden) box.querySelector("[data-kaal]").focus(); return; }
+  if (b.dataset.kaq) { const inp = box.querySelector("[data-kaal]"); inp.value = b.dataset.kaq; box.querySelectorAll("[data-kaq]").forEach(x => x.classList.toggle("on", x === b)); inp.focus(); return; }
+  if (b.dataset.kasetuju || b.dataset.katolak2) {
+    const id = +(b.dataset.kasetuju || b.dataset.katolak2), tolak = !!b.dataset.katolak2, al = box.querySelector("[data-kaal]").value.trim();
+    if (tolak && al.length < 3) { alert("Alasan wajib diisi saat menolak."); box.querySelector("[data-kaal]").focus(); return; }
+    b.disabled = true;
+    try { await api(`/api/kartu-apex/periksa/${id}`, {json: tolak ? {aksi: "tolak", alasan: al} : {aksi: "setujui", pikiran_singkat: box.querySelector("[data-kapik]").value}}); await kapMuat(); }
+    catch (er) { alert(er.message); b.disabled = false; }
+    return;
+  }
+  if (b.id === "kaBatasSimpan") {
+    const v = $("#kaBatasIn").value; if (!v) return alert("Isi tanggal dan jam batas.");
+    try { await kapMuat(await api("/api/kartu-apex/atur", {json: {batas: v}})); } catch (er) { alert(er.message); } return;
+  }
+  if (b.id === "kaAmbangSimpan") { try { await kapMuat(await api("/api/kartu-apex/atur", {json: {ambang_sp: +$("#kaAmbang").value}})); } catch (er) { alert(er.message); } return; }
+});
+document.addEventListener("change", async e => {
+  if (e.target.id !== "kaRilis") return;
+  const on = e.target.checked;
+  if (on && !confirm("Buka Kartu Apex untuk SEMUA anggota aktif? Menu Kartu Apex akan muncul di akun mereka.")) { e.target.checked = false; return; }
+  try { await kapMuat(await api("/api/kartu-apex/atur", {json: {rilis: on}})); } catch (er) { alert(er.message); e.target.checked = !on; }
+});
+
 async function loadSP(d) {
   try {
     d = d || await api("/api/sp");
@@ -7720,7 +7949,7 @@ const CH_KATA = {   // sinonim supaya "uang" ketemu Keuangan, "3d" ketemu Studio
   surat: "buat surat penerimaan undangan pemberhentian ptdh pecat tugas keterangan pengangkatan kop resmi", polling: "voting suara pemilihan", skor: "poin lencana badge peringkat ranking", catatan: "notes memo checklist belanja beli daftar belanja bahan komponen shopee tokopedia",
   rekapkas: "rekap laporan kas uang", riwayat: "riwayat transaksi uang mutasi", kas: "kas uang keuangan saldo pemasukan pengeluaran ledger buku kas", hutang: "utang piutang pinjaman",
   invoice: "tagihan faktur nota", produk: "katalog jualan toko harga", jasa: "layanan pesan jasa website", backup: "cadangan unduh data ekspor",
-  uu: "pasal undang aturan peraturan ad art", sidang: "pelanggaran hukuman sidang", putusan: "keputusan sidang vonis", sp: "surat peringatan teguran sanksi", blacklist: "daftar hitam banned",
+  uu: "pasal undang aturan peraturan ad art", sidang: "pelanggaran hukuman sidang", putusan: "keputusan sidang vonis", sp: "surat peringatan teguran sanksi", kartuapex: "kartu apex dataset latih tanya jawab soal", blacklist: "daftar hitam banned",
   studio: "3d stl model cetak print svg kode desain casing", gambar: "foto ilustrasi poster logo canvas ai gambar", konten: "jadwal posting instagram tiktok sosmed", dokumentasi: "foto kegiatan dokumentasi",
   perpus: "buku pdf perpustakaan bacaan ebook", cmd: "command center perintah bot", apex: "mci copilot ai chat boss tanya apex argon hydrogen", office: "kantor virtual 3d bot ai",
   iot: "sensor esp32 perangkat iot monitor", panduan: "rakit tutorial elektronika arduino esp32 manual", laporan: "laporan mingguan report", memori: "ingatan memory ai",
@@ -9217,6 +9446,7 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   if (!PUNYA_INBOX()) ["inbox", "bayarkas"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak punya inbox & iuran
   if (!ADM()) { $("#nvPanel").style.display = "none"; $("#nvGraf").style.display = "none"; $("#nvAdu").style.display = "none"; $("#nvHerald").style.display = "none"; }   // Panel CEO & Peta khusus CEO
   if (ME.role !== "viewer" && !(ME.fitur_mati || []).includes("absen")) api("/api/absen").then(d => { AB = d; const nb = $("#nbAbsen"); if (nb) nb.hidden = !(d.status === "belum"); }).catch(() => {});   // tanda "!" kalau belum absen
+  if (!ME.kartu_apex_buka) $("#nvKA").style.display = "none";   // Kartu Apex: CEO selalu; anggota hanya setelah CEO membukanya; viewer tidak pernah
   if (!ADM() && !ME.anggota) $("#nvApex").style.display = "none";   // Tanya Apex: CEO + anggota (viewer tidak)
   inboxBadge(); setInterval(() => { if (!document.hidden && !layarDiam()) inboxBadge(); }, 20000);
   pasangAI();
