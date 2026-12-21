@@ -4351,14 +4351,33 @@ def uu_baca(d, tipe, lama=None):
 
 
 # ---------- KARTU APEX (21 Des 2026): anggota menulis kartu tanya-jawab untuk melatih "1.0 Apex"; CEO memeriksa & mengekspor CSV ----------
-# Flag SET["kartu_apex"]["rilis"]: bawaan False = hanya CEO. Anggota baru bisa membuka setelah CEO menyalakannya sendiri.
+# Flag pengaturan k="kartu_apex" {"rilis"}: bawaan False = hanya CEO. Anggota baru bisa membuka setelah CEO menyalakannya sendiri.
 # Tidak ada notifikasi, sanksi otomatis, atau kiriman apa pun ke anggota dari fitur ini. "Kandidat SP 2" hanya daftar bantu untuk CEO.
 KA_KOLOM = "id,penulis_id,kategori,pertanyaan,jawaban,pikiran_singkat,status,alasan_tolak,ditempel_persen,detik_menulis,dibuat,diperiksa_oleh,diperiksa_pada,flag_otomatis"
 
 
+_KA_CACHE = {"t": 0.0, "v": {}}
+
+
 def ka_atur():
-    a = SET.get("kartu_apex")
-    return a if isinstance(a, dict) else {}
+    """Setelan Kartu Apex (rilis, batas, ambang_sp) di baris pengaturan sendiri (k='kartu_apex'), dibaca langsung dari DB
+    dengan cache 10 detik, supaya perubahan CEO langsung berlaku tanpa restart dan tidak tertimpa simpanan SET lain."""
+    if time.time() - _KA_CACHE["t"] < 10:
+        return _KA_CACHE["v"]
+    try:
+        with db() as c:
+            r = sql(c, "SELECT v FROM pengaturan WHERE k=?", ("kartu_apex",)).fetchone()
+        v = json.loads(r[0]) if r else {}
+        _KA_CACHE.update(t=time.time(), v=v if isinstance(v, dict) else {})
+    except Exception:
+        log.exception("baca setelan Kartu Apex gagal")
+    return _KA_CACHE["v"]
+
+
+def ka_atur_simpan(a):
+    with db() as c:
+        sql(c, "INSERT INTO pengaturan (k,v) VALUES (?,?) ON CONFLICT (k) DO UPDATE SET v=excluded.v", ("kartu_apex", json.dumps(a)))
+    _KA_CACHE.update(t=time.time(), v=a)
 
 
 def ka_rilis():
@@ -4554,8 +4573,7 @@ def api_kartu_apex_atur():
             return jsonify({"error": "Ambang harus angka."}), 400
     if "rilis" in d:
         a["rilis"] = d["rilis"] is True
-    SET["kartu_apex"] = a
-    set_save()
+    ka_atur_simpan(a)
     return jsonify(ka_periksa_payload())
 
 
