@@ -101,6 +101,8 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:50
 #v-tanya{flex:1 1 auto;flex-wrap:wrap}
 .obrol{flex:999 1 560px;min-width:0;display:flex;flex-direction:column}
 .isiobrol{flex:1 1 auto;width:100%;max-width:780px;margin:0 auto;padding:26px 34px 10px}
+.sambut-logo{display:block;width:54px;height:auto;margin:0 0 6px}
+.sambut .sambut-logo+h1{margin-top:14px}
 .sambut h1{font-family:"MCI Serif",serif;font-weight:400;font-size:clamp(34px,5vw,52px);line-height:1.08;margin:48px 0 12px}
 .sambut p{font-size:17px;line-height:1.6;color:var(--mute);max-width:560px;margin:0 0 30px}
 .saran a{display:flex;justify-content:space-between;gap:16px;padding:15px 0;border-bottom:1px solid var(--line);text-decoration:none;font-size:16px}
@@ -164,6 +166,19 @@ sup.rj a{font-family:"MCI Sans",sans-serif;font-size:11.5px;font-weight:600;colo
 .gaya{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border-radius:999px;padding:4px 6px 4px 12px;background:var(--panel);border:1px solid var(--accent)}
 .gaya button{border:0;background:transparent;color:var(--mute);cursor:pointer;width:24px;height:24px}
 .lanjut{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 18px}
+/* "Lainnya": pilihan jarang dipakai dilipat supaya baris aksi, tindak lanjut, dan chip mode tidak ramai */
+details.lainnya{display:contents}
+details.lainnya:not([open])>.lainnya-isi{display:none}
+details.lainnya>summary{list-style:none;cursor:pointer}
+details.lainnya>summary::-webkit-details-marker{display:none}
+details.lainnya>summary::after{content:" ▾";font-size:.8em}
+details.lainnya[open]>summary::after{content:" ▴"}
+details.lainnya>summary.link{font:inherit;color:inherit;border-bottom:1px solid var(--line);padding:0}
+.lainnya-isi{display:flex;flex-wrap:wrap;gap:22px;flex-basis:100%;width:100%;margin-top:6px}
+.chips .chip-lain>summary,.lanjut .lanjut-lain>summary{display:inline-flex;align-items:center;border:1px dashed var(--line);background:transparent;color:var(--ink);font:inherit;font-weight:600;padding:10px 16px;border-radius:999px;min-height:38px}
+.lanjut .lanjut-lain>summary{font-weight:400;font-size:13.5px;padding:8px 13px}
+.chips .lainnya-isi,.lanjut .lainnya-isi{gap:8px}
+
 .lanjut button{border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:13.5px;padding:8px 13px;border-radius:999px;cursor:pointer;min-height:38px}
 .lanjut button:hover{border-color:var(--accent)}
 .kirim:disabled{opacity:.5}
@@ -1206,7 +1221,7 @@ $("#riw").onclick = e => {
   if (b.dataset.hapus) { hapusOb(b.dataset.hapus); return; }
   bukaOb(b.dataset.id);
 };
-$("#btnBaru").onclick = () => { if (EDIT) { EDIT = null; editBarRender(); } AKTIF = null; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); $("#tq").focus(); };
+$("#btnBaru").onclick = () => { SAPA_SAAT = null; if (EDIT) { EDIT = null; editBarRender(); } AKTIF = null; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); $("#tq").focus(); };
 async function bukaOb(id) {
   let o = OB.find(x => x.id === id);
   if (!o && CARI) { const c = CARI.find(x => x.id === id); if (c) { o = { id: c.id, judul: c.judul, waktu: c.waktu, folder: c.folder }; OB.unshift(o); } }
@@ -1214,12 +1229,37 @@ async function bukaOb(id) {
   if (EDIT) { EDIT = null; editBarRender(); }
   AKTIF = id; PILIH = null; location.hash = "#tanya"; renderRiw(); renderObrol(); await obPastikan(o); renderObrol();
 }
+/* Sapaan halaman awal: logo Cakra + satu kalimat acak (lucu, unik, atau profesional) sesuai waktu. Dipilih sekali per halaman awal, tidak berganti-ganti saat tampilan digambar ulang */
+const SAPA_UMUM = [
+  "Ada yang mau diteliti {w} ini?", "Udah siap ngabisin jatah tanya mu {w} ini?", "Penasaran kok nggak ada liburnya, ya?",
+  "Mau mulai dari pertanyaan yang mana?", "Sumber sudah siap, tinggal pertanyaanmu.", "Cakra siap meneliti. Kamu siap bertanya?",
+  "Tanya saja, urusan cari sumber biar Cakra yang repot.", "Satu pertanyaan bagus bisa jadi satu proyek besar.",
+  "Solder belum panas? Pertanyaan boleh duluan.", "Hari ini mau riset, belajar, atau merakit sesuatu?",
+  "Selamat {w}. Apa yang ingin kamu teliti?", "Ide kecil juga boleh. Cakra bantu besarkan.", "Jangan sungkan, tidak ada pertanyaan yang kepagian atau kemalaman.",
+  "Fakta dulu, opini belakangan. Mau cek apa {w} ini?"
+];
+const SAPA_WAKTU = {
+  pagi: ["Pagi! Kopi dulu, lalu pertanyaan?", "Otak masih pemanasan? Tanya yang ringan dulu juga boleh."],
+  siang: ["Siang-siang begini enaknya riset sambil ngadem.", "Istirahat sebentar, lalu lanjut penasaran?"],
+  sore: ["Sore begini cocok buat merapikan ide yang tadi tertunda.", "Sebelum senja, ada yang mau dicek?"],
+  malam: ["Malam begini ide terbaik biasanya muncul. Ceritakan idemu.", "Lembur riset? Cakra temani."]
+};
+let SAPA_SAAT = null;
+function sapaan() {
+  if (SAPA_SAAT) return SAPA_SAAT;
+  const j = new Date().getHours(), w = j < 11 ? "pagi" : j < 15 ? "siang" : j < 18 ? "sore" : "malam";
+  const daftar = SAPA_UMUM.map(t => t.replace("{w}", w === "malam" ? "malam" : "hari")).concat(SAPA_WAKTU[w]);
+  let akhir = ""; try { akhir = sessionStorage.getItem("cakra_sapa") || ""; } catch (e) {}
+  const pilih = daftar.filter(t => t !== akhir); SAPA_SAAT = pilih[Math.floor(Math.random() * pilih.length)];
+  try { sessionStorage.setItem("cakra_sapa", SAPA_SAAT); } catch (e) {}
+  return SAPA_SAAT;
+}
 const RENDER_N = {};   // jumlah pesan yang sudah tampil per obrolan: hanya pesan baru yang dianimasikan
 function renderObrol() {
   const o = obAktif(), box = $("#isiObrol");
   if (!o) {
-    box.innerHTML = `<div class="sambut">${PROYEK_AKTIF ? `<p class="pj-pita">Obrolan baru di proyek <b>${esc(PROYEK_AKTIF.nama)}</b><button type="button" class="link" data-pjkeluar="1">Keluar dari proyek</button></p>` : ""}<h1>Apa yang ingin kamu teliti hari ini?</h1><p>Cakra membaca sumber, mencocokkan isinya, lalu menjawab lengkap dengan rujukan yang bisa kamu periksa sendiri.</p>
-      <div class="chips" role="group" aria-label="Pilih gaya jawaban">${chipDaftar().map(([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`).join("")}</div>
+    box.innerHTML = `<div class="sambut">${PROYEK_AKTIF ? `<p class="pj-pita">Obrolan baru di proyek <b>${esc(PROYEK_AKTIF.nama)}</b><button type="button" class="link" data-pjkeluar="1">Keluar dari proyek</button></p>` : ""}<img class="sambut-logo" src="/aset/logo-cakra-simbol-192.png" alt="" width="54" height="63"><h1>${esc(sapaan())}</h1>
+      <div class="chips" role="group" aria-label="Pilih gaya jawaban">${chipPecah()}</div>
       <div class="saran"><p class="mute" style="margin:0 0 8px;font-size:14px">Coba mulai dari salah satu ini</p><div id="saranIsi">${saranHtml()}</div></div></div>`;
     $("#panelKanan").hidden = true; kvSembunyi(); kvPlaceholder(); judulTab(); return;
   }
@@ -1237,8 +1277,8 @@ function renderObrol() {
     else if (m.jenis === "gambar") h += `<figure style="margin:6px 0 10px">${m.gambar ? `<img src="${m.gambar}" alt="${esc(m.prompt || "Gambar buatan Cakra")}" style="width:100%;max-width:560px;border-radius:14px;display:block">` : `<p class="mute">Gambar hanya tersimpan selama halaman ini terbuka.</p>`}<figcaption class="mute" style="font-size:13.5px;margin-top:6px">${esc(m.prompt || "")}</figcaption></figure>
       <div class="aksi">${m.gambar ? `<a class="link" href="${m.gambar}" download="cakra-gambar.jpg">Unduh gambar</a>` : ""}<button type="button" class="link" data-ulang="${i}">Buat ulang</button></div>`;
     else h += `${m.catatan ? `<p class="catat">${esc(m.catatan)}</p>` : ""}${m.alat && m.alat.length ? `<p class="catat">Memakai alat MCP: ${m.alat.map(x => esc(x.server + " · " + x.alat) + (x.ok ? "" : " (gagal)")).join(", ")}</p>` : ""}${f8Atas(m)}<div class="jwb" data-jwb="${i}">${md(m.text)}</div>${m.grafik ? grafikHtml(m.grafik, i) : ""}
-      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button><button type="button" class="link nilai" data-nilai="${i}:1" aria-pressed="${m.nilai === 1}" aria-label="Jawaban ini membantu" title="Membantu">👍</button><button type="button" class="link nilai" data-nilai="${i}:-1" aria-pressed="${m.nilai === -1}" aria-label="Jawaban ini kurang membantu" title="Kurang membantu">👎</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}<button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${f11Aksi(m, i)}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}</div>${f11Bawah(m, i)}
-      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button>${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}<button type="button" data-lanjut="contoh">Beri contoh</button>${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}${f11Lanjut(m, i)}</div>` : ""}`;
+      <div class="aksi"><button type="button" class="link" data-salin="${i}">Salin beserta sumber</button><button type="button" class="link nilai" data-nilai="${i}:1" aria-pressed="${m.nilai === 1}" aria-label="Jawaban ini membantu" title="Membantu">👍</button><button type="button" class="link nilai" data-nilai="${i}:-1" aria-pressed="${m.nilai === -1}" aria-label="Jawaban ini kurang membantu" title="Kurang membantu">👎</button>${m.sumber && m.sumber.length ? `<button type="button" class="link" data-sumber="${i}">Lihat ${m.sumber.length} sumber</button>` : ""}${m.jenis === "laporan" ? "" : `<button type="button" class="link" data-ulang="${i}">Jawab ulang</button>`}<details class="lainnya"><summary class="link">Lainnya</summary><div class="lainnya-isi"><button type="button" class="link" data-dengar="${i}">Dengarkan</button><button type="button" class="link" data-pdf="${i}">Unduh PDF</button><button type="button" class="link" data-ekspor="pptx:${i}">Presentasi</button>${/^\s*\|.*\|\s*$/m.test(m.text || "") && /\|\s*:?-{2,}/.test(m.text || "") ? `<button type="button" class="link" data-ekspor="xlsx:${i}">Excel</button>` : ""}${F("kuis") && m.jenis !== "copilot" ? `<button type="button" class="link" data-kuis="${i}">Buat kuis</button>` : ""}${f11Aksi(m, i)}</div></details></div>${f11Bawah(m, i)}
+      ${i === o.pesan.length - 1 && !SIBUK ? `<div class="lanjut" role="group" aria-label="Tindak lanjut"><button type="button" data-lanjut="ringkas">Ringkas lebih pendek</button><button type="button" data-lanjut="sederhana">Jelaskan lebih sederhana</button><button type="button" data-lanjut="contoh">Beri contoh</button><details class="lainnya lanjut-lain"><summary>Lainnya</summary><div class="lainnya-isi">${m.sumber && m.sumber.length > 1 ? `<button type="button" data-lanjut="banding">Bandingkan sumber</button>` : ""}${SAYA && SAYA.ceo ? `<button type="button" data-bpr="${i}">Jadikan BPR</button>` : ""}${f11Lanjut(m, i)}</div></details></div>` : ""}`;
     h = h.slice(0, mulai) + `<div class="ms${n0 !== undefined && i >= n0 ? " masuk" : ""}">` + h.slice(mulai) + "</div>";
   });
   RENDER_N[o.id] = o.pesan.length;
@@ -1385,6 +1425,12 @@ const KV_NAMA = { html: "Halaman web", dokumen: "Dokumen", tabel: "Tabel", kode:
 const KV_IKON = { html: "</>", dokumen: "Aa", tabel: "▦", kode: "{ }" };
 const KV_TAB2 = { html: "Kode", dokumen: "Teks", tabel: "Data", kode: "Kode" };
 const KV_EKS = { python: "py", py: "py", cpp: "cpp", "c++": "cpp", c: "c", arduino: "ino", ino: "ino", js: "js", javascript: "js", ts: "ts", typescript: "ts", java: "java", php: "php", sql: "sql", bash: "sh", sh: "sh", html: "html", css: "css", json: "json", go: "go", rust: "rs", kotlin: "kt", swift: "swift", csharp: "cs", "c#": "cs", yaml: "yml", markdown: "md" };
+const CHIP_INTI = ["riset", "belajar", "rakit", "kode", "gambar", "kanvas"];   // yang selalu tampak; sisanya dilipat di "Lainnya" supaya pilihan tidak terasa banyak
+const chipTombol = ([j, n, k]) => `<button type="button" data-jenis="${j}" aria-pressed="${JENIS === j}" title="${esc(k)}">${n}</button>`;
+function chipPecah() {
+  const L = chipDaftar(), tampak = L.filter(c => CHIP_INTI.includes(c[0]) || c[0] === JENIS), lipat = L.filter(c => !tampak.includes(c));
+  return tampak.map(chipTombol).join("") + (lipat.length ? `<details class="lainnya chip-lain"><summary>Lainnya</summary><div class="lainnya-isi">${lipat.map(chipTombol).join("")}</div></details>` : "");
+}
 const chipDaftar = () => { const L = CHIP.slice();
   if (kvOk()) L.push(["kanvas", "Kanvas" + (SAYA.kanvas.terkunci ? " (Plus)" : ""), "Halaman web, dokumen, tabel, atau kode di panel samping"]);
   if (F("laporan")) L.push(["laporan", "Laporan Riset", "Riset panjang berbab dengan banyak sumber, bisa diunduh PDF"]);
