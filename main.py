@@ -3515,14 +3515,56 @@ def beranda_publik():
             _BERANDA.update(mt=mt, raw=raw, gz=gzip.compress(raw, 6), etag='"b' + hashlib.sha1(raw).hexdigest()[:16] + '"')
     except OSError:
         return redirect("/login")
-    if request.headers.get("If-None-Match") == _BERANDA["etag"]:
-        return Response(status=304, headers={"ETag": _BERANDA["etag"]})
+    h_sej, h_tim = beranda_dinamis()
+    kunci = (_BERANDA["etag"], h_sej, h_tim)
+    if _BERANDA.get("dinamis_kunci") != kunci:   # sisipkan sejarah & tim; dihitung ulang hanya saat file atau datanya berubah
+        raw2 = _BERANDA["raw"].replace(b"<!--SEJARAH-->", h_sej.encode(), 1).replace(b"<!--TIM-->", h_tim.encode(), 1)
+        _BERANDA.update(dinamis_kunci=kunci, raw2=raw2, gz2=gzip.compress(raw2, 6), etag2='"b' + hashlib.sha1(raw2).hexdigest()[:16] + '"')
+    if request.headers.get("If-None-Match") == _BERANDA["etag2"]:
+        return Response(status=304, headers={"ETag": _BERANDA["etag2"]})
     gz = "gzip" in request.headers.get("Accept-Encoding", "")
-    r = Response(_BERANDA["gz"] if gz else _BERANDA["raw"], mimetype="text/html")
-    r.headers.update({"ETag": _BERANDA["etag"], "Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding, Cookie"})
+    r = Response(_BERANDA["gz2"] if gz else _BERANDA["raw2"], mimetype="text/html")
+    r.headers.update({"ETag": _BERANDA["etag2"], "Cache-Control": "public, max-age=300", "Vary": "Accept-Encoding, Cookie"})
     if gz:
         r.headers["Content-Encoding"] = "gzip"
     return r
+
+
+_BERANDA_DATA = {"t": 0.0, "v": ("", "")}
+BERANDA_JABATAN = [("admin", "Founder & Owner"), ("manager", "Manager"), ("bendahara", "Bendahara"), ("sekretaris", "Sekretaris"),
+                   ("designer", "Designer"), ("pj", "Penanggung jawab"), ("anggota", "Anggota")]
+BERANDA_DIVISI = {"management": "Management", "creative": "Creative & Engineering", "ss": "Secret Service", "mahapatih": "Mahapatih",
+                  "dokumentasi": "Dokumentasi"}
+
+
+def beranda_dinamis():
+    """Bagian beranda dari data hidup (sejarah di Tentang Kami, anggota aktif), disimpan 120 detik. Anggota tampil sebagai kode
+    (huruf awal nama panggilan + tanggal lahir, mis. A13), tanpa nama lengkap atau data pribadi lain."""
+    if time.time() - _BERANDA_DATA["t"] < 120:
+        return _BERANDA_DATA["v"]
+    try:
+        tk = tentang_get()
+        sej = sorted((x for x in tk.get("sejarah", []) if x.get("judul")), key=lambda x: str(x.get("tahun") or ""))
+        h_sej = "".join(f'<li><b class="th">{_esc_html(x.get("tahun") or "")}</b><div><b style="font-size:17px">{_esc_html(x["judul"])}</b>'
+                        f'<p style="margin:6px 0 0;font-size:15px;line-height:1.6;color:#33415C">{_esc_html(x.get("isi") or "")}</p></div></li>' for x in sej)
+        urut = {k: i for i, (k, _) in enumerate(BERANDA_JABATAN)}
+        kartu = []
+        for mid, m in MEMBERS.items():
+            tl = str(m.get("tgl_lahir") or "")
+            nm = str(m.get("nama") or "").strip()
+            if not m.get("aktif") or not nm or not re.fullmatch(r"--\d{2}-\d{2}", tl):
+                continue
+            jb = [j for j in (m.get("jabatan") or []) if j in urut]
+            label = " & ".join(dict(BERANDA_JABATAN)[j] for j in sorted(jb, key=lambda j: urut[j]) if j != "anggota" or len(jb) == 1) or "Anggota"
+            dv = ", ".join(BERANDA_DIVISI.get(d, d.title()) for d in (m.get("divisi") or []))
+            kartu.append((min([urut[j] for j in jb] or [99]), nm[0].upper() + tl[-2:], label, dv))
+        kartu.sort(key=lambda z: (z[0], z[1]))
+        h_tim = "".join(f'<div class="kodeA"><b class="kd">{_esc_html(kd)}</b><span class="jb">{_esc_html(lb)}</span>'
+                        f'{f"""<span class="dv">{_esc_html(dv)}</span>""" if dv else ""}</div>' for _, kd, lb, dv in kartu)
+        _BERANDA_DATA.update(t=time.time(), v=(h_sej, h_tim))
+    except Exception:
+        log.exception("bagian dinamis beranda gagal")
+    return _BERANDA_DATA["v"]
 
 
 @app.route("/healthz")
