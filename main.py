@@ -19750,6 +19750,8 @@ def _ck_tabel():
         sql(c, f"CREATE TABLE IF NOT EXISTS cakra_api_kunci (id {pk}, pemilik TEXT NOT NULL, nama TEXT, hash TEXT UNIQUE NOT NULL, awalan TEXT, dibuat TEXT, terakhir TEXT, dipakai INTEGER NOT NULL DEFAULT 0)")
         # Desember 2026: paket Plus + uji coba 3 hari, kecerdasan personal, server MCP milik pengguna
         sql(c, "CREATE TABLE IF NOT EXISTS cakra_paket (kunci TEXT PRIMARY KEY, coba_mulai TEXT, coba_sampai TEXT, langganan_sampai TEXT, catatan TEXT, ubah TEXT)")
+        # 24 Des 2026: kode redeem hadiah (mis. Cakra Plus Hadiah 30 hari sejak ditukar). untuk = kunci akun penerima (kosong = siapa saja)
+        sql(c, "CREATE TABLE IF NOT EXISTS cakra_kode (kode TEXT PRIMARY KEY, tingkat TEXT NOT NULL, hari INTEGER NOT NULL, untuk TEXT, catatan TEXT, dibuat TEXT, oleh TEXT, ditukar_oleh TEXT, ditukar_pada TEXT)")
         try:   # 12 Des 2026: tingkat langganan ('plus' / 'pro')
             with db() as c2:
                 sql(c2, "ALTER TABLE cakra_paket ADD COLUMN tingkat TEXT")
@@ -19862,6 +19864,9 @@ def _ck_set_sesi(resp, akun_id):
 # Rilis bertahap (CEO 10 Des 2026): mula-mula CEO & anggota, lalu dibuka untuk semua akun 10 Des 2026 sore (acc CEO).
 # SET["cakra_plus_publik"] = False menutupnya lagi untuk akun umum.
 CK_PLUS_KUOTA = {"tanya": 150, "adu": 40, "gambar": 15, "api": 1000}
+# 24 Des 2026: Cakra Plus Hadiah, didapat lewat kode redeem (hadiah program anggota). Jatah sengaja lebih kecil dari Plus: tanpa API dan Kanvas.
+CK_HADIAH_KUOTA = {"tanya": 50, "adu": 10, "gambar": 5, "api": 0}
+CK_KODE_HURUF = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # tanpa I, O, 0, 1 supaya tidak tertukar saat diketik
 CK_GRATIS_PENUH = 2   # Paket Gratis: 2 jawaban lengkap per hari, sesudahnya mode hemat (ringkas, tetap bersumber, berlabel jelas)
 CK_PLUS_HARGA = 25000
 CK_COBA_JAM = 72
@@ -19955,7 +19960,7 @@ def _ck_paket(k):
            "coba_tutup": ck_coba_tutup().astimezone(WIB).isoformat(timespec="seconds"), "harga": CK_PLUS_HARGA, "coba_jam": CK_COBA_JAM,
            "kuota_plus": CK_PLUS_KUOTA, "kuota_gratis": CAKRA_KUOTA, "wa": None, "tingkat": None,
            "pro_tersedia": ck_pro_tersedia(), "harga_pro": CK_PRO_HARGA, "kuota_pro": CK_PRO_KUOTA, "kanvas_plus": CK_KANVAS_PLUS, "kanvas_pro": CK_KANVAS_PRO,
-           "mcp_plus": CK_MCP_MAKS, "mcp_pro": CK_MCP_MAKS_PRO, "wa_pro": None}
+           "mcp_plus": CK_MCP_MAKS, "mcp_pro": CK_MCP_MAKS_PRO, "wa_pro": None, "kuota_hadiah": CK_HADIAH_KUOTA}
     if not k:
         return out
     if k["ceo"]:
@@ -19971,7 +19976,8 @@ def _ck_paket(k):
     now = datetime.now(WIB)
     ls, cs = (_ck_waktu(x[2]), _ck_waktu(x[1])) if x else (None, None)
     if ls and ls > now:
-        out.update(plus=True, jenis="langganan", sampai=ls.isoformat(timespec="seconds"), tingkat="pro" if (x[3] == "pro" and out["pro_tersedia"]) else "plus")
+        out.update(plus=True, jenis="langganan", sampai=ls.isoformat(timespec="seconds"),
+                   tingkat="pro" if (x[3] == "pro" and out["pro_tersedia"]) else "hadiah" if x[3] == "hadiah" else "plus")
     elif cs and cs > now:
         out.update(plus=True, jenis="coba", sampai=cs.isoformat(timespec="seconds"), tingkat="plus")
     out["sudah_coba"] = bool(x and x[0])
@@ -20001,6 +20007,8 @@ def _ck_batas(k, jenis):
     p = _ck_paket(k)
     if p.get("tingkat") in ("startup", "select"):
         return CK_TIM_KUOTA[p["tingkat"]][jenis]   # gambar & API: kuota patungan seluruh tim
+    if p.get("tingkat") == "hadiah":
+        return CK_HADIAH_KUOTA[jenis]
     return (CK_PRO_KUOTA if p.get("tingkat") == "pro" else CK_PLUS_KUOTA if p["plus"] else CAKRA_KUOTA)[jenis]
 
 
@@ -20437,6 +20445,93 @@ def api_cakra_paket_coba():
     if has_request_context():
         g._ck_paket = {}
     return jsonify(dict(_ck_paket(k), kuota=_ck_kuota_out(k)))
+
+
+def ck_kode_baru():
+    return "MCI-" + "".join(secrets.choice(CK_KODE_HURUF) for _ in range(4)) + "-" + "".join(secrets.choice(CK_KODE_HURUF) for _ in range(4))
+
+
+def ck_kode_bersih(v):
+    t = re.sub(r"[^A-Z0-9]", "", str(v or "").upper())
+    if t.startswith("MCI"):
+        t = t[3:]
+    return f"MCI-{t[:4]}-{t[4:8]}" if len(t) == 8 else ""
+
+
+@app.route("/api/cakra/paket/tukar", methods=["POST"])
+def api_cakra_paket_tukar():
+    """Tukar kode redeem. Masa aktif dihitung sejak kode ditukar (bukan sejak kode dibuat). Kode sekali pakai, tidak kedaluwarsa."""
+    k = _ck_beta_wajib()
+    if k["ceo"]:
+        return jsonify({"error": "Akun CEO sudah memakai semua fitur tanpa batas"}), 400
+    kode = ck_kode_bersih((request.get_json(silent=True) or {}).get("kode"))
+    if not kode:
+        return jsonify({"error": "Format kode salah. Contoh: MCI-ABCD-2345"}), 400
+    p = _ck_paket(k)
+    if p.get("jenis") == "langganan" and p.get("tingkat") in ("plus", "pro"):
+        return jsonify({"error": "Paket berbayarmu masih aktif. Tukar kode ini setelah paketmu habis supaya hadiahnya tidak terbuang."}), 400
+    now = datetime.now(WIB)
+    with db() as c:
+        x = sql(c, "SELECT tingkat, hari, untuk, ditukar_oleh FROM cakra_kode WHERE kode=?", (kode,)).fetchone()
+        if not x:
+            return jsonify({"error": "Kode tidak ditemukan. Periksa lagi penulisannya."}), 404
+        if x[3]:
+            return jsonify({"error": "Kode ini sudah pernah ditukar"}), 400
+        if x[2] and x[2] != k["kunci"]:
+            return jsonify({"error": "Kode ini khusus untuk akun lain"}), 403
+        if not sql(c, "UPDATE cakra_kode SET ditukar_oleh=?, ditukar_pada=? WHERE kode=? AND ditukar_oleh IS NULL",
+                   (k["kunci"], now.isoformat(timespec="seconds"), kode)).rowcount:   # dua penukaran serentak: hanya satu yang lolos
+            return jsonify({"error": "Kode ini sudah pernah ditukar"}), 400
+        y = sql(c, "SELECT langganan_sampai, tingkat FROM cakra_paket WHERE kunci=?", (k["kunci"],)).fetchone()
+        lama = _ck_waktu(y[0]) if y and y[1] == x[0] else None   # hadiah yang masih aktif: diperpanjang dari ujungnya
+        sampai = (max(now, lama) if lama else now) + timedelta(days=int(x[1]))
+        sql(c, "INSERT INTO cakra_paket (kunci,langganan_sampai,catatan,ubah,tingkat) VALUES (?,?,?,?,?) ON CONFLICT (kunci) DO UPDATE SET "
+               "langganan_sampai=excluded.langganan_sampai, catatan=excluded.catatan, ubah=excluded.ubah, tingkat=excluded.tingkat",
+            (k["kunci"], sampai.isoformat(timespec="seconds"), f"Kode {kode}", _now(), x[0]))
+    if has_request_context():
+        g._ck_paket = {}
+    return jsonify(dict(_ck_paket(k), kuota=_ck_kuota_out(k)))
+
+
+@app.route("/api/cakra/admin/kode", methods=["GET", "POST"])
+def api_cakra_admin_kode():
+    """CEO: buat kode redeem (Cakra Plus Hadiah), lihat statusnya, atau hapus kode yang belum ditukar."""
+    r = role()
+    if not (r and is_admin(r)):
+        return jsonify({"error": "Khusus CEO"}), 403
+    baru = []
+    if request.method == "POST":
+        d = request.get_json(silent=True) or {}
+        with db() as c:
+            if d.get("hapus"):
+                n = sql(c, "DELETE FROM cakra_kode WHERE kode=? AND ditukar_oleh IS NULL", (ck_kode_bersih(d["hapus"]),)).rowcount
+                if not n:
+                    return jsonify({"error": "Kode tidak ada atau sudah ditukar"}), 400
+            else:
+                untuk = str(d.get("untuk") or "").strip()
+                if untuk and not re.fullmatch(r"(m|a):\d{1,9}", untuk):
+                    return jsonify({"error": "Akun tujuan tidak valid"}), 400
+                if untuk.startswith("m:") and int(untuk[2:]) not in MEMBERS:
+                    return jsonify({"error": "Anggota tidak ditemukan"}), 404
+                try:
+                    jumlah = max(1, min(20, int(d.get("jumlah") or 1)))
+                    hari = int(d.get("hari") or 30)
+                except (TypeError, ValueError):
+                    return jsonify({"error": "Angka tidak valid"}), 400
+                if hari not in (7, 14, 30, 60, 90):
+                    return jsonify({"error": "Lama hadiah: 7, 14, 30, 60, atau 90 hari"}), 400
+                catatan = re.sub(r"\s+", " ", str(d.get("catatan") or "")).strip()[:120]
+                for _ in range(jumlah):
+                    kd = ck_kode_baru()
+                    sql(c, "INSERT INTO cakra_kode (kode,tingkat,hari,untuk,catatan,dibuat,oleh) VALUES (?,?,?,?,?,?,?)",
+                        (kd, "hadiah", hari, untuk or None, catatan, _now(), nama_peran(r)))
+                    baru.append(kd)
+    with db() as c:
+        rows = sql(c, "SELECT kode,tingkat,hari,untuk,catatan,dibuat,ditukar_oleh,ditukar_pada FROM cakra_kode ORDER BY dibuat DESC LIMIT 100").fetchall()
+        daftar = [{"kode": a[0], "tingkat": a[1], "hari": a[2], "untuk": a[3], "untuk_nama": _ck_nama_kunci(c, a[3]) if a[3] else "",
+                   "catatan": a[4] or "", "dibuat": a[5], "ditukar_oleh": _ck_nama_kunci(c, a[6]) if a[6] else "", "ditukar_pada": a[7] or ""} for a in rows]
+    anggota = sorted(({"kunci": f"m:{i}", "nama": m.get("nama") or f"m:{i}"} for i, m in MEMBERS.items() if m.get("aktif")), key=lambda z: z["nama"].lower())
+    return jsonify({"kode": daftar, "baru": baru, "anggota": anggota, "kuota_hadiah": CK_HADIAH_KUOTA})
 
 
 @app.route("/api/cakra/admin/pemeliharaan", methods=["GET", "POST"])
@@ -24582,7 +24677,7 @@ def kv_status(k):
     if not kanvas_publik():
         return None
     p = _ck_paket(k)
-    if not (p.get("beta") and p.get("plus")):
+    if not (p.get("beta") and p.get("plus")) or p.get("tingkat") == "hadiah":   # Plus Hadiah tidak termasuk Kanvas
         return {"ceo": False, "terkunci": True, "kuota": None, "pro": pro, "bisa_coba": bool(p.get("bisa_coba"))}
     return {"ceo": False, "terkunci": False, "kuota": _kv_kuota(k), "pro": pro}
 
