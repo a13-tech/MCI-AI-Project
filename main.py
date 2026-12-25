@@ -2934,9 +2934,17 @@ FAILS = {}
 _KLOCK = threading.Lock()
 
 
+ELANG_OFFSET = 900000   # akun Tim Elang tersembunyi = anggota bayangan "m:900000+id": hak anggota biasa, tapi tidak pernah masuk MEMBERS (jadi tidak muncul di daftar mana pun)
+
+
 def member_of(r):
     if r and r.startswith("m:"):
-        m = MEMBERS.get(int(r[2:]))
+        i = int(r[2:])
+        if i >= ELANG_OFFSET:
+            a = next((x for x in elang_akun_semua() if x["id"] == i - ELANG_OFFSET and x["aktif"]), None)
+            return ({"id": i, "nama": a["nama"], "token": a["token"], "divisi": [], "jabatan": ["anggota"], "aktif": True,
+                     "nama_lengkap": a.get("nama_lengkap") or "", "tgl_lahir": a.get("tgl_lahir") or "", "tersembunyi": True} if a else None)
+        m = MEMBERS.get(i)
         return m if m and m["aktif"] else None
     return None
 
@@ -2952,7 +2960,7 @@ def perms_of(r):
         out |= JABATAN_PERM.get(j, set())
     for d in m["divisi"]:
         out |= DIVISI_PERM.get(d, set())
-    if int(m["id"]) in elang_ids():   # hak Tim Elang (kelola Blacklist) jalan diam-diam tanpa label divisi
+    if m.get("tersembunyi") or int(m["id"]) in elang_ids():   # hak Tim Elang (kelola Blacklist) jalan diam-diam tanpa label divisi
         out |= DIVISI_PERM.get("ss", set())
     return out
 
@@ -3003,13 +3011,13 @@ def elang_eid():
     """id akun Tim Elang tersembunyi yang sedang login, atau None."""
     if not has_request_context():
         return None
-    role()
-    return g.get("mci_elang")
+    m = member_of(role())
+    return int(m["id"]) - ELANG_OFFSET if m and m.get("tersembunyi") else None
 
 
 def is_elang(r):
     m = member_of(r)
-    return bool(m) and int(m["id"]) in elang_ids()
+    return bool(m) and (bool(m.get("tersembunyi")) or int(m["id"]) in elang_ids())
 
 
 def can(perm, r):
@@ -3264,11 +3272,9 @@ def role_of(t):
         for m in MEMBERS.values():
             if m["aktif"] and _eq(t, m["token"]):
                 return f"m:{m['id']}"
-        for a in elang_akun_semua():   # akun Tim Elang tersembunyi: di luar halaman Tim Elang haknya sama dengan orang luar (viewer)
+        for a in elang_akun_semua():   # akun Tim Elang tersembunyi: hak anggota biasa + Blacklist, tapi tidak tercatat sebagai anggota
             if a["aktif"] and _eq(t, a["token"]):
-                if has_request_context():
-                    g.mci_elang = a["id"]
-                return "viewer"
+                return f"m:{ELANG_OFFSET + int(a['id'])}"
     return "viewer" if _eq(t, VIEW_TOKEN) else None
 
 
@@ -3532,31 +3538,6 @@ def favicon():
     return aset("favicon.ico")
 
 
-ELANG_HALAMAN = """<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>MCI</title><link rel="icon" href="/aset/favicon.ico"><meta name="theme-color" content="#0F1E3A">
-<style>*{box-sizing:border-box}body{margin:0;background:#0F1E3A;color:#E9E4D8;font:15px/1.55 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 18px 60px}
-h1{font:600 30px/1.1 Georgia,serif;margin:6px 0 4px}.mu{color:#A9B3C7}.cd{background:#16294C;border:1px solid #24406F;border-radius:16px;padding:16px;margin:14px 0}
-label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#A9B3C7;margin-top:12px}input,select,textarea{font:inherit;color:#E9E4D8;background:#0F1E3A;border:1px solid #2E4C80;border-radius:10px;padding:10px;width:100%}
-button{font:inherit;font-weight:700;background:#E3B54F;color:#0F1E3A;border:0;border-radius:999px;padding:11px 20px;margin-top:14px;cursor:pointer}ul{margin:8px 0 0;padding-left:20px}
-.lp{border-top:1px solid #24406F;padding:12px 0}.ch{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:#24406F;margin-right:6px}a{color:#E3B54F}</style></head>
-<body><main><div style="display:flex;justify-content:space-between;align-items:center"><b>MCI</b><a href="/logout">Keluar</a></div>
-<h1>Tim Elang</h1><p class="mu">Halaman ini rahasia. Jangan tunjukkan ke siapa pun.</p>
-<div class="cd"><b>Kewajiban</b><ul><li>Minimal 1 laporan setiap bulan tentang keamanan atau info yang menyangkut MCI.</li><li>Laporkan anggota yang membocorkan info internal MCI, beserta buktinya.</li><li>Jangan pernah memberitahukan atau mengakui keanggotaan Tim Elang kepada siapa pun.</li><li>Jangan mengumpulkan informasi pribadi orang lain di luar urusan MCI.</li></ul><p class="mu" id="bln" style="margin:10px 0 0;font-size:13px"></p></div>
-<div class="cd"><b>Buat laporan</b><label>Jenis<select id="jn"></select></label><label>Siapa yang dilaporkan (boleh kosong)<input id="tr" maxlength="100"></label>
-<label>Isi laporan<textarea id="is" rows="5" maxlength="3000" placeholder="Apa yang terjadi, kapan, di mana, info apa yang bocor dan ke siapa."></textarea></label><label>Bukti (tautan atau keterangan, boleh kosong)<input id="bk" maxlength="1000"></label>
-<button id="kr" type="button">Kirim laporan</button> <span class="mu" id="ms" role="status"></span></div>
-<h2 style="font:600 20px Georgia,serif">Laporan saya</h2><div id="sy"></div></main>
-<script>
-const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-async function api(u,b){const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json","X-MCI":"1"},body:JSON.stringify(b),credentials:"same-origin"}:{credentials:"same-origin"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Gagal");return d}
-function tampil(d){if(!$("#jn").options.length)$("#jn").innerHTML=Object.entries(d.jenis).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
-$("#bln").textContent=`Laporan bulan ini: ${d.bulan_ini} (target minimal 1).`;
-$("#sy").innerHTML=d.laporan.length?d.laporan.map(x=>`<div class="lp"><span class="ch">${esc(x.status_label)}</span><span class="ch">${esc(x.jenis_label)}</span><span class="mu" style="font-size:12px">${esc(x.dibuat)}</span>${x.terlapor?`<div><b>Terlapor: ${esc(x.terlapor)}</b></div>`:""}<div style="white-space:pre-wrap">${esc(x.isi)}</div>${x.bukti?`<div class="mu" style="font-size:13px">Bukti: ${esc(x.bukti)}</div>`:""}</div>`).join(""):'<p class="mu">Belum ada laporan.</p>'}
-api("/api/elang").then(tampil).catch(e=>$("#ms").textContent=e.message);
-$("#kr").onclick=async()=>{const b=$("#kr");b.disabled=true;$("#ms").textContent="Mengirim…";try{tampil(await api("/api/elang",{jenis:$("#jn").value,terlapor:$("#tr").value,isi:$("#is").value,bukti:$("#bk").value}));$("#ms").textContent="Laporan terkirim.";$("#tr").value=$("#is").value=$("#bk").value=""}catch(e){$("#ms").textContent=e.message}finally{b.disabled=false}};
-</script></body></html>"""
-
-
 @app.route("/logout")
 def logout():
     """Hapus cookie admin/divisi lalu kembali sebagai viewer (link biasa = mode lihat saja)."""
@@ -3571,8 +3552,6 @@ def index():
     k = request.args.get("k")
     if k:
         return _try_login(k) or abort(404)
-    if elang_eid():   # akun Tim Elang tersembunyi hanya punya satu halaman
-        return Response(ELANG_HALAMAN, mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
     auto = not role()   # tanpa login yang sah -> viewer. Login sah selalu terkirim berkat SameSite=Lax, jadi tidak tertimpa lagi.
     if (auto or role() == "viewer") and request.args.get("tamu") != "1":
         # 10 Des 2026: tamu (belum login, atau hanya membawa cookie mode lihat dari kunjungan lama) melihat beranda publik.
@@ -4302,7 +4281,9 @@ BL_BANYAK_MAKS = 100
 def blacklist_list():
     with db() as c:
         rows = sql(c, "SELECT id,nama,alasan,keterangan,oleh,tanggal FROM blacklist ORDER BY id DESC").fetchall()
-    return [{"id": int(i), "nama": n, "alasan": a or "", "keterangan": k or "", "oleh": o or "", "tanggal": t or ""} for i, n, a, k, o, t in rows]
+    ceo = has_request_context() and bool(role()) and is_admin(role()) and not elang_eid()
+    # Siapa yang menambah hanya terlihat oleh CEO: nama penambah bisa membuka identitas anggota Tim Elang
+    return [{"id": int(i), "nama": n, "alasan": a or "", "keterangan": k or "", "oleh": (o or "") if ceo else "Tim Elang", "tanggal": t or ""} for i, n, a, k, o, t in rows]
 
 
 def elang_akses():
