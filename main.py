@@ -417,6 +417,7 @@ def db_init():
                "dibuat TEXT, diperiksa_oleh TEXT, diperiksa_pada TEXT, flag_otomatis TEXT)")
         sql(c, "CREATE INDEX IF NOT EXISTS ka_penulis ON kartu_apex (penulis_id)")
         # Tim Elang (26 Des 2026): laporan rahasia anggota Tim Elang, hanya terbaca CEO dan pelapornya sendiri
+        sql(c, f"CREATE TABLE IF NOT EXISTS elang_akun (id {pk}, nama TEXT NOT NULL, nama_lengkap TEXT, kode TEXT, tgl_lahir TEXT, token TEXT UNIQUE NOT NULL, aktif INTEGER NOT NULL DEFAULT 1, dibuat TEXT)")
         sql(c, f"CREATE TABLE IF NOT EXISTS elang_lapor (id {pk}, pelapor INTEGER NOT NULL, jenis TEXT NOT NULL, terlapor TEXT, isi TEXT NOT NULL, bukti TEXT, "
                "dibuat TEXT, status TEXT NOT NULL DEFAULT 'baru', catatan TEXT)")
         sql(c, f"CREATE TABLE IF NOT EXISTS rekord (id {pk}, jenis TEXT NOT NULL, data TEXT, oleh_id INTEGER, oleh TEXT, dibuat TEXT, diubah TEXT)")
@@ -2982,6 +2983,30 @@ def elang_simpan(ids):
     _ELANG.update(t=time.time(), ids=set(ids))
 
 
+_ELANG_AKUN = {"t": 0.0, "v": []}
+
+
+def elang_akun_semua(segar=False):
+    """Akun Tim Elang tersembunyi (tidak ada di tabel anggota, tidak muncul di daftar mana pun). Disimpan 30 detik."""
+    if not segar and time.time() - _ELANG_AKUN["t"] < 30:
+        return _ELANG_AKUN["v"]
+    try:
+        with db() as c:
+            rows = sql(c, "SELECT id,nama,nama_lengkap,kode,tgl_lahir,token,aktif,dibuat FROM elang_akun ORDER BY id").fetchall()
+        _ELANG_AKUN.update(t=time.time(), v=[dict(zip(("id", "nama", "nama_lengkap", "kode", "tgl_lahir", "token", "aktif", "dibuat"), x)) for x in rows])
+    except Exception:
+        log.exception("baca akun Tim Elang gagal")
+    return _ELANG_AKUN["v"]
+
+
+def elang_eid():
+    """id akun Tim Elang tersembunyi yang sedang login, atau None."""
+    if not has_request_context():
+        return None
+    role()
+    return g.get("mci_elang")
+
+
 def is_elang(r):
     m = member_of(r)
     return bool(m) and int(m["id"]) in elang_ids()
@@ -3239,6 +3264,11 @@ def role_of(t):
         for m in MEMBERS.values():
             if m["aktif"] and _eq(t, m["token"]):
                 return f"m:{m['id']}"
+        for a in elang_akun_semua():   # akun Tim Elang tersembunyi: di luar halaman Tim Elang haknya sama dengan orang luar (viewer)
+            if a["aktif"] and _eq(t, a["token"]):
+                if has_request_context():
+                    g.mci_elang = a["id"]
+                return "viewer"
     return "viewer" if _eq(t, VIEW_TOKEN) else None
 
 
@@ -3502,6 +3532,31 @@ def favicon():
     return aset("favicon.ico")
 
 
+ELANG_HALAMAN = """<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>MCI</title><link rel="icon" href="/aset/favicon.ico"><meta name="theme-color" content="#0F1E3A">
+<style>*{box-sizing:border-box}body{margin:0;background:#0F1E3A;color:#E9E4D8;font:15px/1.55 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:24px 18px 60px}
+h1{font:600 30px/1.1 Georgia,serif;margin:6px 0 4px}.mu{color:#A9B3C7}.cd{background:#16294C;border:1px solid #24406F;border-radius:16px;padding:16px;margin:14px 0}
+label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#A9B3C7;margin-top:12px}input,select,textarea{font:inherit;color:#E9E4D8;background:#0F1E3A;border:1px solid #2E4C80;border-radius:10px;padding:10px;width:100%}
+button{font:inherit;font-weight:700;background:#E3B54F;color:#0F1E3A;border:0;border-radius:999px;padding:11px 20px;margin-top:14px;cursor:pointer}ul{margin:8px 0 0;padding-left:20px}
+.lp{border-top:1px solid #24406F;padding:12px 0}.ch{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:#24406F;margin-right:6px}a{color:#E3B54F}</style></head>
+<body><main><div style="display:flex;justify-content:space-between;align-items:center"><b>MCI</b><a href="/logout">Keluar</a></div>
+<h1>Tim Elang</h1><p class="mu">Halaman ini rahasia. Jangan tunjukkan ke siapa pun.</p>
+<div class="cd"><b>Kewajiban</b><ul><li>Minimal 1 laporan setiap bulan tentang keamanan atau info yang menyangkut MCI.</li><li>Laporkan anggota yang membocorkan info internal MCI, beserta buktinya.</li><li>Jangan pernah memberitahukan atau mengakui keanggotaan Tim Elang kepada siapa pun.</li><li>Jangan mengumpulkan informasi pribadi orang lain di luar urusan MCI.</li></ul><p class="mu" id="bln" style="margin:10px 0 0;font-size:13px"></p></div>
+<div class="cd"><b>Buat laporan</b><label>Jenis<select id="jn"></select></label><label>Siapa yang dilaporkan (boleh kosong)<input id="tr" maxlength="100"></label>
+<label>Isi laporan<textarea id="is" rows="5" maxlength="3000" placeholder="Apa yang terjadi, kapan, di mana, info apa yang bocor dan ke siapa."></textarea></label><label>Bukti (tautan atau keterangan, boleh kosong)<input id="bk" maxlength="1000"></label>
+<button id="kr" type="button">Kirim laporan</button> <span class="mu" id="ms" role="status"></span></div>
+<h2 style="font:600 20px Georgia,serif">Laporan saya</h2><div id="sy"></div></main>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+async function api(u,b){const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json","X-MCI":"1"},body:JSON.stringify(b),credentials:"same-origin"}:{credentials:"same-origin"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Gagal");return d}
+function tampil(d){if(!$("#jn").options.length)$("#jn").innerHTML=Object.entries(d.jenis).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
+$("#bln").textContent=`Laporan bulan ini: ${d.bulan_ini} (target minimal 1).`;
+$("#sy").innerHTML=d.laporan.length?d.laporan.map(x=>`<div class="lp"><span class="ch">${esc(x.status_label)}</span><span class="ch">${esc(x.jenis_label)}</span><span class="mu" style="font-size:12px">${esc(x.dibuat)}</span>${x.terlapor?`<div><b>Terlapor: ${esc(x.terlapor)}</b></div>`:""}<div style="white-space:pre-wrap">${esc(x.isi)}</div>${x.bukti?`<div class="mu" style="font-size:13px">Bukti: ${esc(x.bukti)}</div>`:""}</div>`).join(""):'<p class="mu">Belum ada laporan.</p>'}
+api("/api/elang").then(tampil).catch(e=>$("#ms").textContent=e.message);
+$("#kr").onclick=async()=>{const b=$("#kr");b.disabled=true;$("#ms").textContent="Mengirim…";try{tampil(await api("/api/elang",{jenis:$("#jn").value,terlapor:$("#tr").value,isi:$("#is").value,bukti:$("#bk").value}));$("#ms").textContent="Laporan terkirim.";$("#tr").value=$("#is").value=$("#bk").value=""}catch(e){$("#ms").textContent=e.message}finally{b.disabled=false}};
+</script></body></html>"""
+
+
 @app.route("/logout")
 def logout():
     """Hapus cookie admin/divisi lalu kembali sebagai viewer (link biasa = mode lihat saja)."""
@@ -3516,6 +3571,8 @@ def index():
     k = request.args.get("k")
     if k:
         return _try_login(k) or abort(404)
+    if elang_eid():   # akun Tim Elang tersembunyi hanya punya satu halaman
+        return Response(ELANG_HALAMAN, mimetype="text/html", headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex"})
     auto = not role()   # tanpa login yang sah -> viewer. Login sah selalu terkirim berkat SameSite=Lax, jadi tidak tertimpa lagi.
     if (auto or role() == "viewer") and request.args.get("tamu") != "1":
         # 10 Des 2026: tamu (belum login, atau hanya membawa cookie mode lihat dari kunjungan lama) melihat beranda publik.
@@ -4251,24 +4308,39 @@ def blacklist_list():
 def elang_akses():
     """Siapa yang boleh membuka halaman Tim Elang. Selain CEO dan anggota Tim Elang dijawab 404, supaya halamannya pun tidak ketahuan ada."""
     r = role()
-    if not r or r == "viewer" or not (is_admin(r) or is_elang(r)):
+    if not r or not (elang_eid() or (r != "viewer" and (is_admin(r) or is_elang(r)))):
         abort(404)
     return r
+
+
+def elang_pelapor_id(r):
+    """Anggota biasa = id anggota; akun tersembunyi = minus id akunnya (supaya tidak bentrok)."""
+    e = elang_eid()
+    return -int(e) if e else mid_of(r)
+
+
+def elang_nama(pid):
+    pid = int(pid)
+    if pid < 0:
+        a = next((x for x in elang_akun_semua() if x["id"] == -pid), None)
+        return (a["nama"] + " (tersembunyi)") if a else f"Akun tersembunyi #{-pid}"
+    m = MEMBERS.get(pid)
+    return m["nama"] if m else f"#{pid}"
 
 
 def elang_baris(x, ceo):
     o = {"id": x[0], "jenis": x[2], "jenis_label": ELANG_JENIS.get(x[2], x[2]), "terlapor": x[3] or "", "isi": x[4], "bukti": x[5] or "",
          "dibuat": x[6], "status": x[7], "status_label": ELANG_STATUS.get(x[7], x[7])}
     if ceo:
-        m = MEMBERS.get(int(x[1]))
-        o.update(pelapor=m["nama"] if m else f"#{x[1]}", catatan=x[8] or "")
+        o.update(pelapor=elang_nama(x[1]), catatan=x[8] or "")
     return o
 
 
 @app.route("/api/elang", methods=["GET", "POST"])
 def api_elang():
     r = elang_akses()
-    ceo = is_admin(r)
+    ceo = is_admin(r) and not elang_eid()
+    pid = elang_pelapor_id(r)
     if request.method == "POST":
         if ceo and not is_elang(r):
             return jsonify({"error": "Laporan dikirim oleh anggota Tim Elang"}), 400
@@ -4285,21 +4357,50 @@ def api_elang():
             return jsonify({"error": "Nama terlapor maksimal 100 karakter, bukti maksimal 1000 karakter"}), 400
         with db() as c:
             sql(c, "INSERT INTO elang_lapor (pelapor,jenis,terlapor,isi,bukti,dibuat,status) VALUES (?,?,?,?,?,?,'baru')",
-                (mid_of(r), jenis, terlapor or None, isi, bukti or None, _now()))
+                (pid, jenis, terlapor or None, isi, bukti or None, _now()))
     bulan = datetime.now(WIB).strftime("%Y-%m")
     with db() as c:
         if ceo:
             rows = sql(c, "SELECT id,pelapor,jenis,terlapor,isi,bukti,dibuat,status,catatan FROM elang_lapor ORDER BY id DESC LIMIT 300").fetchall()
         else:
-            rows = sql(c, "SELECT id,pelapor,jenis,terlapor,isi,bukti,dibuat,status,catatan FROM elang_lapor WHERE pelapor=? ORDER BY id DESC", (mid_of(r),)).fetchall()
+            rows = sql(c, "SELECT id,pelapor,jenis,terlapor,isi,bukti,dibuat,status,catatan FROM elang_lapor WHERE pelapor=? ORDER BY id DESC", (pid,)).fetchall()
     lap = [elang_baris(x, ceo) for x in rows]
-    out = {"ceo": ceo, "laporan": lap, "jenis": ELANG_JENIS, "status": ELANG_STATUS, "bulan_ini": sum(1 for x in rows if str(x[6] or "").startswith(bulan) and int(x[1]) == (mid_of(r) or -1))}
+    out = {"ceo": ceo, "laporan": lap, "jenis": ELANG_JENIS, "status": ELANG_STATUS, "bulan_ini": sum(1 for x in rows if str(x[6] or "").startswith(bulan) and int(x[1]) == (pid if pid is not None else 10**9))}
     if ceo:
         ids = elang_ids()
         out["anggota"] = sorted(({"id": m["id"], "nama": m["nama"], "elang": m["id"] in ids,
                                   "laporan_bulan_ini": sum(1 for x in rows if int(x[1]) == m["id"] and str(x[6] or "").startswith(bulan))}
                                  for m in MEMBERS.values() if m.get("aktif")), key=lambda z: (not z["elang"], z["nama"].lower()))
+        out["akun"] = [{"id": a["id"], "nama": a["nama"], "nama_lengkap": a["nama_lengkap"] or "", "kode": a["kode"] or "", "aktif": bool(a["aktif"]),
+                        "link": "/?k=" + a["token"], "laporan_bulan_ini": sum(1 for x in rows if int(x[1]) == -a["id"] and str(x[6] or "").startswith(bulan))}
+                       for a in elang_akun_semua(segar=True)]
     return jsonify(out)
+
+
+@app.route("/api/elang/akun", methods=["POST"])
+def api_elang_akun():
+    """CEO: buat akun Tim Elang tersembunyi, ganti link login, atau nonaktifkan/aktifkan. Tidak ada notifikasi ke siapa pun."""
+    need("admin")
+    d = request.get_json(silent=True) or {}
+    bersih = lambda k, n: re.sub(r"\s+", " ", str(d.get(k) or "")).strip()[:n]
+    with db() as c:
+        if d.get("id"):
+            i = int(d["id"])
+            if d.get("token_baru"):
+                sql(c, "UPDATE elang_akun SET token=? WHERE id=?", (token_baru(bersih("nama", 40) or "elang"), i))
+            if "aktif" in d:
+                sql(c, "UPDATE elang_akun SET aktif=? WHERE id=?", (1 if d["aktif"] else 0, i))
+        else:
+            nama = bersih("nama", 40)
+            tl = bersih("tgl_lahir", 10)
+            if len(nama) < 2:
+                return jsonify({"error": "Nama panggilan wajib"}), 400
+            if tl and not re.fullmatch(r"--\d{2}-\d{2}", tl):
+                return jsonify({"error": "Tanggal lahir format --BB-HH"}), 400
+            sql(c, "INSERT INTO elang_akun (nama,nama_lengkap,kode,tgl_lahir,token,aktif,dibuat) VALUES (?,?,?,?,?,1,?)",
+                (nama, bersih("nama_lengkap", 80) or None, bersih("kode", 10).upper() or None, tl or None, token_baru(nama), _now()))
+    elang_akun_semua(segar=True)
+    return jsonify({"ok": True})
 
 
 @app.route("/api/elang/anggota", methods=["POST"])
