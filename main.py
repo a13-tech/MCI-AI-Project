@@ -73,7 +73,7 @@ ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
 VIEW_TOKEN = os.getenv("VIEW_TOKEN", "")
 # Anggota: tiap orang punya token pribadi (diawali nama depan). Hak akses = gabungan jabatan + divisi.
 # Maks 2 divisi dan 3 jabatan per orang. CEO mengatur lewat web → Anggota.
-DIVISI = {"management": "Management", "creative": "Creative Project", "ss": "Secret Service", "dokumentasi": "Dokumentasi"}
+DIVISI = {"management": "Management", "creative": "Creative Project", "ss": "Tim Elang", "dokumentasi": "Dokumentasi"}   # ss = Tim Elang: keanggotaan rahasia, disimpan terpisah (elang_ids), tidak pernah lewat kolom divisi
 JABATAN = {"admin": "Admin/CEO", "manager": "Manager", "pj": "PJ Divisi", "sekretaris": "Sekretaris", "bendahara": "Bendahara",
            "designer": "Designer", "anggota": "Anggota biasa"}
 _BASE = {"boss", "kas", "gambar_lihat", "memori", "skills", "tim", "stok", "catatan", "polling", "dok_lihat"}
@@ -416,6 +416,9 @@ def db_init():
                "pikiran_singkat TEXT, status TEXT NOT NULL DEFAULT 'baru', alasan_tolak TEXT, ditempel_persen INTEGER NOT NULL DEFAULT 0, detik_menulis INTEGER NOT NULL DEFAULT 0, "
                "dibuat TEXT, diperiksa_oleh TEXT, diperiksa_pada TEXT, flag_otomatis TEXT)")
         sql(c, "CREATE INDEX IF NOT EXISTS ka_penulis ON kartu_apex (penulis_id)")
+        # Tim Elang (26 Des 2026): laporan rahasia anggota Tim Elang, hanya terbaca CEO dan pelapornya sendiri
+        sql(c, f"CREATE TABLE IF NOT EXISTS elang_lapor (id {pk}, pelapor INTEGER NOT NULL, jenis TEXT NOT NULL, terlapor TEXT, isi TEXT NOT NULL, bukti TEXT, "
+               "dibuat TEXT, status TEXT NOT NULL DEFAULT 'baru', catatan TEXT)")
         sql(c, f"CREATE TABLE IF NOT EXISTS rekord (id {pk}, jenis TEXT NOT NULL, data TEXT, oleh_id INTEGER, oleh TEXT, dibuat TEXT, diubah TEXT)")
         sql(c, "CREATE INDEX IF NOT EXISTS rk_jenis ON rekord (jenis)")
         sql(c, f"CREATE TABLE IF NOT EXISTS uu (id {pk}, tipe TEXT NOT NULL, bab TEXT, nomor INTEGER, judul TEXT, isi TEXT, artinya TEXT, diubah TEXT, oleh TEXT)")
@@ -2948,7 +2951,40 @@ def perms_of(r):
         out |= JABATAN_PERM.get(j, set())
     for d in m["divisi"]:
         out |= DIVISI_PERM.get(d, set())
+    if int(m["id"]) in elang_ids():   # hak Tim Elang (kelola Blacklist) jalan diam-diam tanpa label divisi
+        out |= DIVISI_PERM.get("ss", set())
     return out
+
+
+# ---------- TIM ELANG (26 Des 2026): keanggotaan rahasia. Hanya CEO yang tahu siapa anggotanya; sesama anggota pun tidak. ----------
+_ELANG = {"t": 0.0, "ids": set()}
+ELANG_JENIS = {"kebocoran": "Kebocoran info MCI", "penyalahgunaan": "Penyalahgunaan nama MCI", "ancaman": "Ancaman terhadap MCI", "lain": "Info keamanan lain"}
+ELANG_STATUS = {"baru": "Baru", "ditindak": "Sedang ditindak", "selesai": "Selesai"}
+
+
+def elang_ids():
+    if time.time() - _ELANG["t"] < 10:
+        return _ELANG["ids"]
+    try:
+        with db() as c:
+            r = sql(c, "SELECT v FROM pengaturan WHERE k=?", ("elang",)).fetchone()
+        v = json.loads(r[0]) if r else {}
+        _ELANG.update(t=time.time(), ids={int(x) for x in (v.get("ids") or [])})
+    except Exception:
+        log.exception("baca anggota Tim Elang gagal")
+    return _ELANG["ids"]
+
+
+def elang_simpan(ids):
+    ids = sorted({int(x) for x in ids})
+    with db() as c:
+        sql(c, "INSERT INTO pengaturan (k,v) VALUES (?,?) ON CONFLICT (k) DO UPDATE SET v=excluded.v", ("elang", json.dumps({"ids": ids})))
+    _ELANG.update(t=time.time(), ids=set(ids))
+
+
+def is_elang(r):
+    m = member_of(r)
+    return bool(m) and int(m["id"]) in elang_ids()
 
 
 def can(perm, r):
@@ -3079,7 +3115,7 @@ def members_load():
             dv, jb = json.loads(d or "[]"), json.loads(j or "[]")
         except ValueError:
             dv, jb = [], []
-        MEMBERS[int(i)] = {"id": int(i), "nama": n, "token": t, "divisi": [x for x in dv if x in DIVISI][:2],
+        MEMBERS[int(i)] = {"id": int(i), "nama": n, "token": t, "divisi": [x for x in dv if x in DIVISI and x != "ss"][:2],
                            "jabatan": [x for x in jb if x in JABATAN][:3], "aktif": bool(a), "nama_lengkap": nl or "", "tgl_lahir": tl or ""}
     return MEMBERS
 
@@ -3117,7 +3153,7 @@ def member_simpan(d):
     nama = re.sub(r"\s+", " ", str(d.get("nama", ""))).strip()[:60]
     if not nama:
         raise ValueError("Nama wajib diisi")
-    dv = [x for x in dict.fromkeys(d.get("divisi") or []) if x in DIVISI]
+    dv = [x for x in dict.fromkeys(d.get("divisi") or []) if x in DIVISI and x != "ss"]   # Tim Elang diatur di halaman Tim Elang, bukan di sini
     jb = [x for x in dict.fromkeys(d.get("jabatan") or []) if x in JABATAN]
     if len(dv) > 2:
         raise ValueError("Maksimal 2 divisi per orang")
@@ -3533,7 +3569,7 @@ def beranda_publik():
 _BERANDA_DATA = {"t": 0.0, "v": ("", "")}
 BERANDA_JABATAN = [("admin", "Founder & Owner"), ("manager", "Manager"), ("bendahara", "Bendahara"), ("sekretaris", "Sekretaris"),
                    ("designer", "Designer"), ("pj", "Penanggung jawab"), ("anggota", "Anggota")]
-BERANDA_DIVISI = {"management": "Management", "creative": "Creative & Engineering", "ss": "Secret Service", "mahapatih": "Mahapatih",
+BERANDA_DIVISI = {"management": "Management", "creative": "Creative & Engineering", "mahapatih": "Mahapatih",
                   "dokumentasi": "Dokumentasi"}
 
 
@@ -3556,7 +3592,7 @@ def beranda_dinamis():
                 continue
             jb = [j for j in (m.get("jabatan") or []) if j in urut]
             label = " & ".join(dict(BERANDA_JABATAN)[j] for j in sorted(jb, key=lambda j: urut[j]) if j != "anggota" or len(jb) == 1) or "Anggota"
-            dv = ", ".join(BERANDA_DIVISI.get(d, d.title()) for d in (m.get("divisi") or []))
+            dv = ", ".join(BERANDA_DIVISI.get(d, d.title()) for d in (m.get("divisi") or []) if d != "ss")
             kartu.append((min([urut[j] for j in jb] or [99]), nm[0].upper() + tl[-2:], label, dv))
         kartu.sort(key=lambda z: (z[0], z[1]))
         h_tim = "".join(f'<div class="kodeA"><b class="kd">{_esc_html(kd)}</b><span class="jb">{_esc_html(lb)}</span>'
@@ -3613,7 +3649,7 @@ def _api_me_isi(r, m):
                     "anggota": {"id": m["id"], "nama": m["nama"], "divisi": [DIVISI[x] for x in m["divisi"]], "jabatan": [JABATAN[x] for x in m["jabatan"]],
                                 "divisi_key": m["divisi"], "iuran": tingkat_of(m["id"]), "sp": sp_status().get(m["id"], 0)} if m else None, "daftar_divisi": DIVISI,
                     **{k: v for k, v in SET.items() if k not in SET_PRIVAT}, "ringan": hp_ringan(r), "mcp_siap": bool(MCP_SERVERS and ClientSession), "db_permanen": PG, "lantai": LANTAI,
-                    "gambar": img_status(), "kartu_apex_buka": ka_penulis(r) is not None and r != "viewer"})
+                    "gambar": img_status(), "kartu_apex_buka": ka_penulis(r) is not None and r != "viewer", "elang": r != "viewer" and (is_admin(r) or is_elang(r))})
 
 
 @app.route("/api/argon-anggaran", methods=["GET", "POST"])
@@ -4210,6 +4246,91 @@ def blacklist_list():
     with db() as c:
         rows = sql(c, "SELECT id,nama,alasan,keterangan,oleh,tanggal FROM blacklist ORDER BY id DESC").fetchall()
     return [{"id": int(i), "nama": n, "alasan": a or "", "keterangan": k or "", "oleh": o or "", "tanggal": t or ""} for i, n, a, k, o, t in rows]
+
+
+def elang_akses():
+    """Siapa yang boleh membuka halaman Tim Elang. Selain CEO dan anggota Tim Elang dijawab 404, supaya halamannya pun tidak ketahuan ada."""
+    r = role()
+    if not r or r == "viewer" or not (is_admin(r) or is_elang(r)):
+        abort(404)
+    return r
+
+
+def elang_baris(x, ceo):
+    o = {"id": x[0], "jenis": x[2], "jenis_label": ELANG_JENIS.get(x[2], x[2]), "terlapor": x[3] or "", "isi": x[4], "bukti": x[5] or "",
+         "dibuat": x[6], "status": x[7], "status_label": ELANG_STATUS.get(x[7], x[7])}
+    if ceo:
+        m = MEMBERS.get(int(x[1]))
+        o.update(pelapor=m["nama"] if m else f"#{x[1]}", catatan=x[8] or "")
+    return o
+
+
+@app.route("/api/elang", methods=["GET", "POST"])
+def api_elang():
+    r = elang_akses()
+    ceo = is_admin(r)
+    if request.method == "POST":
+        if ceo and not is_elang(r):
+            return jsonify({"error": "Laporan dikirim oleh anggota Tim Elang"}), 400
+        d = request.get_json(silent=True) or {}
+        jenis = str(d.get("jenis") or "")
+        isi = re.sub(r"[ \t]+", " ", str(d.get("isi") or "")).strip()[:3001]
+        terlapor = re.sub(r"\s+", " ", str(d.get("terlapor") or "")).strip()[:101]
+        bukti = str(d.get("bukti") or "").strip()[:1001]
+        if jenis not in ELANG_JENIS:
+            return jsonify({"error": "Pilih jenis laporan"}), 400
+        if not 10 <= len(isi) <= 3000:
+            return jsonify({"error": "Isi laporan 10 sampai 3000 karakter"}), 400
+        if len(terlapor) > 100 or len(bukti) > 1000:
+            return jsonify({"error": "Nama terlapor maksimal 100 karakter, bukti maksimal 1000 karakter"}), 400
+        with db() as c:
+            sql(c, "INSERT INTO elang_lapor (pelapor,jenis,terlapor,isi,bukti,dibuat,status) VALUES (?,?,?,?,?,?,'baru')",
+                (mid_of(r), jenis, terlapor or None, isi, bukti or None, _now()))
+    bulan = datetime.now(WIB).strftime("%Y-%m")
+    with db() as c:
+        if ceo:
+            rows = sql(c, "SELECT id,pelapor,jenis,terlapor,isi,bukti,dibuat,status,catatan FROM elang_lapor ORDER BY id DESC LIMIT 300").fetchall()
+        else:
+            rows = sql(c, "SELECT id,pelapor,jenis,terlapor,isi,bukti,dibuat,status,catatan FROM elang_lapor WHERE pelapor=? ORDER BY id DESC", (mid_of(r),)).fetchall()
+    lap = [elang_baris(x, ceo) for x in rows]
+    out = {"ceo": ceo, "laporan": lap, "jenis": ELANG_JENIS, "status": ELANG_STATUS, "bulan_ini": sum(1 for x in rows if str(x[6] or "").startswith(bulan) and int(x[1]) == (mid_of(r) or -1))}
+    if ceo:
+        ids = elang_ids()
+        out["anggota"] = sorted(({"id": m["id"], "nama": m["nama"], "elang": m["id"] in ids,
+                                  "laporan_bulan_ini": sum(1 for x in rows if int(x[1]) == m["id"] and str(x[6] or "").startswith(bulan))}
+                                 for m in MEMBERS.values() if m.get("aktif")), key=lambda z: (not z["elang"], z["nama"].lower()))
+    return jsonify(out)
+
+
+@app.route("/api/elang/anggota", methods=["POST"])
+def api_elang_anggota():
+    """CEO: masukkan atau keluarkan anggota dari Tim Elang. Tidak ada notifikasi ke siapa pun."""
+    need("admin")
+    d = request.get_json(silent=True) or {}
+    try:
+        i = int(d.get("id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Anggota tidak valid"}), 400
+    if i not in MEMBERS:
+        return jsonify({"error": "Anggota tidak ditemukan"}), 404
+    ids = set(elang_ids())
+    (ids.add if d.get("elang") else ids.discard)(i)
+    elang_simpan(ids)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/elang/<int:lid>", methods=["POST"])
+def api_elang_status(lid):
+    """CEO: ubah status laporan dan catatan tindak lanjut."""
+    need("admin")
+    d = request.get_json(silent=True) or {}
+    st = str(d.get("status") or "")
+    if st not in ELANG_STATUS:
+        return jsonify({"error": "Status tidak valid"}), 400
+    with db() as c:
+        if not sql(c, "UPDATE elang_lapor SET status=?, catatan=? WHERE id=?", (st, str(d.get("catatan") or "").strip()[:1000] or None, lid)).rowcount:
+            return jsonify({"error": "Laporan tidak ditemukan"}), 404
+    return jsonify({"ok": True})
 
 
 @app.route("/api/blacklist", methods=["GET", "POST"])
@@ -9801,8 +9922,9 @@ def struktur_org():
         return [IZIN_PILIHAN[k] for k in sorted(keys) if k in IZIN_PILIHAN]
     div = []
     for k, nama in DIVISI.items():
-        org = sorted(([m["nama"], [JABATAN.get(j, j) for j in m["jabatan"]]] for m in aktif if k in m["divisi"]), key=lambda x: x[0].lower())
-        div.append({"key": k, "nama": nama, "logo": DIVISI_LOGO.get(k, "mci"), "deskripsi": (info.get(k) or {}).get("deskripsi", ""),
+        org = [] if k == "ss" else sorted(([m["nama"], [JABATAN.get(j, j) for j in m["jabatan"]]] for m in aktif if k in m["divisi"]), key=lambda x: x[0].lower())
+        div.append({"key": k, "nama": nama, "logo": DIVISI_LOGO.get(k, "mci"), "rahasia": k == "ss",
+                    "deskripsi": "Tim khusus keamanan MCI. Anggotanya dirahasiakan." if k == "ss" else (info.get(k) or {}).get("deskripsi", ""),
                     "wewenang": izin_label(DIVISI_PERM.get(k, set()) | IZIN_BARU_DEFAULT.get(k, set())), "anggota": [{"nama": n, "jabatan": j} for n, j in org]})
     jab = []
     for k, nama in JABATAN.items():

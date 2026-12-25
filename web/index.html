@@ -1270,6 +1270,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
  <button class="nv" data-p="lamaran">Lamaran Gabung MCI</button>
  <button class="nv" data-p="sp">Surat Peringatan</button>
  <button class="nv" data-p="blacklist">Blacklist</button>
+ <button class="nv" data-p="elang" id="nvElang">Tim Elang</button>
  <button class="ng" type="button">Karya</button>
  <button class="nv" data-p="studio">Studio 3D &amp; Kode</button>
  <button class="nv" data-p="gambar">Studio Gambar</button>
@@ -1800,7 +1801,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
 
  <section id="p-blacklist" class="pg" hidden>
   <h1>Blacklist</h1>
-  <p class="mu">Daftar orang yang diblokir dari kegiatan MCI. Semua bisa melihat; hanya CEO dan tim Secret Service yang bisa menambah atau menghapus.</p>
+  <p class="mu">Daftar orang yang diblokir dari kegiatan MCI. Semua bisa melihat; hanya CEO dan Tim Elang yang bisa menambah atau menghapus.</p>
   <div class="cd" id="blForm"><b>Tambah ke blacklist</b>
    <div class="fl" style="margin-top:12px"><label>Nama<input type="text" id="blNama" maxlength="80"></label><label>Alasan<input type="text" id="blAlasan" maxlength="200"></label><label class="full">Keterangan<input type="text" id="blKet" maxlength="500"></label></div>
    <div id="blPrev" hidden style="margin-top:14px;padding:12px;border:1px dashed #BFD0F2;border-radius:12px;background:#F7F9FE"></div>
@@ -1867,6 +1868,26 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
    <div class="kaL" id="kaAnt"></div>
    <h2 style="margin-top:22px">Terakhir diperiksa</h2>
    <div class="kaL" id="kaLalu"></div>
+  </div>
+ </section>
+
+ <section id="p-elang" class="pg" hidden>
+  <h1>Tim Elang</h1>
+  <p class="mu" id="elSub">Tim khusus keamanan MCI. Halaman ini rahasia.</p>
+  <div id="elAnggota" hidden>
+   <div class="cd"><b>Laporan masuk</b><p class="mu" style="margin:4px 0 0;font-size:13px">Hanya kamu yang bisa melihat semua laporan dan siapa anggota Tim Elang.</p><div class="kaL" id="elSemua" style="margin-top:12px"></div></div>
+   <div class="cd"><b>Anggota Tim Elang</b><p class="mu" style="margin:4px 0 10px;font-size:13px">Centang untuk memasukkan. Tidak ada notifikasi ke siapa pun. Target: minimal 1 laporan per bulan.</p><div class="tb"><table><thead><tr><th>Anggota</th><th>Tim Elang</th><th>Laporan bulan ini</th></tr></thead><tbody id="elDaftar"></tbody></table></div></div>
+  </div>
+  <div id="elLapor" hidden>
+   <div class="cd"><b>Kewajiban</b><ul style="margin:8px 0 0;padding-left:20px;display:grid;gap:4px;font-size:14px"><li>Minimal 1 laporan setiap bulan tentang keamanan atau info yang menyangkut MCI.</li><li>Laporkan anggota yang membocorkan info internal MCI, beserta buktinya.</li><li>Jangan pernah memberitahukan atau mengakui keanggotaan Tim Elang kepada siapa pun.</li><li>Jangan mengumpulkan informasi pribadi orang lain di luar urusan MCI.</li></ul><p class="mu" style="margin:10px 0 0;font-size:13px" id="elBulan"></p></div>
+   <div class="cd"><b>Buat laporan</b><div class="kaF" style="margin-top:12px">
+    <label>Jenis<select id="elJenis"></select></label>
+    <label>Siapa yang dilaporkan (boleh kosong)<input type="text" id="elTerlapor" maxlength="100"></label>
+    <label>Isi laporan<textarea id="elIsi" rows="5" maxlength="3000" placeholder="Apa yang terjadi, kapan, di mana, info apa yang bocor dan ke siapa."></textarea></label>
+    <label>Bukti (tautan atau keterangan, boleh kosong)<input type="text" id="elBukti" maxlength="1000"></label>
+    <div class="bar" style="margin:0;gap:8px"><button class="bt g" id="elKirim" type="button">Kirim laporan</button><span class="mu" id="elMsg" role="status"></span></div>
+   </div></div>
+   <h2 style="margin-top:22px">Laporan saya</h2><div class="kaL" id="elSaya"></div>
   </div>
  </section>
 
@@ -2417,7 +2438,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--aksen);box-shadow:0 0
    <div class="cd"><img src="/aset/logo-mahapatih-256.webp" width="150" height="150" alt="Lambang Mahapatih" loading="lazy"><div class="ey">High Command</div><h3>Mahapatih</h3><p class="mu" style="margin:8px 0 0">Kelompok khusus pejabat MCI</p></div>
    <div class="cd"><img src="/aset/logo-creative-256.webp" width="150" height="150" alt="Lambang Creative &amp; Engineering Team" loading="lazy"><div class="ey">Creative &amp; Engineering</div><h3>Creative &amp; Engineering Team</h3><p class="mu" style="margin:8px 0 0">Innovation · Precision · Creativity</p></div>
    <div class="cd"><img src="/aset/logo-management-256.webp" width="150" height="150" alt="Lambang Management Team" loading="lazy"><div class="ey">Management</div><h3>Management Team</h3><p class="mu" style="margin:8px 0 0">Leadership · Strategy · Vision · Execution</p></div>
-   <div class="cd"><img src="/aset/logo-ss-256.webp" width="150" height="150" alt="Lambang Secret Service Team" loading="lazy"><div class="ey">Secret Service</div><h3>Secret Service Team</h3><p class="mu" style="margin:8px 0 0">Vigilance · Protection</p></div>
+   <div class="cd"><img src="/aset/logo-ss-256.webp" width="150" height="150" alt="Lambang Tim Elang" loading="lazy"><div class="ey">Tim Elang</div><h3>Tim Elang</h3><p class="mu" style="margin:8px 0 0">Vigilance · Protection</p></div>
   </div>
  </section>
 
@@ -2752,6 +2773,7 @@ function show(p) {
   if (p === "blacklist") loadBlacklist();
   if (p === "sp") loadSP();
   if (p === "kartuapex") kaMuat(); else kaJamStop();
+  if (p === "elang") elMuat();
   if (p === "uu") loadUU();
   if (["pengumuman", "agenda", "tugas", "proyek", "mitra", "alat", "titipan", "konten", "sidang", "putusan", "kpi", "lamaran"].includes(p)) loadRK(p);
   if (p === "skor") skMuat();
@@ -3231,7 +3253,7 @@ let AGD = null;
 function agForm(m) {
   m = m || {divisi: [], jabatan: ["anggota"], aktif: true};
   $("#agForm").dataset.id = m.id || ""; $("#agTitle").textContent = m.id ? "Ubah " + m.nama : "Tambah anggota"; $("#agNama").value = m.nama || ""; $("#agNamaL").value = m.nama_lengkap || ""; $("#agLahir").value = lahirTeks(m.tgl_lahir); $("#agAktif").checked = m.aktif !== false;
-  $("#agDiv").innerHTML = Object.entries(AGD.divisi).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${m.divisi.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("");
+  $("#agDiv").innerHTML = Object.entries(AGD.divisi).filter(([k]) => k !== "ss").map(([k, v]) => `<label><input type="checkbox" value="${k}" ${m.divisi.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("");
   $("#agJab").innerHTML = Object.entries(AGD.jabatan).map(([k, v]) => `<label><input type="checkbox" value="${k}" ${m.jabatan.includes(k) ? "checked" : ""}>${esc(v)}</label>`).join("");
   const lim = (sel, n) => { const on = $$(sel + " input:checked").length; $$(sel + " input").forEach(x => { x.disabled = !x.checked && on >= n; x.parentElement.style.opacity = x.disabled ? .45 : 1; }); };
   $$("#agDiv input").forEach(x => x.onchange = () => lim("#agDiv", 2)); $$("#agJab input").forEach(x => x.onchange = () => lim("#agJab", 3)); lim("#agDiv", 2); lim("#agJab", 3);
@@ -3727,6 +3749,43 @@ document.addEventListener("change", async e => {
   const on = e.target.checked;
   if (on && !confirm("Buka Kartu Apex untuk SEMUA anggota aktif? Menu Kartu Apex akan muncul di akun mereka.")) { e.target.checked = false; return; }
   try { await kapMuat(await api("/api/kartu-apex/atur", {json: {rilis: on}})); } catch (er) { alert(er.message); e.target.checked = !on; }
+});
+
+/* ================= TIM ELANG (26 Des 2026) ================= */
+let EL = null;
+function elKartu(x) {
+  const st = {baru: "y", ditindak: "n", selesai: "g"}[x.status] || "n";
+  return `<div class="kaK"><div class="kh"><span class="ch ${st}">${esc(x.status_label)}</span><span class="ch n">${esc(x.jenis_label)}</span>${EL.ceo ? `<b style="font-size:13.5px">${esc(x.pelapor)}</b>` : ""}<span class="mu" style="font-size:12px">${esc(x.dibuat)}</span></div>
+    ${x.terlapor ? `<div class="kq">Terlapor: ${esc(x.terlapor)}</div>` : ""}<div class="kj">${esc(x.isi)}</div>${x.bukti ? `<div class="mu" style="font-size:13px;margin-top:6px;word-break:break-word">Bukti: ${esc(x.bukti)}</div>` : ""}
+    ${EL.ceo ? `<div class="ka" style="align-items:center"><select data-elst="${x.id}">${Object.entries(EL.status).map(([k, v]) => `<option value="${k}" ${k === x.status ? "selected" : ""}>${esc(v)}</option>`).join("")}</select><input type="text" data-elcat="${x.id}" value="${esc(x.catatan)}" maxlength="1000" placeholder="Catatan tindak lanjut" style="flex:1;min-width:160px"><button class="bt o" type="button" data-elsimpan="${x.id}">Simpan</button></div>` : ""}</div>`;
+}
+async function elMuat() {
+  try { EL = await api("/api/elang"); } catch (e) { $("#elSub").textContent = e.message; return; }
+  $("#elAnggota").hidden = !EL.ceo; $("#elLapor").hidden = EL.ceo;
+  if (EL.ceo) {
+    $("#elSemua").innerHTML = EL.laporan.length ? EL.laporan.map(elKartu).join("") : '<p class="mu">Belum ada laporan.</p>';
+    $("#elDaftar").innerHTML = EL.anggota.map(a => `<tr><td>${esc(a.nama)}</td><td><input type="checkbox" data-elmem="${a.id}" ${a.elang ? "checked" : ""} aria-label="Tim Elang ${esc(a.nama)}"></td><td>${a.elang ? `<span class="ch ${a.laporan_bulan_ini ? "g" : "r"}">${a.laporan_bulan_ini}</span>` : '<span class="mu">-</span>'}</td></tr>`).join("");
+  } else {
+    if (!$("#elJenis").options.length) $("#elJenis").innerHTML = Object.entries(EL.jenis).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+    $("#elBulan").textContent = `Laporan bulan ini: ${EL.bulan_ini} (target minimal 1).`;
+    $("#elSaya").innerHTML = EL.laporan.length ? EL.laporan.map(elKartu).join("") : '<p class="mu">Belum ada laporan.</p>';
+  }
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#elKirim,[data-elsimpan]"); if (!b) return;
+  if (b.id === "elKirim") {
+    b.disabled = true; $("#elMsg").textContent = "Mengirim…";
+    try { await api("/api/elang", {json: {jenis: $("#elJenis").value, terlapor: $("#elTerlapor").value, isi: $("#elIsi").value, bukti: $("#elBukti").value}});
+      $("#elMsg").textContent = "Laporan terkirim."; $("#elTerlapor").value = $("#elIsi").value = $("#elBukti").value = ""; elMuat(); }
+    catch (er) { $("#elMsg").textContent = er.message; } finally { b.disabled = false; }
+    return;
+  }
+  const id = b.dataset.elsimpan;
+  try { await api(`/api/elang/${id}`, {json: {status: $(`[data-elst="${id}"]`).value, catatan: $(`[data-elcat="${id}"]`).value}}); toast("Tersimpan"); elMuat(); } catch (er) { alert(er.message); }
+});
+document.addEventListener("change", async e => {
+  const c = e.target.closest("[data-elmem]"); if (!c) return;
+  try { await api("/api/elang/anggota", {json: {id: +c.dataset.elmem, elang: c.checked}}); elMuat(); } catch (er) { alert(er.message); c.checked = !c.checked; }
 });
 
 async function loadSP(d) {
@@ -4290,7 +4349,7 @@ async function loadStruktur(d) {
     <div class="ey">Divisi</div><h3>${esc(x.nama)}</h3>
     ${x.deskripsi ? `<p style="white-space:pre-wrap;margin:10px 0 0">${esc(x.deskripsi)}</p>` : ""}
     ${SOD.edit ? `<details style="margin-top:10px;text-align:left"><summary style="cursor:pointer;font-size:12.5px;color:var(--judul);font-weight:600">Ubah deskripsi</summary><textarea rows="3" data-sodesk="${esc(x.key)}" maxlength="2000" style="margin-top:6px">${esc(x.deskripsi)}</textarea><button class="bt o" style="margin-top:6px;min-height:34px;padding:6px 12px" data-sosave="${esc(x.key)}">Simpan</button></details>` : ""}
-    <div style="text-align:left;margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><div class="k" style="margin-bottom:6px">Anggota (${x.anggota.length})</div>${x.anggota.map(a => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:13.5px"><span>${esc(a.nama)}</span><span class="mu" style="font-size:12px;text-align:right">${esc(a.jabatan.join(", "))}</span></div>`).join("") || '<span class="mu" style="font-size:13px">Belum ada anggota.</span>'}
+    <div style="text-align:left;margin-top:14px;border-top:1px solid var(--line);padding-top:12px"><div class="k" style="margin-bottom:6px">${x.rahasia ? "Anggota dirahasiakan" : `Anggota (${x.anggota.length})`}</div>${x.anggota.map(a => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:13.5px"><span>${esc(a.nama)}</span><span class="mu" style="font-size:12px;text-align:right">${esc(a.jabatan.join(", "))}</span></div>`).join("") || '<span class="mu" style="font-size:13px">Belum ada anggota.</span>'}
     ${x.wewenang.length ? `<div class="k" style="margin:12px 0 6px">Wewenang khusus divisi</div><div style="display:flex;gap:4px;flex-wrap:wrap">${x.wewenang.map(w => `<span class="ch n">${esc(w)}</span>`).join("")}</div>` : ""}</div></div>`).join("");
   $("#soJab").innerHTML = SOD.jabatan.map(x => `<tr><td><b>${esc(x.nama)}</b></td><td>${x.wewenang.map(w => `<span class="ch n" style="margin:2px">${esc(w)}</span>`).join("") || '<span class="mu">-</span>'}</td><td>${esc(x.anggota.join(", ")) || '<span class="mu">-</span>'}</td></tr>`).join("");
   $$("[data-sosave]").forEach(b => b.onclick = async () => { b.disabled = true; try { await loadStruktur(await api("/api/struktur-org", {json: {key: b.dataset.sosave, deskripsi: $(`[data-sodesk="${b.dataset.sosave}"]`).value}})); } catch (e) { alert(e.message); b.disabled = false; } });
@@ -9446,7 +9505,8 @@ const rpUsd = (t, kurs) => esc(t).replace(/\$(\d+(?:[.,]\d+)?)/g, (m, n) => { co
   if (!PUNYA_INBOX()) ["inbox", "bayarkas"].forEach(p => $(`.nv[data-p=${p}]`).style.display = "none");   // viewer tidak punya inbox & iuran
   if (!ADM()) { $("#nvPanel").style.display = "none"; $("#nvGraf").style.display = "none"; $("#nvAdu").style.display = "none"; $("#nvHerald").style.display = "none"; }   // Panel CEO & Peta khusus CEO
   if (ME.role !== "viewer" && !(ME.fitur_mati || []).includes("absen")) api("/api/absen").then(d => { AB = d; const nb = $("#nbAbsen"); if (nb) nb.hidden = !(d.status === "belum"); }).catch(() => {});   // tanda "!" kalau belum absen
-  if (!ME.kartu_apex_buka) $("#nvKA").style.display = "none";   // Kartu Apex: CEO selalu; anggota hanya setelah CEO membukanya; viewer tidak pernah
+  if (!ME.kartu_apex_buka) $("#nvKA").style.display = "none";
+  if (!ME.elang) $("#nvElang").remove();   // Tim Elang: hanya CEO dan anggotanya sendiri; bagi yang lain menunya tidak ada sama sekali   // Kartu Apex: CEO selalu; anggota hanya setelah CEO membukanya; viewer tidak pernah
   if (!ADM() && !ME.anggota) $("#nvApex").style.display = "none";   // Tanya Apex: CEO + anggota (viewer tidak)
   inboxBadge(); setInterval(() => { if (!document.hidden && !layarDiam()) inboxBadge(); }, 20000);
   pasangAI();
