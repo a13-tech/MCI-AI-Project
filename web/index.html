@@ -3765,6 +3765,7 @@ function elKartu(x) {
     ${x.terlapor ? `<div class="kq">Terlapor: ${esc(x.terlapor)}</div>` : ""}<div class="kj">${esc(x.isi)}</div>${x.bukti ? `<div class="mu" style="font-size:13px;margin-top:6px;word-break:break-word">Bukti: ${esc(x.bukti)}</div>` : ""}
     ${EL.ceo ? `<div class="ka" style="align-items:center"><select data-elst="${x.id}">${Object.entries(EL.status).map(([k, v]) => `<option value="${k}" ${k === x.status ? "selected" : ""}>${esc(v)}</option>`).join("")}</select><input type="text" data-elcat="${x.id}" value="${esc(x.catatan)}" maxlength="1000" placeholder="Catatan tindak lanjut" style="flex:1;min-width:160px"><button class="bt o" type="button" data-elsimpan="${x.id}">Simpan</button></div>` : ""}</div>`;
 }
+function elInfo(m) { const e = $("#tst"); if (!e) return; e.textContent = m; e.hidden = false; clearTimeout(elInfo.t); elInfo.t = setTimeout(() => e.hidden = true, 1600); }   // toast lama hanya ada di dalam blok login admin
 async function elMuat() {
   try { EL = await api("/api/elang"); } catch (e) { $("#elSub").textContent = e.message; return; }
   $("#elAnggota").hidden = !EL.ceo; $("#elLapor").hidden = EL.ceo;
@@ -3782,7 +3783,7 @@ async function elMuat() {
 document.addEventListener("click", async e => {
   const ea = e.target.closest("#eaBuat,[data-easalin],[data-eatoken],[data-eaaktif]");
   if (ea) {
-    if (ea.dataset.easalin) { navigator.clipboard && navigator.clipboard.writeText(ea.dataset.easalin).then(() => toast("Link login disalin. Kirim lewat japri.")); return; }
+    if (ea.dataset.easalin) { navigator.clipboard && navigator.clipboard.writeText(ea.dataset.easalin).then(() => elInfo("Link login disalin. Kirim lewat japri.")); return; }
     if (ea.dataset.eatoken && !confirm("Ganti link login? Link lama langsung tidak berlaku.")) return;
     const body = ea.id === "eaBuat" ? {nama: $("#eaNama").value, nama_lengkap: $("#eaNamaL").value, kode: $("#eaKode").value, tgl_lahir: $("#eaLahir").value}
       : ea.dataset.eatoken ? {id: +ea.dataset.eatoken, token_baru: true} : {id: +ea.dataset.eaaktif, aktif: ea.dataset.v === "1"};
@@ -3798,7 +3799,7 @@ document.addEventListener("click", async e => {
     return;
   }
   const id = b.dataset.elsimpan;
-  try { await api(`/api/elang/${id}`, {json: {status: $(`[data-elst="${id}"]`).value, catatan: $(`[data-elcat="${id}"]`).value}}); toast("Tersimpan"); elMuat(); } catch (er) { alert(er.message); }
+  try { await api(`/api/elang/${id}`, {json: {status: $(`[data-elst="${id}"]`).value, catatan: $(`[data-elcat="${id}"]`).value}}); elInfo("Tersimpan"); elMuat(); } catch (er) { alert(er.message); }
 });
 document.addEventListener("change", async e => {
   const c = e.target.closest("[data-elmem]"); if (!c) return;
