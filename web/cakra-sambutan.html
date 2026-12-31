@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8">
+<html lang="id"><head><meta charset="utf-8"><script src="/aset/cakra-bahasa.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#0D2B36"><meta name="robots" content="noindex">
 <title>MCI Cakra · Asisten riset AI</title>
@@ -41,6 +41,7 @@ a{color:inherit}button{font:inherit;color:inherit}
 .links{display:flex;gap:28px;margin:0 auto;font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase}
 .links a{text-decoration:none;color:var(--ink2)}.links a:hover{color:var(--c1)}
 .navr{display:flex;align-items:center;gap:16px;margin-left:auto}
+.bhs{font:600 12px var(--mono);letter-spacing:.1em;color:inherit;background:none;border:1px solid currentColor;border-radius:999px;min-width:44px;min-height:36px;padding:0 10px;cursor:pointer;opacity:.85}.bhs:hover{opacity:1}
 .tl{font:500 11px var(--mono);letter-spacing:.16em;text-transform:uppercase;text-decoration:none;color:var(--ink2)}
 .pill{display:inline-flex;align-items:center;gap:10px;border-radius:999px;padding:11px 20px;font:600 13.5px var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:transform .3s var(--ease),box-shadow .3s}
 .pill:hover{transform:translateY(-2px)}
@@ -242,7 +243,7 @@ footer a{text-decoration:none;color:var(--ink2)}
  <nav class="nav rv" style="--d:0">
   <a class="brand" href="/cakra"><img src="/aset/logo-cakra-ikon-64.png" alt="" width="30" height="30">Cakra</a>
   <div class="links"><a href="#isi">Fitur</a><a href="#cara">Cara kerja</a><a href="#tanya">Tanya jawab</a><a href="/cakra/harga">Paket</a></div>
-  <div class="navr"><a class="tl hide-m" href="/cakra?lanjut=masuk">Masuk</a><a class="pill sol" href="/cakra?lanjut=daftar">Daftar gratis</a></div>
+  <div class="navr"><button type="button" class="bhs" data-bahasa data-bahasa-label="pendek" aria-label="Switch language / Ganti bahasa" title="Switch language / Ganti bahasa">EN</button><a class="tl hide-m" href="/cakra?lanjut=masuk">Masuk</a><a class="pill sol" href="/cakra?lanjut=daftar">Daftar gratis</a></div>
  </nav>
  <div class="wrap">
   <div class="copy">
@@ -364,7 +365,7 @@ window.__sambutan={render,mulai,final,REVEAL_AT,FAN_OPEN};
 const R=matchMedia("(prefers-reduced-motion:reduce)").matches;
 const $=s=>document.querySelector(s), el=(h)=>{const d=document.createElement("div");d.innerHTML=h.trim();return d.firstChild};
 const tm=[]; const T=(f,ms)=>{const i=setTimeout(f,ms);tm.push(i);return i}; const clr=()=>{tm.splice(0).forEach(clearTimeout)};
-const typ=(node,txt,v=22,done)=>{ if(R){node.textContent=txt;done&&done();return} let i=0;(function s(){node.textContent=txt.slice(0,++i);if(i<txt.length)T(s,v);else done&&done()})()};
+const typ=(node,txt,v=22,done)=>{ txt=CK_T(txt); if(R){node.textContent=txt;done&&done();return} let i=0;(function s(){node.textContent=txt.slice(0,++i);if(i<txt.length)T(s,v);else done&&done()})()};
 /* g: kunci gerbang. inti=selalu, plus, f8, kanvas, pro, startup, ceo */
 const F=[
 {id:"tanya",j:"Tanya dengan sumber",g:"inti",t:"Cakra",

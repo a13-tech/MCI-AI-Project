@@ -19117,6 +19117,41 @@ async def run_bots():
 # Chat riset memakai penelusuran Google (grounding) supaya tiap jawaban punya sumber yang bisa dicek.
 # Adu Model & Rakit memakai mesin yang sudah ada (/api/panel/adu, /api/adu/bpr, /api/panduan).
 # Kunci API & AI lokal milik pengguna dipanggil langsung dari browser, jadi kuncinya tidak pernah lewat server MCI.
+# ---------- BAHASA CAKRA (31 Des 2026, acc CEO) ----------
+# Pilihan bahasa dibuat web/aset/cakra-bahasa.js dan dikirim lewat cookie "cakra_bahasa". Kerja di utas latar (laporan, debat) tidak punya permintaan web,
+# jadi bahasanya dititipkan lewat _ck_bhs_utas().
+_CK_BHS = threading.local()
+CK_ATURAN_EN = """
+
+LANGUAGE RULE (this overrides every earlier instruction about language): the user chose English. Write everything the user will read in natural, clear English, including headings, table headers, quiz text, code comments, and closing notes, even though these instructions are in Indonesian. Only use another language if the user explicitly asks for it. Keep JSON keys, enum values, and any ===MARKER=== or format label that a program must parse exactly as specified."""
+
+
+def _ck_en():
+    x = getattr(_CK_BHS, "en", None)
+    if x is not None:
+        return x
+    try:
+        return request.cookies.get("cakra_bahasa") == "en"
+    except RuntimeError:   # di luar permintaan web
+        return False
+
+
+def _ck_bhs(sistem):
+    """Tambahkan aturan bahasa Inggris ke instruksi mesin bila pengguna memilih English. Bahasa Indonesia: instruksi tidak berubah."""
+    return sistem + CK_ATURAN_EN if _ck_en() and CK_ATURAN_EN not in sistem else sistem
+
+
+def _ck_bhs_utas(fn):
+    en = _ck_en()
+    def kerja(*a, **k):
+        _CK_BHS.en = en
+        try:
+            return fn(*a, **k)
+        finally:
+            _CK_BHS.en = None
+    return kerja
+
+
 CAKRA_SISTEM = """Kamu MCI Cakra, asisten riset buatan Mahardika Cakrawala Indonesia (MCI).
 Jawab dalam bahasa Indonesia yang jelas dan rapi. Utamakan fakta yang bisa diperiksa; kalau memakai hasil penelusuran, setiap klaim penting harus didukung sumber.
 Kalau tidak yakin atau sumbernya tidak ada, katakan terus terang, jangan mengarang angka, nama, atau kutipan.
@@ -21414,7 +21449,7 @@ def ck_ingatan_prompt(kunci):
     return t
 
 
-_RE_INGAT = re.compile(r"^\s*(?:tolong\s+)?ingat(?:lah|kan)?(?:\s+bahwa)?[\s:,]+(.{4,280})$", re.I | re.S)
+_RE_INGAT = re.compile(r"^\s*(?:(?:tolong\s+)?ingat(?:lah|kan)?(?:\s+bahwa)?[\s:,]+|(?:please\s+)?remember(?:\s+that\s+|\s*:\s*))(.{4,280})$", re.I | re.S)
 
 
 def ck_tangkap_ingatan(kunci, pesan):
@@ -22069,7 +22104,7 @@ def cakra_syarat():
     return Response(CAKRA_SYARAT_HTML, mimetype="text/html", headers={"Cache-Control": "public, max-age=600"})
 
 
-CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syarat & Privasi · MCI Cakra</title>
+CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/aset/cakra-bahasa.js?v=1"></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>Syarat & Privasi · MCI Cakra</title>
 <style>body{margin:0;background:#081428;color:#F1E8D6;font:16px/1.65 system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:32px 18px 60px}h1{font:600 30px Georgia,serif}h2{font-size:18px;margin-top:28px}a{color:#38D6FF}li{margin:6px 0}</style></head>
 <body><main><h1>Syarat & Kebijakan Privasi MCI Cakra</h1><p>Berlaku sejak 6 Desember 2026. MCI Cakra dikelola Mahardika Cakrawala Indonesia (MCI).</p>
 <h2>Siapa yang boleh memakai</h2><ul><li>Pengguna berumur 13 tahun ke atas. Kalau kamu belum 18 tahun, pakai Cakra dengan sepengetahuan orang tua atau wali.</li><li>Satu orang boleh punya akun untuk dirinya sendiri. Jangan bagikan kata sandimu.</li></ul>
@@ -22081,7 +22116,7 @@ CAKRA_SYARAT_HTML = """<!doctype html><html lang="id"><head><meta charset="utf-8
 <li>Kunci API dan AI lokal milikmu dipanggil langsung dari browsermu dan tidak lewat server MCI.</li>
 <li>Kuota harian: jumlah pemakaian per akun per hari.</li></ul>
 <h2>Kuota gratis</h2><ul><li>15 pertanyaan riset per hari (2 jawaban lengkap, sisanya mode hemat yang ringkas tapi tetap bersumber) dan 10 Adu Model per hari. Kuota lebih ada di Cakra Plus.</li></ul>
-<h2>Kontak</h2><p>Email: mci.corp.indonesia@gmail.com</p><p><a href="/cakra">Kembali ke MCI Cakra</a></p></main></body></html>"""
+<h2>Kontak</h2><p>Email: mci.corp.indonesia@gmail.com</p><p><a href="/cakra">Kembali ke MCI Cakra</a> · <a href="#" data-bahasa><span data-bahasa-label="panjang">English</span></a></p></main></body></html>"""
 
 
 # --- halaman publik Cakra: Kemampuan, Model, Harga, Dokumentasi API, Changelog ---
@@ -22276,9 +22311,9 @@ def cakra_hal_publik(hal):
         if (kv and not kv_pub) or (f8 and not f8_pub) or (tim and not tim_pub):
             cache = "private, no-store"
     nav = "".join(f'<a href="/cakra/{k}"{" class=on aria-current=page" if k == hal else ""}>{n}</a>' for k, n in CK_HAL_NAV)
-    h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    h = (f'<!doctype html><html lang="id"><head><meta charset="utf-8"><script src="/aset/cakra-bahasa.js?v=1"></script><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>{judul} · MCI Cakra</title><meta name="robots" content="index,follow">' + seo_head(f"{judul} · MCI Cakra", f"{judul} MCI Cakra, asisten riset AI buatan Mahardika Cakrawala Indonesia (MCI).", f"/cakra/{hal}", og_img="logo-cakra-ikon-512.png") +
-         f'<link rel="icon" type="image/png" href="/aset/logo-cakra-ikon-64.png">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan"><img src="/aset/logo-cakra-ikon-64.png" width="34" height="34" alt="Logo Cakra">MCI Cakra</a>{nav}<a class="coba" href="/cakra">Buka Cakra</a></header>'
+         f'<link rel="icon" type="image/png" href="/aset/logo-cakra-ikon-64.png">{CK_HAL_CSS}</head><body><header><a class="merek" href="/cakra/kemampuan"><img src="/aset/logo-cakra-ikon-64.png" width="34" height="34" alt="Logo Cakra">MCI Cakra</a>{nav}<a href="#" data-bahasa><span data-bahasa-label="panjang">English</span></a><a class="coba" href="/cakra">Buka Cakra</a></header>'
          f'<main><h1>{judul}</h1>{isi}</main><footer><span>Mahardika Cakrawala Indonesia</span><a href="/cakra/syarat">Syarat dan privasi</a><span>mci.corp.indonesia@gmail.com</span></footer></body></html>')
     return Response(h, mimetype="text/html", headers={"Cache-Control": cache})
 
@@ -22545,6 +22580,7 @@ def _ck_tanya_mesin(ck, d, alias, pesan):
             blok_bahan = "\n\nPengguna melampirkan foto/PDF, tetapi isinya tidak bisa dibaca sekarang. Katakan terus terang; jangan menebak isinya."
         sistem += (" Penelusuran web sedang tidak tersedia, jadi tidak ada berita terbaru; katakan terus terang bila pertanyaannya butuh itu." if cari
                    else " Kamu tidak menelusuri web pada mode ini, jadi tidak punya berita terbaru; katakan terus terang bila pertanyaannya butuh itu.")
+    sistem = _ck_bhs(sistem)
     prompt = percakapan + blok + blok_bahan + "\n\nAsisten:"
     r = adu_satu(asli, prompt, sistem, maks=min(batas_token, 4000))
     if not r.get("ok"):
@@ -23036,6 +23072,8 @@ def _cakra_tanya_jalan(d, pesan):
         [types.Content(role="user", parts=lampiran + ekstra + [types.Part(text=pesan)])]
     t0 = time.time()
 
+    sistem = _ck_bhs(sistem)
+
     def jalan(pakai_cari):
         cfg = {"system_instruction": sistem, "max_output_tokens": batas_token}
         alat_ = [types.Tool(google_search=types.GoogleSearch())] if pakai_cari else []
@@ -23344,6 +23382,7 @@ def _ck_f8_usage(model, res):
 
 def _ck_f8_panggil(sistem, teks, maks=4000, cari=False, json_mode=False, parts=None):
     """Satu panggilan mesin. Balik (teks, respons)."""
+    sistem = _ck_bhs(sistem)
     cl, model = _ck_f8_mesin()
     cfg = {"system_instruction": sistem, "max_output_tokens": maks}
     if cari:
@@ -24125,10 +24164,12 @@ def _ck_lap_jalan(lid, topik, kunci):
         bag = lambda nm: (re.search(rf"==={nm}===\s*(.*?)(?====[A-Z]+===|\Z)", pt or "", re.S) or [None, ""])[1].strip()
         sk = datetime.now(WIB)
         tgl = f"{sk.day} {BULAN_ID[sk.month - 1]} {sk.year}"
-        md_ = [f"# {judul}", f"*Laporan Riset MCI Cakra · {tgl} · {len(sumber)} sumber*", "", "## Ringkasan eksekutif", bag("RINGKASAN") or "-", ""]
+        en = _ck_en()
+        md_ = [f"# {judul}", f"*MCI Cakra Research Report · {sk.strftime('%d %B %Y').lstrip('0')} · {len(sumber)} sources*" if en else f"*Laporan Riset MCI Cakra · {tgl} · {len(sumber)} sumber*", "",
+               "## Executive summary" if en else "## Ringkasan eksekutif", bag("RINGKASAN") or "-", ""]
         for j, t in isi_bab:
             md_ += [f"## {j}", t, ""]
-        md_ += ["## Kesimpulan", bag("KESIMPULAN") or "-", "", "## Rekomendasi", bag("REKOMENDASI") or "-"]
+        md_ += ["## Conclusions" if en else "## Kesimpulan", bag("KESIMPULAN") or "-", "", "## Recommendations" if en else "## Rekomendasi", bag("REKOMENDASI") or "-"]
         hasil = "\n".join(md_).strip()
         maju("Laporan selesai", "selesai")
         _ck_lap_simpan(lid, status="selesai", hasil=hasil, sumber=json.dumps(sumber, ensure_ascii=False), selesai=_now())
@@ -24155,7 +24196,7 @@ def api_cakra_laporan_buat():
     lid = secrets.token_urlsafe(9)
     with db() as c:
         sql(c, "INSERT INTO cakra_laporan (id,kunci,topik,status,kemajuan,dibuat) VALUES (?,?,?,?,?,?)", (lid, k["kunci"], topik, "antre", "[]", _now()))
-    threading.Thread(target=_ck_lap_jalan, args=(lid, topik, k["kunci"]), daemon=True).start()
+    threading.Thread(target=_ck_bhs_utas(_ck_lap_jalan), args=(lid, topik, k["kunci"]), daemon=True).start()
     return jsonify({"id": lid, "status": "antre", "fitur": ck_fitur(k)})
 
 
@@ -24648,15 +24689,15 @@ def _ck11_debat_kerja(jid, k, topik, pro, kontra, tengah):
 
         def pihak(arah, alias):
             nm = _CAKRA_NAMA[alias]
-            h = adu_satu(_CAKRA_ASLI[alias], cf.debat_prompt_pihak(topik, arah, fakta, sumber), _cakra_sistem(nm), maks=1200)
+            h = adu_satu(_CAKRA_ASLI[alias], cf.debat_prompt_pihak(topik, arah, fakta, sumber), _ck_bhs(_cakra_sistem(nm)), maks=1200)
             return (cf.debat_cek_rujukan(h["teks"], len(sumber))[0] if h.get("ok") else ""), h
         with ThreadPoolExecutor(max_workers=2) as ex_:
-            (t_pro, h_pro), (t_kon, h_kon) = list(ex_.map(lambda x: pihak(*x), (("pro", pro), ("kontra", kontra))))
+            (t_pro, h_pro), (t_kon, h_kon) = list(ex_.map(_ck_bhs_utas(lambda x: pihak(*x)), (("pro", pro), ("kontra", kontra))))
         if not t_pro or not t_kon:
             gagal = h_pro if not t_pro else h_kon
             raise ValueError("Salah satu pihak gagal berargumen: " + _cakra_galat(gagal.get("teks")))
         job["tahap"] = f"{_CAKRA_NAMA[tengah]} sedang merangkum titik tengah…"
-        h = adu_satu(_CAKRA_ASLI[tengah], cf.debat_prompt_penengah(topik, t_pro, t_kon, _CAKRA_NAMA[pro], _CAKRA_NAMA[kontra]), _cakra_sistem(_CAKRA_NAMA[tengah]), maks=1300)
+        h = adu_satu(_CAKRA_ASLI[tengah], cf.debat_prompt_penengah(topik, t_pro, t_kon, _CAKRA_NAMA[pro], _CAKRA_NAMA[kontra]), _ck_bhs(_cakra_sistem(_CAKRA_NAMA[tengah])), maks=1300)
         if not h.get("ok"):
             raise ValueError("Penengah gagal merangkum: " + _cakra_galat(h.get("teks")))
         hasil = {"topik": topik, "pro": t_pro, "kontra": t_kon, "penengah": cf.debat_cek_rujukan(h["teks"], len(sumber))[0], "sumber": sumber,
@@ -24699,7 +24740,7 @@ def api_cakra_debat():
         _ck11_potong(k, "debat")
         jid = secrets.token_urlsafe(10)
         _CK11_DEBAT[jid] = {"kunci": k["kunci"], "status": "jalan", "tahap": "Memulai…", "hasil": None, "galat": "", "t": now}
-    threading.Thread(target=_ck11_debat_kerja, args=(jid, k, topik, *pilih), daemon=True, name=f"debat-{jid}").start()
+    threading.Thread(target=_ck_bhs_utas(_ck11_debat_kerja), args=(jid, k, topik, *pilih), daemon=True, name=f"debat-{jid}").start()
     return jsonify({"id": jid, "fitur11": ck_f11(k)})
 
 
@@ -25099,6 +25140,7 @@ def _kv_valid(jenis, isi):
 
 
 def _kv_panggil(sistem, isi, maks):
+    sistem = _ck_bhs(sistem)
     kh = kunci_hydrogen()   # sama dengan Tanya: mesin gratis dulu (7.5 Cipher)
     cl, model = (client_kunci(kh), HYDROGEN_MODEL) if kh else (client("canvas"), MODEL)
     if not cl:
@@ -25431,13 +25473,13 @@ def api_cakra_adu():
 
     def kerja(a):
         nm_ = CAKRA_SEGERA["nama"] if a == CAKRA_SEGERA["id"] else _CAKRA_NAMA[a]
-        h = adu_satu(asli_(a), prompt_model, _cakra_sistem(nm_))
+        h = adu_satu(asli_(a), prompt_model, _ck_bhs(_cakra_sistem(nm_)))
         if not h.get("ok"):
             log.warning("Cakra adu %s gagal: %s", a, h.get("teks"))
         return {"mesin": a, "nama": nm_, "ok": bool(h.get("ok")), "detik": h.get("detik"),
                 "teks": h["teks"] if h.get("ok") else _cakra_galat(h.get("teks"))}
     with ThreadPoolExecutor(max_workers=5) as ex:
-        hasil = list(ex.map(kerja, pilih))
+        hasil = list(ex.map(_ck_bhs_utas(kerja), pilih))
     for h in hasil:
         if h["ok"]:
             _cakra_catat("adu", prompt, h["teks"], None, h["mesin"], h["detik"] or 0)

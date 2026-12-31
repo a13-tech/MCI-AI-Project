@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id" data-tema="gelap">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script src="/aset/cakra-bahasa.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>MCI Cakra</title>
@@ -522,7 +522,7 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
 <header class="mbar">
   <button type="button" id="mMenu" aria-label="Buka menu" aria-expanded="false" aria-controls="sisi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
   <b class="mjudul">Cakra</b>
-  <button type="button" id="mTema" aria-label="Ganti tema"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
+  <button type="button" id="mBahasa" data-bahasa aria-label="Switch language / Ganti bahasa" style="font-weight:700;font-size:14px"><span data-bahasa-label="pendek">EN</span></button><button type="button" id="mTema" aria-label="Ganti tema"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
   <button type="button" id="mBaru" aria-label="Obrolan baru"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
 </header>
 <div class="mgelap" id="mGelap"></div>
@@ -552,7 +552,7 @@ input[type=text]:focus,input[type=url]:focus,input[type=password]:focus,select:f
 
   <div class="utama">
     <div class="atas">
-      <button type="button" class="btn" id="btnTema"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span id="temaLabel">Tema terang</span></button>
+      <button type="button" class="btn" id="btnBahasa" data-bahasa aria-label="Switch language / Ganti bahasa"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span data-bahasa-label="panjang">English</span></button><button type="button" class="btn" id="btnTema"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span id="temaLabel">Tema terang</span></button>
     </div>
 
     <!-- TANYA -->
@@ -1118,18 +1118,18 @@ $("#tqMic").onclick = () => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, b = $("#tqMic");
   if (!SR) { toast("Browser ini belum mendukung dikte. Pakai tombol mikrofon di keyboard."); $("#tq").focus(); return; }
   if (REK) { REK.stop(); return; }
-  const r = new SR(), awal = $("#tq").value.trim(); r.lang = "id-ID"; r.interimResults = true; r.continuous = true; REK = r; b.setAttribute("aria-pressed", "true");
+  const r = new SR(), awal = $("#tq").value.trim(); r.lang = CK_SUARA; r.interimResults = true; r.continuous = true; REK = r; b.setAttribute("aria-pressed", "true");
   r.onresult = ev => { let t = ""; for (const x of ev.results) t += x[0].transcript; $("#tq").value = (awal ? awal + " " : "") + t.trim(); };
   r.onerror = ev => toast(ev.error === "not-allowed" ? "Izinkan mikrofon untuk situs ini" : "Suara gagal ditangkap");
   r.onend = () => { REK = null; b.setAttribute("aria-pressed", "false"); $("#tq").focus(); };
   try { r.start(); } catch (er) { r.onend(); }
 };
-function suaraPilihan() { const v = speechSynthesis.getVoices(); const nama = ambil("cakra_suara", ""); return v.find(x => x.name === nama) || v.find(x => /^id/i.test(x.lang)) || null; }
+function suaraPilihan() { const v = speechSynthesis.getVoices(); const nama = ambil("cakra_suara", ""); return v.find(x => x.name === nama) || v.find(x => (CK_EN ? /^en/i : /^id/i).test(x.lang)) || null; }
 function bacakan(teks, tombol) {
   if (!("speechSynthesis" in window)) return toast("Browser ini belum bisa membacakan teks");
   if (speechSynthesis.speaking) { speechSynthesis.cancel(); if (tombol) tombol.textContent = "Dengarkan"; return; }
   const bersih = teks.replace(/\[\d+\]/g, "").replace(/```[\s\S]*?```/g, " (kode dilewati) ").replace(/[*#`>|]/g, "");
-  const u = new SpeechSynthesisUtterance(bersih); const v = suaraPilihan(); if (v) u.voice = v; u.lang = (v && v.lang) || "id-ID"; u.rate = 1;
+  const u = new SpeechSynthesisUtterance(bersih); const v = suaraPilihan(); if (v) u.voice = v; u.lang = (v && v.lang) || CK_SUARA; u.rate = 1;
   u.onend = u.onerror = () => { if (tombol) tombol.textContent = "Dengarkan"; };
   if (tombol) tombol.textContent = "Berhenti"; speechSynthesis.speak(u);
 }
@@ -1318,7 +1318,7 @@ $("#isiObrol").onclick = e => {
   if (a.dataset.kv) { kvBuka(a.dataset.kv); return; }
   if (a.dataset.jenis === "kanvas" && kvTerkunci()) { kvKunciInfo(); return; }
   if (a.dataset.jenis) { pasangJenis(a.dataset.jenis === JENIS ? "riset" : a.dataset.jenis); $("#tq").focus(); return; }
-  if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = LANJUT[a.dataset.lanjut]; kirimTanya(); return; }
+  if (a.dataset.lanjut) { if (SIBUK) return; $("#tq").value = CK_T(LANJUT[a.dataset.lanjut]); kirimTanya(); return; }
   if (a.dataset.kat) { SARAN_PILIH = a.dataset.kat; $("#saranIsi").innerHTML = saranHtml(); return; }
   if (a.dataset.saran) { $("#tq").value = a.dataset.saran; kirimTanya(); return; }
   if (a.dataset.rj && matchMedia("(max-width:800px)").matches) $("#panelKanan").classList.add("sheet");
@@ -1631,7 +1631,7 @@ $("#sbDaftar").onclick = e => { const b = e.target.closest("[data-sit]"); if (!b
 /* ---------- ADU MODEL ---------- */
 let ADU = { mesin: [], skor: {}, mode: "jawab", cek: [], soal: null, hasil: [], dimuat: false, bprTimer: null };
 let MILIK = ambil("cakra_mesin", []);
-const SIS_ADU = "Jawab dalam bahasa Indonesia, jelas dan ringkas. Kalau tidak tahu, katakan tidak tahu.";
+const SIS_ADU = CK_T("Jawab dalam bahasa Indonesia, jelas dan ringkas. Kalau tidak tahu, katakan tidak tahu.");
 $("#kodeOrigins").textContent = (navigator.platform || "").toLowerCase().includes("mac") ? `launchctl setenv OLLAMA_ORIGINS "${location.origin}"` : `OLLAMA_ORIGINS=${location.origin}`;
 function panelTampil(t) { $("#aduKiri").hidden = !t; $("#btnPanel").textContent = t ? "Sembunyikan tabel" : "Tampilkan tabel"; simpan("cakra_panel", t); }
 panelTampil(ambil("cakra_panel", true));
@@ -2081,6 +2081,7 @@ function cetakPdf(m, tanya) {
   ${md(m.text)}${S.length ? `<h3>Sumber</h3><ol class="s">${S.map(s => `<li>${esc(s.judul)}<br><a href="${esc(s.url)}">${esc(s.url)}</a></li>`).join("")}</ol>` : ""}
   <footer>Jawaban dibuat oleh mesin AI dan bisa keliru. Periksa sumber sebelum dipakai.</footer>
   <script>window.onload=()=>setTimeout(()=>window.print(),400)<\/script></body></html>`);
+  if (window.CK_SAPU) CK_SAPU(w.document.documentElement);   // unduhan PDF ikut bahasa pilihan
   w.document.close();
 }
 
@@ -2560,7 +2561,7 @@ function swMulai() {
 function swDengar() {
   if (!SW.on || SW.jeda) return;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition, r = new SR(); let akhir = "";
-  r.lang = "id-ID"; r.interimResults = true; r.continuous = false; SW.rek = r; swStatus("Mendengarkan… silakan bicara", "dengar");
+  r.lang = CK_SUARA; r.interimResults = true; r.continuous = false; SW.rek = r; swStatus("Mendengarkan… silakan bicara", "dengar");
   r.onresult = ev => { let t = ""; for (const x of ev.results) { t += x[0].transcript; if (x.isFinal) akhir = t; } $("#swTeks").textContent = t; };
   r.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") { toast("Izinkan mikrofon untuk situs ini"); swAkhiri(); } };
   r.onend = () => {
@@ -2585,7 +2586,7 @@ async function swKirim(q) {
   o.waktu = new Date().toISOString(); simpanOb(); renderObrol();
   if (!SW.on) return;
   $("#swTeks").textContent = jw; swStatus("Cakra berbicara…", "bicara");
-  const u = new SpeechSynthesisUtterance(jw.replace(/\[\d+\]/g, "").replace(/[*#`>|_]/g, "")), v = suaraPilihan(); if (v) u.voice = v; u.lang = (v && v.lang) || "id-ID";
+  const u = new SpeechSynthesisUtterance(jw.replace(/\[\d+\]/g, "").replace(/[*#`>|_]/g, "")), v = suaraPilihan(); if (v) u.voice = v; u.lang = (v && v.lang) || CK_SUARA;
   u.onend = u.onerror = () => { if (SW.on && !SW.jeda) setTimeout(swDengar, 300); };
   speechSynthesis.speak(u);
 }
@@ -3068,7 +3069,7 @@ mcpMuat = async function (d) {
     const x = r.resep.find(z => z.id === b.dataset.resep); if (!x) return;
     if (!r.plus) { upsellBuka("MCP dan resepnya khusus Cakra Plus."); return; }
     try { aturTutup(); } catch (e) {} location.hash = "#tanya";
-    setTimeout(() => { const t = $("#tq"); t.value = x.prompt; t.dispatchEvent(new Event("input")); t.focus(); const i = x.prompt.indexOf("["); if (i >= 0) t.setSelectionRange(i, x.prompt.indexOf("]", i) + 1); toast("Isi bagian [dalam kurung], lalu kirim"); }, 120);
+    setTimeout(() => { const q = CK_T(x.prompt), t = $("#tq"); t.value = q; t.dispatchEvent(new Event("input")); t.focus(); const i = q.indexOf("["); if (i >= 0) t.setSelectionRange(i, q.indexOf("]", i) + 1); toast("Isi bagian [dalam kurung], lalu kirim"); }, 120);
   });
 };
 
