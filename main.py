@@ -61,6 +61,18 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 logging.getLogger("httpx").setLevel(logging.WARNING)  # URL httpx memuat token bot Telegram
 log = logging.getLogger("mci")
 
+
+class _SensorLink(logging.Filter):
+    """Link login (/?k=TOKEN) ikut tercatat di log akses server. Tokennya diganti *** sebelum ditulis."""
+    def filter(self, rec):
+        t = rec.getMessage()
+        if "k=" in t:
+            rec.msg, rec.args = re.sub(r"([?&]k=)[^&\s\"']+", r"\1***", t), ()
+        return True
+
+
+logging.getLogger("werkzeug").addFilter(_SensorLink())
+
 START = time.time()
 WIB = pytz.timezone("Asia/Jakarta")
 MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash")
@@ -1445,6 +1457,12 @@ def img_today():
 
 def img_status():
     return {"aktif": bool(CF_ACCOUNT and CF_TOKEN), "hari_ini": img_today(), "batas": IMG_DAILY, "model": CF_MODEL, "model_edit": CF_EDIT_MODEL}
+
+
+def img_status_web(r):
+    """Untuk browser: nama model asli hanya untuk CEO."""
+    d = img_status()
+    return d if is_admin(r) else {k: v for k, v in d.items() if k not in ("model", "model_edit")}
 
 
 async def cf_run(model, payload):
@@ -3001,7 +3019,7 @@ def elang_akun_semua(segar=False):
     try:
         with db() as c:
             rows = sql(c, "SELECT id,nama,nama_lengkap,kode,tgl_lahir,token,aktif,dibuat FROM elang_akun ORDER BY id").fetchall()
-        _ELANG_AKUN.update(t=time.time(), v=[dict(zip(("id", "nama", "nama_lengkap", "kode", "tgl_lahir", "token", "aktif", "dibuat"), x)) for x in rows])
+        _ELANG_AKUN.update(t=time.time(), v=[dict(zip(("id", "nama", "nama_lengkap", "kode", "tgl_lahir", "token", "aktif", "dibuat"), (*x[:5], tok_buka(x[5]), *x[6:]))) for x in rows])
     except Exception:
         log.exception("baca akun Tim Elang gagal")
     return _ELANG_AKUN["v"]
@@ -3148,9 +3166,46 @@ def members_load():
             dv, jb = json.loads(d or "[]"), json.loads(j or "[]")
         except ValueError:
             dv, jb = [], []
-        MEMBERS[int(i)] = {"id": int(i), "nama": n, "token": t, "divisi": [x for x in dv if x in DIVISI and x != "ss"][:2],
+        MEMBERS[int(i)] = {"id": int(i), "nama": n, "token": tok_buka(t), "divisi": [x for x in dv if x in DIVISI and x != "ss"][:2],
                            "jabatan": [x for x in jb if x in JABATAN][:3], "aktif": bool(a), "nama_lengkap": nl or "", "tgl_lahir": tl or ""}
     return MEMBERS
+
+
+# Token login disimpan TERENKRIPSI (31 Des 2026). Kunci pembukanya diturunkan dari SECRET_KEY/ADMIN_TOKEN di Render, tidak pernah ada di database
+# atau file backup, jadi database/backup yang bocor tidak bisa dipakai login. Sengaja bukan hash: CEO masih perlu menyalin link login anggota.
+# Kalau ADMIN_TOKEN diganti, token lama tidak bisa dibuka lagi: CEO tetap bisa masuk, lalu buat token baru untuk tiap anggota.
+TOK_AWALAN = "enc1:"
+
+
+def tok_tutup(t):
+    if not t or t.startswith(TOK_AWALAN) or not (os.getenv("SECRET_KEY") or os.getenv("ADMIN_TOKEN")):
+        return t
+    return TOK_AWALAN + _sandi().encrypt(t.encode()).decode()
+
+
+def tok_buka(v):
+    if not v or not v.startswith(TOK_AWALAN):
+        return v or ""
+    try:
+        return _sandi().decrypt(v[len(TOK_AWALAN):].encode()).decode()
+    except Exception:
+        log.error("Token login tidak bisa dibuka (ADMIN_TOKEN/SECRET_KEY berubah?). Buat token baru lewat web.")
+        return ""
+
+
+def tok_migrasi():
+    """Enkripsi token lama yang masih polos. Aman dijalankan berulang; tiap hasil dicek bisa dibuka lagi sebelum disimpan."""
+    n = 0
+    with db() as c:
+        for t in ("anggota", "elang_akun"):
+            for i, tok in sql(c, f"SELECT id, token FROM {t}").fetchall():
+                baru = tok_tutup(tok)
+                if tok and baru != tok and tok_buka(baru) == tok:
+                    sql(c, f"UPDATE {t} SET token=? WHERE id=? AND token=?", (baru, i, tok))
+                    n += 1
+    if n:
+        log.info("%d token login dienkripsi", n)
+    return n
 
 
 def token_baru(nama):
@@ -3204,7 +3259,7 @@ def member_simpan(d):
                 (nama, json.dumps(dv), json.dumps(jb), aktif, nl or None, tl or None, int(i)))
         else:
             q = "INSERT INTO anggota (nama,token,divisi,jabatan,aktif,dibuat,nama_lengkap,tgl_lahir) VALUES (?,?,?,?,?,?,?,?)"
-            pr = (nama, token_baru(nama), json.dumps(dv), json.dumps(jb), aktif, _now(), nl or None, tl or None)
+            pr = (nama, tok_tutup(token_baru(nama)), json.dumps(dv), json.dumps(jb), aktif, _now(), nl or None, tl or None)
             baru = sql(c, q + " RETURNING id", pr).fetchone() if PG else (sql(c, q, pr).lastrowid,)
     members_load()
     if not i.isdigit() and baru:   # anggota baru: minggu bergabung gratis, kas wajib mulai minggu berikutnya
@@ -3220,7 +3275,7 @@ def member_token_ulang(i):
     if not m:
         raise ValueError("Anggota tidak ditemukan")
     with db() as c:
-        sql(c, "UPDATE anggota SET token=? WHERE id=?", (token_baru(m["nama"]), i))
+        sql(c, "UPDATE anggota SET token=? WHERE id=?", (tok_tutup(token_baru(m["nama"])), i))
     members_load()
 
 
@@ -3668,6 +3723,8 @@ def api_sehat():
 
 SET_PRIVAT = {"kartu_apex", "herald_kunci", "tte_kunci", "kuota", "tg_users", "tg_izin", "iuran", "berita_ringkas", "hp_ringan", "argon_anggaran", "argon_harga", "argon_kabar", "argon_hari", "argon_abaikan", "argon_kabar_h", "vapid",
               "backup_kunci", "kapal_alarm", "kabar", "harga", "harga_ingat", "neon", "sehat_ingat", "panel_log", "groq_ingat", "model_tugas", "tutup_ingat", "cadangan_absen_2026-11-15", "apex_judul"}   # tidak dikirim ke browser lewat /api/me
+SET_UMUM = {"fitur_mati", "hal_mati", "caveman", "mcp"}   # selain CEO hanya menerima ini (yang dipakai tampilan). Daftar izin, bukan daftar larangan:
+# pengaturan baru otomatis tertutup, tidak perlu ingat mendaftarkannya di SET_PRIVAT.
 
 
 @app.route("/api/me")
@@ -3684,8 +3741,8 @@ def _api_me_isi(r, m):
     return jsonify({"role": "admin" if is_admin(r) else ("anggota" if m else r), "nama_peran": nama_peran(r), "izin": sorted(perms_of(r)), "kuota": kuota_info(r),
                     "anggota": {"id": m["id"], "nama": m["nama"], "divisi": [DIVISI[x] for x in m["divisi"]], "jabatan": [JABATAN[x] for x in m["jabatan"]],
                                 "divisi_key": m["divisi"], "iuran": tingkat_of(m["id"]), "sp": sp_status().get(m["id"], 0)} if m else None, "daftar_divisi": DIVISI,
-                    **{k: v for k, v in SET.items() if k not in SET_PRIVAT}, "ringan": hp_ringan(r), "mcp_siap": bool(MCP_SERVERS and ClientSession), "db_permanen": PG, "lantai": LANTAI,
-                    "gambar": img_status(), "kartu_apex_buka": ka_penulis(r) is not None and r != "viewer", "elang": r != "viewer" and (is_admin(r) or is_elang(r))})
+                    **{k: v for k, v in SET.items() if (k not in SET_PRIVAT if is_admin(r) else k in SET_UMUM)}, "ringan": hp_ringan(r), "mcp_siap": bool(MCP_SERVERS and ClientSession), "db_permanen": PG, "lantai": LANTAI,
+                    "gambar": img_status_web(r), "kartu_apex_buka": ka_penulis(r) is not None and r != "viewer", "elang": r != "viewer" and (is_admin(r) or is_elang(r))})
 
 
 @app.route("/api/argon-anggaran", methods=["GET", "POST"])
@@ -3807,12 +3864,13 @@ def api_office():
     if c and time.time() - c[0] < 1.5:   # banyak viewer = satu hitungan per 1,5 detik
         return Response(c[1], mimetype="application/json")
     ags = [{"key": k, "name": a["nama"], "peran": a["peran"], "boss": a["boss"], "lantai": a["lantai"], "divisi": a["divisi"],
-            "status": o[0], "activity": o[1], "mode": o[2], "model": model_for(k),
+            "status": o[0], "activity": o[1], "mode": o[2], "model": model_for(k) if adm else "",   # nama model asli hanya untuk CEO
+           
             "gemini": bool(gkey(k)), "telegram": bool(os.getenv(f"TOKEN_{k.upper()}")),
             **({"calls": s["calls"], "tokens": s["tokens"]} if adm else {})} for k, a in AGENTS.items() for s in [STATE[k]] for o in [office_status(s)]]
     s, o = STATE["canvas"], office_status(STATE["canvas"])
     ags.append({"key": "canvas", "name": CANVAS["nama"], "peran": CANVAS["peran"], "boss": False, "lantai": 1, "divisi": CANVAS["divisi"],
-                "status": o[0], "activity": o[1], "mode": o[2], "model": "cloudflare-flux", "gemini": bool(CF_TOKEN),
+                "status": o[0], "activity": o[1], "mode": o[2], "model": "cloudflare-flux" if adm else "", "gemini": bool(CF_TOKEN),
                 "telegram": bool(os.getenv("TOKEN_GAMBAR")), **({"calls": img_today(), "tokens": 0} if adm else {})})
     body = json.dumps({"agents": ags, "log": list(TASKLOG) if adm else [], "lantai": LANTAI, "iot": [] if luar else iot_public(adm), **({"galeri": GAL_IDS[:4]} if adm else {}),
                        "stok": [] if luar else [[x["id"], x["nama"], x["jumlah"], x["satuan"], x["minimum"], x["foto"], x["v"]] for x in STOK[:18]]
@@ -3967,7 +4025,7 @@ def api_skill_del(nama):
 def api_gambar():
     r = need_perm("gambar_lihat")
     if request.method == "GET":
-        return jsonify({"items": img_list(), **img_status(), "kuota": kuota_info(r).get("gambar")})
+        return jsonify({"items": img_list(), **img_status_web(r), "kuota": kuota_info(r).get("gambar")})
     if not fitur_on("studio_gambar"):
         return jsonify({"error": "Studio Gambar sedang dinonaktifkan CEO."}), 403
     if not can("gambar_buat", r):
@@ -3991,7 +4049,7 @@ def api_gambar():
         log.exception("buat gambar gagal")
         return jsonify({"error": "Gagal membuat gambar, coba lagi"}), 502
     kuota_pakai(role(), "gambar")   # dihitung hanya kalau gambar berhasil
-    return jsonify({"kuota": kuota_info(role()).get("gambar"), "id": r["id"], "prompt": r["prompt"], "prompt_en": r["prompt_en"], "url": f"/api/gambar/{r['id']}", **img_status()})
+    return jsonify({"kuota": kuota_info(role()).get("gambar"), "id": r["id"], "prompt": r["prompt"], "prompt_en": r["prompt_en"], "url": f"/api/gambar/{r['id']}", **img_status_web(role())})
 
 
 @app.route("/api/gambar/<int:i>", methods=["GET", "DELETE"])
@@ -4167,7 +4225,16 @@ def api_laporan_del(i):
 @app.route("/api/usage")
 def api_usage():
     need_perm("tim")
-    return jsonify(usage_report())
+    u = usage_report()
+    if not is_admin(role()):   # nama model asli hanya untuk CEO: anggota melihat pemakaian per kelas mesin
+        per = {}
+        for m, v in u["model"].items():
+            k = "Mesin utama" if m == MODEL else "Mesin ringan" if m == MODEL_LITE else "Mesin lain"
+            t = per.setdefault(k, {})
+            for a, b in v.items():
+                t[a] = t.get(a, 0) + b if isinstance(b, (int, float)) else b
+        u.update(model=per, model_utama="", model_lite="")
+    return jsonify(u)
 
 
 def _member_out(m, token=False):
@@ -4368,7 +4435,7 @@ def api_elang_akun():
         if d.get("id"):
             i = int(d["id"])
             if d.get("token_baru"):
-                sql(c, "UPDATE elang_akun SET token=? WHERE id=?", (token_baru(bersih("nama", 40) or "elang"), i))
+                sql(c, "UPDATE elang_akun SET token=? WHERE id=?", (tok_tutup(token_baru(bersih("nama", 40) or "elang")), i))
             if "aktif" in d:
                 sql(c, "UPDATE elang_akun SET aktif=? WHERE id=?", (1 if d["aktif"] else 0, i))
         else:
@@ -4379,7 +4446,7 @@ def api_elang_akun():
             if tl and not re.fullmatch(r"--\d{2}-\d{2}", tl):
                 return jsonify({"error": "Tanggal lahir format --BB-HH"}), 400
             sql(c, "INSERT INTO elang_akun (nama,nama_lengkap,kode,tgl_lahir,token,aktif,dibuat) VALUES (?,?,?,?,?,1,?)",
-                (nama, bersih("nama_lengkap", 80) or None, bersih("kode", 10).upper() or None, tl or None, token_baru(nama), _now()))
+                (nama, bersih("nama_lengkap", 80) or None, bersih("kode", 10).upper() or None, tl or None, tok_tutup(token_baru(nama)), _now()))
     elang_akun_semua(segar=True)
     return jsonify({"ok": True})
 
@@ -8206,7 +8273,7 @@ def _pd_selesai(i, oleh_id, fut):
         log.exception("panduan %s gagal", i)
         with db() as c:
             sql(c, "UPDATE panduan SET status='gagal', laporan=?, diubah=? WHERE id=?",
-                (json.dumps({"galat": [(str(e) or type(e).__name__)[:600]]}, ensure_ascii=False), _now(), i))
+                (json.dumps({"galat": [_galat_ai(e)]}, ensure_ascii=False), _now(), i))
 
 
 @app.route("/api/panduan", methods=["GET", "POST"])
@@ -8233,7 +8300,7 @@ def api_panduan():
     try:
         rc, mesin = asyncio.run_coroutine_threadsafe(panduan_rencana(minta, scratch=bool(sc)), LOOP).result(120)
     except Exception as e:
-        return jsonify({"error": f"Rencana gagal dibuat: {(str(e) or type(e).__name__)[:200]}"}), 502
+        return jsonify({"error": f"Rencana gagal dibuat: {_galat_ai(e)}"}), 502
     if sc:
         rc["scratch"] = sc
     with db() as c:
@@ -8337,7 +8404,7 @@ def api_panduan_scratch():
         teks, mesin = asyncio.run_coroutine_threadsafe(kode_ai(SISTEM_SCRATCH, prompt, "BPR Scratch: membaca foto barang bekas", schema=HasilScratch, parts=parts), LOOP).result(150)
         d = _pd_json(teks)
     except Exception as e:
-        return jsonify({"error": f"Foto belum berhasil dibaca: {(str(e) or type(e).__name__)[:200]}"}), 502
+        return jsonify({"error": f"Foto belum berhasil dibaca: {_galat_ai(e)}"}), 502
     d["barang"] = [{"nama": str(b.get("nama") or "")[:100], "jumlah": max(1, int(b.get("jumlah") or 1)), "kondisi": str(b.get("kondisi") or "")[:120],
                     "bisa_diambil": [str(x)[:80] for x in (b.get("bisa_diambil") or [])][:8]} for b in (d.get("barang") or [])][:20]
     d["peringatan"] = [str(x)[:240] for x in (d.get("peringatan") or [])][:6]
@@ -8415,7 +8482,7 @@ def api_panduan_ubah(i):
     try:
         rc, mesin = asyncio.run_coroutine_threadsafe(panduan_rencana(x["permintaan"], catatan, x.get("rencana")), LOOP).result(120)
     except Exception as e:
-        return jsonify({"error": f"Rencana gagal diubah: {(str(e) or type(e).__name__)[:200]}"}), 502
+        return jsonify({"error": f"Rencana gagal diubah: {_galat_ai(e)}"}), 502
     if (x.get("rencana") or {}).get("scratch"):
         rc["scratch"] = x["rencana"]["scratch"]   # tetap mode barang bekas setelah rencana diubah
     with db() as c:
@@ -8553,7 +8620,7 @@ def api_mesin():
     try:
         hasil = asyncio.run_coroutine_threadsafe(mesin_uji(prompt, ids, mode), LOOP).result(200)
     except Exception as e:
-        return jsonify({"error": f"Uji gagal: {(str(e) or type(e).__name__)[:200]}"}), 502
+        return jsonify({"error": f"Uji gagal: {_galat_ai(e)}"}), 502
     return jsonify({"hasil": hasil, "mode": mode})
 
 
@@ -9907,6 +9974,9 @@ def backup_zip():
                 rows = [dict(zip(kol, [v.isoformat() if hasattr(v, "isoformat") else v for v in row])) for row in cur.fetchall()]
                 if t == "pengaturan":   # kunci AI terenkripsi & hash PIN panel tidak pernah ikut backup
                     rows = [x for x in rows if x.get("k") != RAHASIA_K]
+                    for x in rows:   # kunci penarik backup juga tidak ikut: file yang bocor tidak bisa dipakai mengambil backup berikutnya
+                        if x.get("k") == "s":
+                            x["v"] = json.dumps({a: b for a, b in json.loads(x["v"]).items() if a != "backup_kunci"}, ensure_ascii=False)
                 info["tabel"][t] = len(rows)
                 z.writestr(f"{t}.json", json.dumps(rows, ensure_ascii=False, default=str))
             z.writestr("_info.json", json.dumps(info, ensure_ascii=False, indent=1))
@@ -9965,31 +10035,49 @@ def api_backup_info():
             set_save()
         if d.get("kunci_baru"):
             backup_kunci(True)
-    out = {"terakhir_kirim": SET.get("backup_terakhir_waktu"), "terakhir_unduh": SET.get("backup_unduh"), "jadwal": "Setiap Minggu pukul 22.00 WIB, dikirim ke Telegram admin",
+    out = {"terakhir_kirim": SET.get("backup_terakhir_waktu"), "terakhir_unduh": SET.get("backup_unduh"), "jadwal": "Setiap hari pukul 22.00 WIB, dikirim ke Telegram admin",
            "drive": bool(SET.get("backup_drive")), "drive_terakhir": SET.get("backup_drive_terakhir")}
     if out["drive"]:
         out.update(kunci=backup_kunci(), url=SITE_URL.rstrip("/") + "/api/backup/tarik")
     return jsonify(out)
 
 
+_BK_COBA = {"tgl": "", "n": 0}
+
+
 async def backup_jadwal_cek():
+    """Tiap malam >= 22.00 WIB kirim backup ke Telegram admin (dulu tiap Minggu). Dianggap selesai hanya kalau benar-benar terkirim;
+    kalau gagal dicoba lagi maks 3x, lalu CEO diberi tahu lewat Inbox."""
     now = datetime.now(WIB)
-    kunci = _minggu_key(now)
-    if now.weekday() != 6 or now.hour < 22 or SET.get("backup_terakhir") == kunci:
+    tgl = now.date().isoformat()
+    if now.hour < 22 or SET.get("backup_terakhir") == tgl:
         return
-    app_ = TG_APPS.get("apex")
-    if not app_ or not ALLOWED:
+    if _BK_COBA["tgl"] != tgl:
+        _BK_COBA.update(tgl=tgl, n=0)
+    if _BK_COBA["n"] >= 3:
         return
-    SET["backup_terakhir"] = kunci
-    data, info = await asyncio.to_thread(backup_zip)
-    for aid in ALLOWED:
+    _BK_COBA["n"] += 1
+    app_, terkirim, sebab = TG_APPS.get("apex"), 0, "bot Telegram Apex tidak aktif atau admin belum diatur"
+    if app_ and ALLOWED:
         try:
-            await app_.bot.send_document(aid, document=io.BytesIO(data), filename=f"MCI-backup-{today()}.zip",
-                                         caption=f"🗄️ Backup mingguan MCI · {sum(info['tabel'].values())} baris dari {len(info['tabel'])} tabel. Simpan file ini di tempat aman.")
-        except Exception:
-            log.exception("Kirim backup ke %s gagal", aid)
-    SET["backup_terakhir_waktu"] = _now()
-    await asyncio.to_thread(set_save)
+            data, info = await asyncio.to_thread(backup_zip)
+        except Exception as e:
+            log.exception("Membuat backup gagal")
+            data, sebab = None, f"file backup gagal dibuat ({type(e).__name__})"
+        for aid in ALLOWED if data else []:
+            try:
+                await app_.bot.send_document(aid, document=io.BytesIO(data), filename=f"MCI-backup-{tgl}.zip", disable_notification=now.weekday() != 6,
+                                             caption=f"🗄️ Backup harian MCI · {sum(info['tabel'].values())} baris dari {len(info['tabel'])} tabel. Simpan file ini di tempat aman.")
+                terkirim += 1
+            except Exception as e:
+                sebab = f"Telegram menolak file ({type(e).__name__})"
+                log.exception("Kirim backup ke %s gagal", aid)
+    if terkirim:
+        SET["backup_terakhir"], SET["backup_terakhir_waktu"] = tgl, _now()
+        await asyncio.to_thread(set_save)
+    elif _BK_COBA["n"] >= 3:
+        ceo = [m["id"] for m in MEMBERS.values() if m["aktif"] and "admin" in m["jabatan"]]
+        await asyncio.to_thread(inbox_kirim, ceo, "pengumuman", "Backup malam ini gagal", f"Sudah dicoba 3 kali: {sebab}. Unduh manual di halaman Backup Data.", None, False)
 
 
 # ---------- STRUKTUR & DIVISI: bagan organisasi + logo divisi + batas wewenang (Pasal 5). Deskripsi divisi diubah CEO. ----------
@@ -11584,7 +11672,7 @@ def api_berita_ringkas():
         teks = asyncio.run_coroutine_threadsafe(ask("herald", prompt, use_mcp=False, cache=False, act="Merangkum berita hari ini"), LOOP).result(90) if LOOP else ""
     except Exception as e:
         log.exception("ringkas berita gagal")
-        return jsonify({"error": f"Herald gagal merangkum: {e}"}), 502
+        return jsonify({"error": f"Herald gagal merangkum: {_galat_ai(e)}"}), 502
     if not teks:
         return jsonify({"error": "Mesin AI belum siap, coba lagi sebentar."}), 503
     SET["berita_ringkas"] = {"t": _now(), "teks": teks[:4000], "oleh": nama_peran(r)}
@@ -13474,7 +13562,7 @@ def api_ai_isi():
         isi = json.loads(out)
     except Exception as e:
         log.exception("AI isi %s gagal", jenis)
-        return jsonify({"error": f"AI gagal membaca: {e}"}), 502
+        return jsonify({"error": f"AI gagal membaca: {_galat_ai(e)}"}), 502
     if jenis == "produk" and isi.get("sedia") not in SEDIA:
         isi["sedia"] = "tersedia"
     if jenis == "dokumentasi" and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(isi.get("tanggal") or "")):
@@ -13509,7 +13597,7 @@ def api_iuran_cek(i):
         return jsonify({"cek": json.loads(out), "harus": int(row[1])})
     except Exception as e:
         log.exception("cek bukti gagal")
-        return jsonify({"error": f"AI gagal membaca foto: {e}"}), 502
+        return jsonify({"error": f"AI gagal membaca foto: {_galat_ai(e)}"}), 502
 
 
 # ---------- TANYA APEX (khusus CEO / token admin): chat dengan Apex yang boleh MEMBACA data MCI lewat alat. Semua alat hanya-baca; token, foto, dan IP tidak pernah keluar. ----------
@@ -14222,7 +14310,7 @@ async def _kerja_panduan(i, teks, r):
     try:
         rc, mesin = await panduan_rencana(teks)
     except Exception as e:
-        await asyncio.to_thread(_pd_set, i, status="gagal", laporan=json.dumps({"galat": [f"Rencana gagal dibuat: {(str(e) or type(e).__name__)[:200]}"]}))
+        await asyncio.to_thread(_pd_set, i, status="gagal", laporan=json.dumps({"galat": [f"Rencana gagal dibuat: {_galat_ai(e)}"]}))
         raise
     await asyncio.to_thread(_pd_set, i, status="ditolak" if rc.get("ditolak") else "rencana", judul=str(rc.get("judul") or "")[:120], papan=rc["papan"],
                             rencana=json.dumps(rc, ensure_ascii=False), mesin=mesin)
@@ -14546,7 +14634,7 @@ def api_apex():
     if request.method == "GET":
         cid = _apex_cid(request.args.get("c"))
         return jsonify({"riwayat": riwayat_ambil(_apex_ruang(r, cid), 80) if cid else [], "c": cid, "obrolan": apex_obrolan(r),
-                        "model": apex_model_daftar(r), "kuota": apex_kuota_info(r), "ceo": is_admin(r), "folder": cp_folder_list(r),
+                        "model": [m if is_admin(r) else {k: v for k, v in m.items() if k != "model"} for m in apex_model_daftar(r)], "kuota": apex_kuota_info(r), "ceo": is_admin(r), "folder": cp_folder_list(r),
                         "konektor": [{"id": k, "nama": v["nama"], "siap": konektor_siap(k)} for k, v in KONEKTOR.items()] if is_admin(r) else [],
                         "nama": "Bos" if is_admin(r) else ((member_of(r) or {}).get("nama") or "").split(" ")[0]})
     if request.method == "DELETE":
@@ -14575,7 +14663,7 @@ def api_apex():
         jawab, jejak, mid = asyncio.run_coroutine_threadsafe(apex_tanya(pesan, riwayat, str(d.get("model") or "gemini"), r=r, tambahan=tambahan, konektor=kon, lampiran=lamp), LOOP).result(290)
     except Exception as e:
         log.exception("Tanya Apex gagal")
-        return jsonify({"error": f"Apex gagal menjawab: {e}"}), 502
+        return jsonify({"error": f"Apex gagal menjawab: {_galat_ai(e, r)}"}), 502
     jawab = jawab or "(Apex tidak memberi jawaban. Coba tulis ulang pertanyaannya.)"
     riwayat_tambah(ruang, "user", pesan + lamp_catat(lamp), mid)
     riwayat_tambah(ruang, "model", jawab, mid)
@@ -14630,7 +14718,7 @@ def api_apex_alir():
             q.put(("selesai", {"jawaban": jawab, "alat": jejak, "model": mid, "c": cid, "kuota": await asyncio.to_thread(apex_kuota_info, r)}))
         except Exception as e:
             log.exception("Tanya Apex (alir) gagal")
-            q.put(("error", f"Apex gagal menjawab: {e}"))
+            q.put(("error", f"Apex gagal menjawab: {_galat_ai(e, r)}"))
 
     asyncio.run_coroutine_threadsafe(kerja(), LOOP)
 
@@ -25264,6 +25352,19 @@ def _cakra_sistem(nama):
             f"Jangan menyebut nama model, versi, atau perusahaan pembuat modelmu; kalau ditanya, jawab bahwa kamu {nama} dari MCI Cakra. Kalau tidak tahu, katakan tidak tahu.")
 
 
+_RE_PENYEDIA = re.compile(r"gemini|gemma|google|claude|anthropic|gpt|openai|openrouter|groq|llama|mistral|qwen|deepseek|cloudflare|https?:|api[ _-]?key|traceback|psycopg|sqlite", re.I)
+
+
+def _galat_ai(e, r=None):
+    """Teks galat untuk pengguna. CEO melihat aslinya. Selain itu, teks yang memuat nama model/penyedia/alamat server diganti alasan umum;
+    pesan buatan kita sendiri (mis. 'Teks terlalu pendek') tetap tampil. Aslinya selalu dicatat di log."""
+    t = str(e) or type(e).__name__
+    log.warning("Galat AI: %s: %s", type(e).__name__, t[:300])
+    if is_admin(r or role()):
+        return t[:300]
+    return _cakra_galat(t) if _RE_PENYEDIA.search(t) or type(e).__module__.split(".")[0] in ("httpx", "google", "json") else t[:300]
+
+
 def _cakra_galat(teks):
     """Pesan galat dari penyedia bisa memuat nama aslinya: ganti dengan alasan umum."""
     t = str(teks or "").lower()
@@ -25860,6 +25961,10 @@ if __name__ == "__main__":
         gal_load()
         stok_load()
         struktur_load()
+        try:
+            tok_migrasi()
+        except Exception:
+            log.exception("Enkripsi token login gagal, token lama tetap dipakai")
         members_load()
         _panel_reset_cek()
         kunci_terapkan()   # kunci AI dari Panel CEO mengalahkan nilai Render
